@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SD Studio · 手机配对</title>
+<link rel="icon" type="image/png" sizes="256x256" href="/static/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+:root { --bg:#fafafa; --panel:#fff; --line:#e8e8ed; --text:#28282f; --muted:#858590; --accent:#7c3aed; --ok:#24936b; --err:#cb606c; }
+* { box-sizing:border-box; } [hidden] { display:none!important; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif; }
+header { display:flex; align-items:center; gap:10px; padding:14px 22px; border-bottom:1px solid var(--line); background:#fff; }
+.brand { font-size:16px; font-weight:600; } .ver { color:var(--muted); font-size:12px; font-weight:400; margin-left:8px; }
+.spacer { flex:1; } main { max-width:740px; margin:24px auto; padding:0 20px 40px; display:grid; gap:12px; }
+section,.fold { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; min-width:0; }
+h2 { margin:0; font-size:18px; font-weight:600; } h3 { margin:18px 0 8px; font-size:13px; }
+.row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .channel-head { margin-bottom:20px; }
+.k,.hint { color:var(--muted); } .hint { font-size:12px; margin:8px 0 0; } .err { color:var(--err); } .warn { color:#ad7b24; }
+.mono,.link,.fingerprint { font-family:Consolas,monospace; } .address { font-size:20px; font-weight:500; overflow-wrap:anywhere; }
+button,.button { display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); padding:8px 12px; cursor:pointer; font:inherit; font-size:12px; text-decoration:none; }
+button:hover,.button:hover { border-color:#bfa6e8; } button:focus-visible,.button:focus-visible,summary:focus-visible { outline:2px solid #b99ae8; outline-offset:2px; }
+button.accent { background:var(--accent); color:#fff; border-color:var(--accent); } button:disabled { opacity:.45; cursor:default; }
+.tag { color:var(--muted); font-size:12px; } .tag.live { color:var(--ok); } .tag.live:before { content:""; display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; background:currentColor; }
+.pairing-code { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:18px 0; padding:16px 0; border-top:1px solid #f0edf4; border-bottom:1px solid #f0edf4; }
+.code { color:var(--accent); font:600 32px/1.4 Consolas,monospace; letter-spacing:6px; } .code.dead { color:var(--muted); font-size:22px; letter-spacing:0; }
+.actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+.fold { padding:0; } .fold>summary { padding:16px 20px; cursor:pointer; color:#686371; font-size:13px; }
+.fold-body { padding:0 20px 20px; } .fold-body>p:first-child { margin-top:0; }
+.table-wrap { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:12px; white-space:nowrap; } th,td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); } th { color:var(--muted); font-weight:400; }
+.link { padding:8px 10px; border:1px solid var(--line); border-radius:7px; background:#fafafa; font-size:12px; overflow-wrap:anywhere; user-select:all; margin:6px 0; }
+.fingerprint { font-size:11px; color:var(--muted); overflow-wrap:anywhere; } #screenInfo,#mobileLogs { white-space:pre-line; overflow-wrap:anywhere; }
+@media(max-width:600px) { header { padding:12px 16px; gap:8px; } .brand { font-size:14px; } .brand .ver { display:none; } main { margin:16px auto; padding:0 12px 28px; } section { padding:18px; } .channel-head { margin-bottom:16px; } .address { font-size:18px; } .code { font-size:28px; } }
+</style>
+</head>
+<body>
+
+<header><div class="brand">SD Studio<span class="ver">手机配对</span></div><div class="spacer"></div><button id="btnRefresh">刷新</button><button onclick="location.href='/'">回到 SD Studio</button></header>
+<main>
+<section>
+  <div class="row channel-head"><h2>连接手机</h2><div class="spacer"></div><span id="mobileState" class="tag">读取中</span></div>
+  <div class="k">电脑地址</div><div id="connectionAddress" class="address mono">—</div>
+  <p class="hint">手机 App 中选择“自动搜索”，或输入此地址。</p>
+  <div class="pairing-code"><div><div class="k">配对码</div><span class="code" id="pairCode">------</span></div><span class="hint" id="codeLeft"></span><div class="spacer"></div><button id="btnNewCode">刷新配对码</button></div>
+  <p class="hint">首次连接输入配对码，之后换网络使用“自动搜索”即可。</p>
+  <div class="actions"><button class="accent" id="btnCopyLink">复制配对链接</button><a class="button" id="apkDownload" hidden download>下载安卓 App</a><div class="spacer"></div><button id="btnMobileStart" hidden>开启连接</button><button id="btnMobileStop" hidden>关闭连接</button></div>
+  <p class="hint" id="copyMsg"></p><p class="hint err" id="mobileError"></p>
+</section>
+<details class="fold" id="deviceManager"><summary><span id="deviceManagerTitle">配对记录</span> <span class="k" id="deviceCount">—</span></summary><div class="fold-body">
+  <p class="hint">撤销后对应授权即失效。</p>
+  <div class="table-wrap"><table><thead><tr><th>名称</th><th>授权指纹</th><th>配对时间</th><th>最近使用</th><th></th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+</div></details>
+<details class="fold" id="connectionDiagnostics"><summary id="connectionDiagnosticsTitle">连接排查</summary><div class="fold-body">
+  <h3>网络地址</h3>
+  <div class="row"><span class="k">局域网</span><span id="addressesLan" class="mono">—</span><span class="k">端口</span><span id="mobilePort" class="mono">—</span></div>
+  <div class="row" id="addressesBenchmarkRow" style="display:none"><span class="k">虚拟地址</span><span id="addressesBenchmark" class="mono"></span></div>
+  <div class="row" id="addressesOtherRow" style="display:none"><span class="k">其它地址</span><span id="addressesOther" class="mono"></span></div>
+  <p id="addressNote" class="hint"></p><h3>配对链接</h3><div class="link" id="pairLink">—</div>
+  <h3>防火墙</h3><p class="hint">需在管理员 PowerShell 中运行。</p><div class="link" id="fwCmd">—</div><button id="btnCopyFw">复制命令</button>
+  <h3>连通性与证书</h3><div class="link" id="probeUrl">—</div><div class="fingerprint" id="caFp">—</div>
+  <h3>手机显示信息</h3><div id="screenInfo" class="hint">暂无上报。</div><h3>错误日志</h3><div id="mobileLogs" class="hint">最近没有报错。</div>
+  <h3>安卓安装包</h3><div class="row" id="apkState"></div><div class="link" id="apkDir">—</div>
+</div></details>
+</main>
+<script src="/static/ui-language.js"></script>
+<script>
+function tr(text) {
+  return window.SDLanguage?.t?.(text) || text;
+}
+function localizePairFoldHeaders() {
+  const language = (document.documentElement.lang || "zh").split("-")[0];
+  const fallback = {
+    zh: ["配对记录", "连接排查"],
+    ja: ["ペアリング履歴", "接続診断"],
+    en: ["Pairing history", "Connection diagnostics"],
+  }[language] || ["配对记录", "连接排查"];
+  document.getElementById("deviceManagerTitle").textContent =
+    typeof window.SDLanguage?.t === "function" ? tr("配对记录") : fallback[0];
+  document.getElementById("connectionDiagnosticsTitle").textContent =
+    typeof window.SDLanguage?.t === "function" ? tr("连接排查") : fallback[1];
+  const screenEl = document.getElementById("screenInfo");
+  if (screenEl && (!state || !(state.screen || {}).inner_width)) {
+    screenEl.textContent = tr("暂无上报。");
+  }
+  const logsEl = document.getElementById("mobileLogs");
+  if (logsEl && (!state || !(state.logs || []).length)) {
+    logsEl.textContent = tr("最近没有报错。");
+  }
+}
+localizePairFoldHeaders();
+document.addEventListener("DOMContentLoaded", localizePairFoldHeaders);
+document.addEventListener("sd-languagechange", localizePairFoldHeaders);
+window.addEventListener("load", localizePairFoldHeaders);
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+let ticking = null;
+
+async function api(path, body) {
+  const options = body === undefined
+    ? { cache: "no-store" }
+    : { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}) };
+  const res = await fetch(path, options);
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* 非 JSON 就按空处理 */ }
+  if (!res.ok || data.ok === false) throw new Error(data.error || (path + " 出错：" + res.status));
+  return data;
+}
+
+function fmtSize(n) {
+  if (!n && n !== 0) return "—";
+  const mb = n / 1048576;
+  return mb >= 1 ? mb.toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
+}
+
+function shortFp(fp) {
+  return (fp || "").slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
+}
+
+function flash(message, bad) {
+  $("copyMsg").textContent = message;
+  $("copyMsg").className = bad ? "hint err" : "hint ok";
+  setTimeout(() => { $("copyMsg").textContent = ""; $("copyMsg").className = "hint"; }, 2500);
+}
+
+async function copy(text, okText) {
+  try {
+    await navigator.clipboard.writeText(text);
+    flash(okText || "已复制", false);
+  } catch (e) {
+    flash("复制失败，手动选中上面那行吧", true);
+  }
+}
+
+function render() {
+  if (!state) return;
+  const mobile = state.mobile || {};
+  const code = state.code || {};
+
+  $("mobileState").textContent = mobile.running ? "运行中" : "未启动";
+  $("mobileState").className = "tag" + (mobile.running ? " live" : "");
+  $("mobilePort").textContent = mobile.port || "—";
+  $("deviceCount").textContent = (state.devices || []).length + " 条";
+  $("mobileError").textContent = mobile.error || state.error || "";
+  $("btnMobileStart").disabled = !!mobile.running;
+  $("btnMobileStop").disabled = !mobile.running;
+  $("btnMobileStart").hidden = !!mobile.running;
+  $("btnMobileStop").hidden = !mobile.running;
+
+  $("pairCode").textContent = code.active ? code.code : "已过期";
+  $("pairCode").className = "code" + (code.active ? "" : " dead");
+  $("codeLeft").textContent = code.active ? "" : "点击刷新配对码";
+
+  const isBenchmark = (ip) => /^198\.(18|19)\./.test(String(ip || ""));
+  const isPrivate = (ip) =>
+    /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
+  // 老进程可能还没有 addresses_lan / addresses_benchmark 字段：就地按同样规则分，
+  // 这样只换前端文件也不会把 198.18/15 当成可连接地址。
+  const allAddresses = state.addresses || [];
+  const benchmark = state.addresses_benchmark ||
+    allAddresses.filter((ip) => isBenchmark(ip));
+  const lan = state.addresses_lan ||
+    allAddresses.filter((ip) => !isBenchmark(ip) && isPrivate(ip));
+  const other = state.addresses_other ||
+    allAddresses.filter((ip) => !isBenchmark(ip) && !isPrivate(ip));
+  $("addressesLan").textContent = lan.length ? lan.join("   ") : "（没找到物理局域网地址）";
+  $("addressesBenchmark").textContent = benchmark.join("   ");
+  $("addressesBenchmarkRow").style.display = benchmark.length ? "flex" : "none";
+  $("addressesOther").textContent = other.join("   ");
+  $("addressesOtherRow").style.display = other.length ? "flex" : "none";
+  let addressNote = "";
+  if (!lan.length) {
+    addressNote = "没有找到物理局域网地址：请先确认电脑已连上 Wi-Fi/网线。198.18/15 基准测试虚拟地址不会用于配对或探测。";
+  } else if (benchmark.length) {
+    addressNote = "198.18/15 是基准测试保留段（Clash/Meta TUN 常用），手机连不到；配对链接和探测只使用上面的物理局域网地址。";
+  }
+  $("addressNote").textContent = addressNote;
+  // 只拿物理 LAN 拼配对链接；没有 LAN 时退回 127.0.0.1，绝不把 198.18/15 混进可连接目标。
+  const host = state.recommended || lan[0] || other[0] || "127.0.0.1";
+  const fp = (state.ca_fp || "").slice(0, 16);
+  $("connectionAddress").textContent = `${host}:${mobile.port || 7871}`;
+  $("pairLink").textContent = `sdpair://${host}:${mobile.port || 7871}` +
+    (code.active ? `?code=${code.code}&fp=${fp}` : `?fp=${fp}`);
+  $("fwCmd").textContent =
+    `New-NetFirewallRule -DisplayName "SD Studio 手机通道" -Direction Inbound ` +
+    `-Protocol TCP -LocalPort ${mobile.port || 7871} -Action Allow -Profile Any`;
+  $("probeUrl").textContent = `https://${host}:${mobile.port || 7871}/`;
+  $("caFp").textContent = state.ca_fp_display || "（还没生成 CA）";
+  $("apkDir").textContent = state.app_dir || "—";
+
+  const rep = state.screen || {};
+  if (rep.inner_width) {
+    const sc = rep.screen || {};
+    $("screenInfo").textContent =
+      `布局宽度 ${rep.inner_width} × ${rep.inner_height}；屏幕 ${sc.w || "?"} × ${sc.h || "?"}；` +
+      `DPR ${rep.dpr || "?"}；visualViewport ${rep.visual_width || "?"}（缩放 ${rep.scale || "?"}）\n` +
+      `${rep.at || ""} · ${rep.ip || ""}\n${rep.ua || ""}`;
+  } else {
+    $("screenInfo").textContent = tr("暂无上报。");
+  }
+
+  const logs = state.logs || [];
+  $("mobileLogs").textContent = logs.length
+    ? logs.slice().reverse().map((item) =>
+        `${item.at} · ${item.message}\n${item.source || ""}\n` +
+        `${(item.stack || "").split("\n").slice(0, 2).join("\n")}`).join("\n\n")
+    : tr("最近没有报错。");
+
+  const rows = state.devices || [];
+  const tbody = $("deviceRows");
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="k">暂无配对记录</td></tr>';
+  } else {
+    tbody.innerHTML = "";
+    for (const item of rows) {
+      const tr = document.createElement("tr");
+      const cells = [
+        item.name || "手机",
+        shortFp(item.fp),
+        (item.created || "").replace("T", " "),
+        (item.last_seen || "").replace("T", " ") + (item.last_ip ? "  ·  " + item.last_ip : ""),
+      ];
+      for (const text of cells) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      const td = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.textContent = "撤销授权";
+      btn.onclick = async () => {
+        const translate = window.SDLanguage?.t || (value => value);
+        const message = translate("撤销「{name}」的这条授权？使用该授权的 App 将无法继续连接。");
+        if (!confirm(message.replace("{name}", () => item.name || translate("手机")))) return;
+        try {
+          await api("/api/pair/revoke", { fp: item.fp });
+          await refresh();
+        } catch (e) { alert(window.SDLanguage?.error?.(e.message) || e.message); }
+      };
+      td.appendChild(btn);
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+  startTicking();
+}
+
+function startTicking() {
+  if (ticking) clearInterval(ticking);
+  ticking = setInterval(() => {
+    const code = (state && state.code) || {};
+    if (!code.active || !code.expires) return;
+    const left = Math.max(0, Math.floor(code.expires - Date.now() / 1000));
+    $("codeLeft").textContent = `剩 ${String(Math.floor(left / 60)).padStart(2, "0")}:` +
+      String(left % 60).padStart(2, "0");
+    if (left <= 0) refresh();
+  }, 500);
+}
+
+async function refresh() {
+  try {
+    state = await api("/api/pair/status");
+    render();
+  } catch (e) {
+    $("mobileError").textContent = e.message +
+      "（如果提示「没有这个接口」，说明客户端还是旧进程，重启一次即可）";
+    $("mobileError").className = "hint err";
+    return;
+  }
+  try {
+    const latest = await api("/app/latest.json");
+    const box = $("apkState");
+    $("apkDownload").hidden = !latest.available;
+    if (latest.available) {
+      $("apkDownload").href = "/app/" + encodeURIComponent(latest.file);
+      box.innerHTML = `<span class="tag live">可更新</span>
+        <span class="mono">${latest.file}</span>
+        <span class="k">${fmtSize(latest.size)} · ${latest.built_at || ""}</span>
+        <span class="k mono">sha256 ${(latest.sha256 || "").slice(0, 12)}…</span>`;
+    } else {
+      box.innerHTML = '<span class="tag">还没有 APK</span>' +
+        `<span class="k">${latest.hint || ""}</span>`;
+    }
+  } catch (e) { /* 分发接口不可用就不显示，不影响配对 */ }
+}
+
+$("btnRefresh").onclick = async () => {
+  const btn = $("btnRefresh");
+  btn.disabled = true;
+  try {
+    await refresh();
+    flash(tr("状态已刷新"), false);
+  } finally {
+    btn.disabled = false;
+  }
+};
+$("btnNewCode").onclick = async () => {
+  try { await api("/api/pair/code", {}); await refresh(); } catch (e) { alert(window.SDLanguage?.error?.(e.message) || e.message); }
+};
+$("btnMobileStart").onclick = async () => {
+  try { await api("/api/mobile/start", {}); await refresh(); } catch (e) { alert(window.SDLanguage?.error?.(e.message) || e.message); }
+};
+$("btnMobileStop").onclick = async () => {
+  try { await api("/api/mobile/stop", {}); await refresh(); } catch (e) { alert(window.SDLanguage?.error?.(e.message) || e.message); }
+};
+$("btnCopyLink").onclick = () => copy($("pairLink").textContent, "配对链接已复制");
+$("btnCopyFw").onclick = () => copy($("fwCmd").textContent, "防火墙命令已复制");
+
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SD 出图台 手机壳。
+  安装包内置编辑页面，手机私有目录保留图库原图与参数。
+  配对证书仅用于原生网关与电脑通信；保存到系统相册是独立操作。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sdstudio.mobile">
+    <!-- 版本号故意不写在这里：由 tools\build.ps1 注入，
+         它读的是 MainActivity.SHELL_VERSION，两处不会跑偏。 -->
+
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 自动搜索要问 ConnectivityManager 当前真实的 Wi-Fi 网络（不能把 VPN 网卡当网段） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 自己更新自己（装新 APK 时系统会再问一次，用户点「允许」） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/AppTheme.Launch"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name=".InstallReceiver" android:exported="false" />
+    </application>
+</manifest>

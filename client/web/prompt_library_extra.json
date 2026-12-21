@@ -1,0 +1,5283 @@
+{
+  "source": "rebuild 2026-09-29",
+  "generated_at": "2026-09-29",
+  "categories": [
+    {
+      "jp": "发型",
+      "zh": "发型",
+      "items": [
+        {
+          "en": "bald",
+          "jp": "スキンヘッド",
+          "aliases": [
+            "禿頭"
+          ]
+        },
+        {
+          "en": "buzz cut",
+          "jp": "丸刈り"
+        },
+        {
+          "en": "crew cut",
+          "jp": "クルーカット"
+        },
+        {
+          "en": "very short hair",
+          "jp": "ベリーショート"
+        },
+        {
+          "en": "short hair",
+          "jp": "ショートヘア"
+        },
+        {
+          "en": "medium hair",
+          "jp": "ミディアムヘア",
+          "aliases": [
+            "shoulder-length hair",
+            "肩までの髪"
+          ]
+        },
+        {
+          "en": "long hair",
+          "jp": "ロングヘア"
+        },
+        {
+          "en": "very long hair",
+          "jp": "超ロングヘア",
+          "aliases": [
+            "超ロング"
+          ]
+        },
+        {
+          "en": "absurdly long hair",
+          "jp": "超々ロングヘア"
+        },
+        {
+          "en": "bob cut",
+          "jp": "ボブ"
+        },
+        {
+          "en": "inverted bob",
+          "jp": "前下がりボブ"
+        },
+        {
+          "en": "pixie cut",
+          "jp": "ピクシーカット"
+        },
+        {
+          "en": "bowl cut",
+          "jp": "マッシュルームカット"
+        },
+        {
+          "en": "hime cut",
+          "jp": "姫カット"
+        },
+        {
+          "en": "wolf cut",
+          "jp": "ウルフカット"
+        },
+        {
+          "en": "mullet",
+          "jp": "マレット"
+        },
+        {
+          "en": "undercut",
+          "jp": "アンダーカット"
+        },
+        {
+          "en": "asymmetrical hair",
+          "jp": "アシンメトリーヘア"
+        },
+        {
+          "en": "curtained hair",
+          "jp": "カーテンバング"
+        },
+        {
+          "en": "twintails",
+          "jp": "ツインテール"
+        },
+        {
+          "en": "short twintails",
+          "jp": "短いツインテール"
+        },
+        {
+          "en": "low twintails",
+          "jp": "低いツインテール"
+        },
+        {
+          "en": "ponytail",
+          "jp": "ポニーテール"
+        },
+        {
+          "en": "high ponytail",
+          "jp": "ハイポニーテール"
+        },
+        {
+          "en": "low ponytail",
+          "jp": "ローポニーテール"
+        },
+        {
+          "en": "side ponytail",
+          "jp": "サイドポニーテール"
+        },
+        {
+          "en": "short ponytail",
+          "jp": "ショートポニーテール"
+        },
+        {
+          "en": "folded ponytail",
+          "jp": "折り返しポニーテール",
+          "aliases": [
+            "折りたたみポニーテール"
+          ]
+        },
+        {
+          "en": "braided ponytail",
+          "jp": "三つ編みポニーテール"
+        },
+        {
+          "en": "low-tied long hair",
+          "jp": "低め結びロング"
+        },
+        {
+          "en": "braid",
+          "jp": "三つ編み"
+        },
+        {
+          "en": "single braid",
+          "jp": "一つの三つ編み"
+        },
+        {
+          "en": "twin braids",
+          "jp": "おさげ",
+          "aliases": [
+            "ツインブレイド",
+            "おさげ（二本三つ編み）"
+          ]
+        },
+        {
+          "en": "side braid",
+          "jp": "サイド三つ編み"
+        },
+        {
+          "en": "half up braid",
+          "jp": "ハーフアップ三つ編み",
+          "aliases": [
+            "フレンチブレイド",
+            "french braid",
+            "編み込み"
+          ]
+        },
+        {
+          "en": "crown braid",
+          "jp": "冠編み込み",
+          "aliases": [
+            "クラウンブレード"
+          ]
+        },
+        {
+          "en": "braided bun",
+          "jp": "編み込みシニヨン"
+        },
+        {
+          "en": "hair bun",
+          "jp": "お団子ヘア",
+          "aliases": [
+            "お団子ヘア",
+            "お団子"
+          ]
+        },
+        {
+          "en": "single hair bun",
+          "jp": "一つお団子",
+          "aliases": [
+            "お団子ヘア",
+            "お団子頭"
+          ]
+        },
+        {
+          "en": "double bun",
+          "jp": "ツインお団子",
+          "aliases": [
+            "ダブルお団子"
+          ]
+        },
+        {
+          "en": "topknot",
+          "jp": "頭頂部のお団子"
+        },
+        {
+          "en": "updo",
+          "jp": "アップスタイル"
+        },
+        {
+          "en": "half updo",
+          "jp": "ハーフアップ",
+          "aliases": [
+            "half up half down",
+            "ハーフアップダウン"
+          ]
+        },
+        {
+          "en": "one side up",
+          "jp": "ワンサイドアップ"
+        },
+        {
+          "en": "two side up",
+          "jp": "ツーサイドアップ"
+        },
+        {
+          "en": "straight hair",
+          "jp": "ストレートヘア"
+        },
+        {
+          "en": "wavy hair",
+          "jp": "ウェーブヘア"
+        },
+        {
+          "en": "curly hair",
+          "jp": "巻き髪"
+        },
+        {
+          "en": "ringlets",
+          "jp": "縦ロール"
+        },
+        {
+          "en": "drill hair",
+          "jp": "ドリル髪"
+        },
+        {
+          "en": "twin drills",
+          "jp": "ツインドリル"
+        },
+        {
+          "en": "fluffy hair",
+          "jp": "ふわふわ髪"
+        },
+        {
+          "en": "big hair",
+          "jp": "ボリュームのある髪",
+          "aliases": [
+            "多毛",
+            "thick hair"
+          ]
+        },
+        {
+          "en": "messy hair",
+          "jp": "乱れ髪"
+        },
+        {
+          "en": "spiked hair",
+          "jp": "ツンツン髪"
+        },
+        {
+          "en": "afro",
+          "jp": "アフロヘア"
+        },
+        {
+          "en": "dreadlocks",
+          "jp": "ドレッドヘア"
+        },
+        {
+          "en": "cornrows",
+          "jp": "コーンロウ"
+        },
+        {
+          "en": "wet hair",
+          "jp": "濡れ髪"
+        },
+        {
+          "en": "glistening hair",
+          "jp": "ツヤ髪",
+          "aliases": [
+            "shiny hair"
+          ]
+        },
+        {
+          "en": "floating hair",
+          "jp": "浮遊する髪"
+        },
+        {
+          "en": "hair flaps",
+          "jp": "横に跳ねた髪",
+          "zh": "向两侧翘起的发束"
+        },
+        {
+          "en": "hair slicked back",
+          "jp": "オールバック"
+        },
+        {
+          "en": "hair over shoulder",
+          "jp": "肩にかかる髪"
+        },
+        {
+          "en": "hair behind ear",
+          "jp": "耳にかけた髪"
+        },
+        {
+          "en": "bangs",
+          "jp": "前髪"
+        },
+        {
+          "en": "blunt bangs",
+          "jp": "ぱっつん前髪",
+          "aliases": [
+            "straight bangs",
+            "ぱっつん"
+          ]
+        },
+        {
+          "en": "swept bangs",
+          "jp": "流し前髪",
+          "aliases": [
+            "side swept bangs",
+            "横流し前髪"
+          ]
+        },
+        {
+          "en": "parted bangs",
+          "jp": "分けた前髪"
+        },
+        {
+          "en": "double-parted bangs",
+          "jp": "M字前髪"
+        },
+        {
+          "en": "crossed bangs",
+          "jp": "交差前髪"
+        },
+        {
+          "en": "asymmetrical bangs",
+          "jp": "アシンメトリー前髪"
+        },
+        {
+          "en": "long bangs",
+          "jp": "長い前髪"
+        },
+        {
+          "en": "short bangs",
+          "jp": "短い前髪"
+        },
+        {
+          "en": "wispy bangs",
+          "jp": "すだれ前髪",
+          "aliases": [
+            "束感前髪"
+          ]
+        },
+        {
+          "en": "hair between eyes",
+          "jp": "目の間の髪"
+        },
+        {
+          "en": "hair over one eye",
+          "jp": "片目隠れ"
+        },
+        {
+          "en": "hair over eyes",
+          "jp": "目隠れ前髪"
+        },
+        {
+          "en": "eyes visible through hair",
+          "jp": "前髪透け目"
+        },
+        {
+          "en": "forehead",
+          "jp": "おでこ",
+          "aliases": [
+            "おでこ出し"
+          ]
+        },
+        {
+          "en": "widow's peak",
+          "jp": "富士額"
+        },
+        {
+          "en": "middle part",
+          "jp": "センター分け"
+        },
+        {
+          "en": "side part",
+          "jp": "サイドパート"
+        },
+        {
+          "en": "sidelocks",
+          "jp": "横髪"
+        },
+        {
+          "en": "long sidelocks",
+          "jp": "長い横髪"
+        },
+        {
+          "en": "hair intakes",
+          "jp": "髪インテーク",
+          "aliases": [
+            "インテーク"
+          ]
+        },
+        {
+          "en": "ahoge",
+          "jp": "アホ毛"
+        },
+        {
+          "en": "antenna hair",
+          "jp": "触角ヘア",
+          "aliases": [
+            "アホ毛"
+          ]
+        },
+        {
+          "en": "gradient hair",
+          "jp": "グラデーションヘア"
+        },
+        {
+          "en": "streaked hair",
+          "jp": "メッシュヘア"
+        },
+        {
+          "en": "colored inner hair",
+          "jp": "インナーカラー"
+        },
+        {
+          "en": "two-tone hair",
+          "jp": "ツートンヘア"
+        },
+        {
+          "en": "multicolored hair",
+          "jp": "マルチカラー"
+        }
+      ]
+    },
+    {
+      "jp": "髪色",
+      "zh": "发色",
+      "items": [
+        {
+          "en": "black hair",
+          "jp": "黒髪"
+        },
+        {
+          "en": "blonde hair",
+          "jp": "金髪"
+        },
+        {
+          "en": "brown hair",
+          "jp": "茶髪"
+        },
+        {
+          "en": "white hair",
+          "jp": "白髪"
+        },
+        {
+          "en": "grey hair",
+          "jp": "灰色髪"
+        },
+        {
+          "en": "blue hair",
+          "jp": "青髪"
+        },
+        {
+          "en": "aqua hair",
+          "jp": "水色髪"
+        },
+        {
+          "en": "pink hair",
+          "jp": "ピンク髪"
+        },
+        {
+          "en": "purple hair",
+          "jp": "紫髪"
+        },
+        {
+          "en": "red hair",
+          "jp": "赤髪"
+        },
+        {
+          "en": "green hair",
+          "jp": "緑髪"
+        },
+        {
+          "en": "orange hair",
+          "jp": "オレンジ髪"
+        }
+      ]
+    },
+    {
+      "jp": "表情",
+      "zh": "表情",
+      "items": [
+        {
+          "en": "smile",
+          "jp": "笑顔"
+        },
+        {
+          "en": "light smile",
+          "jp": "微笑み"
+        },
+        {
+          "en": "happy",
+          "jp": "嬉しそう"
+        },
+        {
+          "en": "excited",
+          "jp": "ワクワク"
+        },
+        {
+          "en": "laughing",
+          "jp": "笑っている"
+        },
+        {
+          "en": "giggling",
+          "jp": "クスクス笑い"
+        },
+        {
+          "en": "grin",
+          "jp": "ニカッ",
+          "aliases": [
+            "ニカッ",
+            "歯を見せた笑顔（ニカッ）"
+          ]
+        },
+        {
+          "en": "smirk",
+          "jp": "ニヤリと笑う",
+          "aliases": [
+            "ニヤリ"
+          ]
+        },
+        {
+          "en": "smug",
+          "jp": "ドヤ顔"
+        },
+        {
+          "en": ":d",
+          "jp": "口を開けた満面の笑み",
+          "aliases": [
+            "笑顔（:D）"
+          ]
+        },
+        {
+          "en": "^ ^",
+          "jp": "にっこり笑い目",
+          "zh": "弯眼笑",
+          "aliases": [
+            "笑い目",
+            "^_^"
+          ]
+        },
+        {
+          "en": ";)",
+          "jp": "笑顔のウインク",
+          "aliases": [
+            "顔文字ウインク"
+          ]
+        },
+        {
+          "en": ";d",
+          "jp": "ウインク満面の笑み"
+        },
+        {
+          "en": ":3",
+          "jp": "猫口",
+          "aliases": [
+            "ω口",
+            "猫口（ω口）"
+          ]
+        },
+        {
+          "en": "blush",
+          "jp": "赤面"
+        },
+        {
+          "en": "light blush",
+          "jp": "軽い赤面"
+        },
+        {
+          "en": "full-face blush",
+          "jp": "顔全体の赤面"
+        },
+        {
+          "en": "ear blush",
+          "jp": "耳赤"
+        },
+        {
+          "en": "shy",
+          "jp": "照れ顔",
+          "aliases": [
+            "照れ顔",
+            "内気・照れ顔"
+          ]
+        },
+        {
+          "en": "embarrassed",
+          "jp": "恥ずかしがる",
+          "aliases": [
+            "照れ"
+          ]
+        },
+        {
+          "en": "flustered",
+          "jp": "慌て顔"
+        },
+        {
+          "en": "nervous",
+          "jp": "緊張"
+        },
+        {
+          "en": "nervous smile",
+          "jp": "引きつった笑顔"
+        },
+        {
+          "en": "nervous sweating",
+          "jp": "冷や汗"
+        },
+        {
+          "en": "worried",
+          "jp": "心配顔"
+        },
+        {
+          "en": "confused",
+          "jp": "困惑"
+        },
+        {
+          "en": "thinking",
+          "jp": "考え中"
+        },
+        {
+          "en": "angry",
+          "jp": "怒り顔"
+        },
+        {
+          "en": "furious",
+          "jp": "激怒"
+        },
+        {
+          "en": "annoyed",
+          "jp": "イライラ"
+        },
+        {
+          "en": "pout",
+          "jp": "ふくれっ面"
+        },
+        {
+          "en": "puffy cheeks",
+          "jp": "頬を膨らませる"
+        },
+        {
+          "en": "frown",
+          "jp": "不機嫌なへの字口",
+          "aliases": [
+            "しかめっ面"
+          ]
+        },
+        {
+          "en": "light frown",
+          "jp": "軽いへの字口",
+          "aliases": [
+            "軽いしかめっ面"
+          ]
+        },
+        {
+          "en": "furrowed brow",
+          "jp": "眉間にしわを寄せる"
+        },
+        {
+          "en": "scowl",
+          "jp": "険しい顔",
+          "aliases": [
+            "渋い顔"
+          ]
+        },
+        {
+          "en": "glaring",
+          "jp": "睨み"
+        },
+        {
+          "en": "shouting",
+          "jp": "叫んでいる"
+        },
+        {
+          "en": "clenched teeth",
+          "jp": "食いしばり"
+        },
+        {
+          "en": "wince",
+          "jp": "痛みに顔を歪める",
+          "aliases": [
+            "しかめ面",
+            "痛みに顔を歪める（片目閉じ）"
+          ]
+        },
+        {
+          "en": "sad",
+          "jp": "悲しみ"
+        },
+        {
+          "en": "sad smile",
+          "jp": "切ない笑顔",
+          "aliases": [
+            "bittersweet smile"
+          ]
+        },
+        {
+          "en": "lonely",
+          "jp": "寂しげ"
+        },
+        {
+          "en": "depressed",
+          "jp": "落ち込み"
+        },
+        {
+          "en": "gloom (expression)",
+          "jp": "暗い顔",
+          "aliases": [
+            "gloomy"
+          ]
+        },
+        {
+          "en": "crying",
+          "jp": "泣いている"
+        },
+        {
+          "en": "tearing up",
+          "jp": "涙目",
+          "aliases": [
+            "teary eyes",
+            "うるうる目"
+          ]
+        },
+        {
+          "en": "tears",
+          "jp": "涙"
+        },
+        {
+          "en": "streaming tears",
+          "jp": "頬を伝う涙",
+          "aliases": [
+            "涙を流す"
+          ]
+        },
+        {
+          "en": "crying with eyes open",
+          "jp": "目を開けて泣く"
+        },
+        {
+          "en": "sobbing",
+          "jp": "嗚咽して泣く"
+        },
+        {
+          "en": "scared",
+          "jp": "怯え"
+        },
+        {
+          "en": "turn pale",
+          "jp": "顔面蒼白"
+        },
+        {
+          "en": "surprised",
+          "jp": "驚き顔"
+        },
+        {
+          "en": "wide-eyed",
+          "jp": "目を見開く"
+        },
+        {
+          "en": ":o",
+          "jp": "ぽかんと開いたO字口",
+          "aliases": [
+            "O字口"
+          ]
+        },
+        {
+          "en": ":<",
+          "jp": "不満なへの字口"
+        },
+        {
+          "en": "> <",
+          "jp": "両目をぎゅっと閉じる",
+          "zh": "用力闭眼",
+          "aliases": [
+            ">_<"
+          ]
+        },
+        {
+          "en": "x x",
+          "jp": "×目",
+          "zh": "双眼呈 × 形",
+          "aliases": [
+            "両目が×",
+            "×目（気絶・ダウン）",
+            "x_x"
+          ]
+        },
+        {
+          "en": "yandere",
+          "jp": "ヤンデレ"
+        },
+        {
+          "en": "evil smile",
+          "jp": "悪い笑み"
+        },
+        {
+          "en": "evil grin",
+          "jp": "邪悪なニヤリ"
+        },
+        {
+          "en": "crazy smile",
+          "jp": "狂気の笑み"
+        },
+        {
+          "en": "crazy eyes",
+          "jp": "狂気の瞳"
+        },
+        {
+          "en": "creepy",
+          "jp": "不気味"
+        },
+        {
+          "en": "naughty face",
+          "jp": "悪戯っぽい顔"
+        },
+        {
+          "en": "bedroom eyes",
+          "jp": "色っぽい目",
+          "aliases": [
+            "ベッドルームアイ",
+            "seductive eyes"
+          ]
+        },
+        {
+          "en": "ahegao",
+          "jp": "あへ顔"
+        },
+        {
+          "en": "heavy breathing",
+          "jp": "荒い息"
+        },
+        {
+          "en": "expressionless",
+          "jp": "無表情",
+          "aliases": [
+            "emotionless",
+            "無感情"
+          ]
+        },
+        {
+          "en": "serious",
+          "jp": "真剣"
+        },
+        {
+          "en": "determined",
+          "jp": "決意"
+        },
+        {
+          "en": "confident",
+          "jp": "自信"
+        },
+        {
+          "en": "bored",
+          "jp": "退屈"
+        },
+        {
+          "en": "relaxing",
+          "jp": "リラックス",
+          "aliases": [
+            "relaxed"
+          ]
+        },
+        {
+          "en": "sleepy",
+          "jp": "眠そう"
+        },
+        {
+          "en": "yawning",
+          "jp": "あくび"
+        },
+        {
+          "en": "sleeping",
+          "jp": "眠っている",
+          "aliases": [
+            "睡眠"
+          ]
+        },
+        {
+          "en": "closed eyes",
+          "jp": "目を閉じる"
+        },
+        {
+          "en": "half-closed eyes",
+          "jp": "半目",
+          "aliases": [
+            "half closed eyes"
+          ]
+        },
+        {
+          "en": "jitome",
+          "jp": "ジト目"
+        },
+        {
+          "en": "tsurime",
+          "jp": "ツリ目"
+        },
+        {
+          "en": "tareme",
+          "jp": "タレ目"
+        },
+        {
+          "en": "sparkling eyes",
+          "jp": "キラキラ目"
+        },
+        {
+          "en": "drunk",
+          "jp": "酔い顔"
+        },
+        {
+          "en": "dizzy",
+          "jp": "目を回す",
+          "aliases": [
+            "目回し"
+          ]
+        },
+        {
+          "en": "closed mouth",
+          "jp": "閉じた口",
+          "aliases": [
+            "閉口"
+          ]
+        },
+        {
+          "en": "open mouth",
+          "jp": "口を開ける"
+        },
+        {
+          "en": "parted lips",
+          "jp": "半開きの口"
+        },
+        {
+          "en": "triangle mouth",
+          "jp": "三角口"
+        },
+        {
+          "en": "teeth",
+          "jp": "歯"
+        },
+        {
+          "en": "upper teeth only",
+          "jp": "上の歯だけ"
+        },
+        {
+          "en": "sharp teeth",
+          "jp": "ギザ歯"
+        },
+        {
+          "en": "tongue out",
+          "jp": "舌を出す"
+        },
+        {
+          "en": ":p",
+          "jp": "てへぺろ",
+          "zh": "吐舌表情",
+          "aliases": [
+            "舌を出した顔",
+            "おどけた舌出し（てへぺろ）"
+          ]
+        },
+        {
+          "en": "licking lips",
+          "jp": "舌なめずり"
+        },
+        {
+          "en": "biting",
+          "jp": "噛む"
+        },
+        {
+          "en": "finger to mouth",
+          "jp": "口元に指を当てる",
+          "aliases": [
+            "口に指"
+          ]
+        },
+        {
+          "en": "singing",
+          "jp": "歌っている"
+        },
+        {
+          "en": "whistling",
+          "jp": "口笛を吹く"
+        }
+      ]
+    },
+    {
+      "jp": "视线",
+      "zh": "视线",
+      "items": [
+        {
+          "en": "facing viewer",
+          "jp": "正面向き"
+        },
+        {
+          "en": "looking at viewer",
+          "jp": "カメラ目線"
+        },
+        {
+          "en": "eye contact",
+          "jp": "目が合う"
+        },
+        {
+          "en": "staring",
+          "jp": "じっと見つめる"
+        },
+        {
+          "en": "kubrick stare",
+          "jp": "上目遣いの睨み"
+        },
+        {
+          "en": "looking over eyewear",
+          "jp": "眼鏡の上から見る"
+        },
+        {
+          "en": "peeking",
+          "jp": "覗き見"
+        },
+        {
+          "en": "looking away",
+          "jp": "そっぽを向く"
+        },
+        {
+          "en": "averting eyes",
+          "jp": "視線をそらす"
+        },
+        {
+          "en": "looking to the side",
+          "jp": "横を見る",
+          "aliases": [
+            "横目"
+          ]
+        },
+        {
+          "en": "sideways glance",
+          "jp": "流し目",
+          "aliases": [
+            "流し目",
+            "流し目（横目）"
+          ]
+        },
+        {
+          "en": "looking up",
+          "jp": "見上げる"
+        },
+        {
+          "en": "looking down",
+          "jp": "下を見る"
+        },
+        {
+          "en": "looking afar",
+          "jp": "遠くを見つめる",
+          "aliases": [
+            "gazing into the distance",
+            "遠い目"
+          ]
+        },
+        {
+          "en": "looking ahead",
+          "jp": "前を見る",
+          "aliases": [
+            "向前看",
+            "看向自身前方",
+            "前方を見る"
+          ]
+        },
+        {
+          "en": "looking back",
+          "jp": "振り返り",
+          "aliases": [
+            "振り返り構図"
+          ]
+        },
+        {
+          "en": "facing away",
+          "jp": "後ろ向き",
+          "aliases": [
+            "後頭部",
+            "后脑勺",
+            "背对镜头"
+          ]
+        },
+        {
+          "en": "looking at another",
+          "jp": "相手を見る"
+        },
+        {
+          "en": "looking at object",
+          "jp": "物を見る"
+        },
+        {
+          "en": "looking at phone",
+          "jp": "スマホを見る"
+        },
+        {
+          "en": "looking at mirror",
+          "jp": "鏡を見る"
+        },
+        {
+          "en": "looking at animal",
+          "jp": "動物を見る"
+        },
+        {
+          "en": "looking outside",
+          "jp": "外を見る"
+        }
+      ]
+    },
+    {
+      "jp": "瞳",
+      "zh": "瞳",
+      "items": [
+        {
+          "en": "blue eyes",
+          "jp": "青い瞳"
+        },
+        {
+          "en": "aqua eyes",
+          "jp": "アクアの瞳"
+        },
+        {
+          "en": "green eyes",
+          "jp": "緑の瞳"
+        },
+        {
+          "en": "brown eyes",
+          "jp": "茶色の瞳"
+        },
+        {
+          "en": "red eyes",
+          "jp": "赤い瞳"
+        },
+        {
+          "en": "pink eyes",
+          "jp": "ピンクの瞳"
+        },
+        {
+          "en": "purple eyes",
+          "jp": "紫の瞳",
+          "aliases": [
+            "紫目"
+          ]
+        },
+        {
+          "en": "yellow eyes",
+          "jp": "黄色の瞳",
+          "aliases": [
+            "golden eyes",
+            "金色の瞳"
+          ]
+        },
+        {
+          "en": "orange eyes",
+          "jp": "オレンジの瞳"
+        },
+        {
+          "en": "black eyes",
+          "jp": "黒い瞳"
+        },
+        {
+          "en": "grey eyes",
+          "jp": "グレーの瞳"
+        },
+        {
+          "en": "white eyes",
+          "jp": "白い瞳"
+        },
+        {
+          "en": "heterochromia",
+          "jp": "オッドアイ"
+        },
+        {
+          "en": "gradient eyes",
+          "jp": "グラデーションの瞳"
+        },
+        {
+          "en": "multicolored eyes",
+          "jp": "多色の瞳"
+        },
+        {
+          "en": "rainbow eyes",
+          "jp": "虹色の瞳"
+        },
+        {
+          "en": "colored sclera",
+          "jp": "色付き白目"
+        },
+        {
+          "en": "constricted pupils",
+          "jp": "収縮した瞳孔",
+          "aliases": [
+            "収縮瞳孔"
+          ]
+        },
+        {
+          "en": "dilated pupils",
+          "jp": "大きく開いた瞳孔",
+          "aliases": [
+            "散瞳"
+          ]
+        },
+        {
+          "en": "no pupils",
+          "jp": "瞳孔なし"
+        },
+        {
+          "en": "white pupils",
+          "jp": "白い瞳孔"
+        },
+        {
+          "en": "bright pupils",
+          "jp": "明るい瞳孔"
+        },
+        {
+          "en": "solid circle pupils",
+          "jp": "黒丸瞳孔",
+          "aliases": [
+            "塗りつぶした丸い瞳孔",
+            "黒丸の瞳孔（見開き）"
+          ]
+        },
+        {
+          "en": "slit pupils",
+          "jp": "猫目",
+          "aliases": [
+            "snake pupils",
+            "爬虫類の目",
+            "猫目",
+            "猫目（縦長瞳孔）"
+          ]
+        },
+        {
+          "en": "heart-shaped pupils",
+          "jp": "ハート目",
+          "aliases": [
+            "heart-shaped eyes"
+          ]
+        },
+        {
+          "en": "star-shaped pupils",
+          "jp": "星形の瞳孔"
+        },
+        {
+          "en": "flower-shaped pupils",
+          "jp": "花型の瞳孔"
+        },
+        {
+          "en": "diamond-shaped pupils",
+          "jp": "ひし形の瞳孔"
+        },
+        {
+          "en": "symbol-shaped pupils",
+          "jp": "記号形の瞳孔"
+        },
+        {
+          "en": "shiny eyes",
+          "jp": "輝く瞳"
+        },
+        {
+          "en": "glowing eyes",
+          "jp": "発光する瞳"
+        },
+        {
+          "en": "eye reflection",
+          "jp": "瞳に映り込み"
+        },
+        {
+          "en": "ringed eyes",
+          "jp": "リング目"
+        },
+        {
+          "en": "empty eyes",
+          "jp": "虚ろな目"
+        },
+        {
+          "en": "sanpaku",
+          "jp": "三白眼"
+        },
+        {
+          "en": "bags under eyes",
+          "jp": "目の下のクマ"
+        },
+        {
+          "en": "narrowed eyes",
+          "jp": "細い目",
+          "aliases": [
+            "narrow eyes"
+          ]
+        },
+        {
+          "en": "squinting",
+          "jp": "目を細める"
+        },
+        {
+          "en": "blinking",
+          "jp": "まばたき"
+        },
+        {
+          "en": "cross-eyed",
+          "jp": "寄り目",
+          "aliases": [
+            "crossed eyes"
+          ]
+        },
+        {
+          "en": "one eye covered",
+          "jp": "片目が隠れた状態",
+          "aliases": [
+            "片目を隠す"
+          ]
+        },
+        {
+          "en": "covering own eyes",
+          "jp": "自分の目を覆う",
+          "aliases": [
+            "目を隠す"
+          ]
+        }
+      ]
+    },
+    {
+      "jp": "取景范围",
+      "zh": "取景范围",
+      "items": [
+        {
+          "en": "full body",
+          "jp": "全身"
+        },
+        {
+          "en": "tachi-e",
+          "jp": "立ち絵"
+        },
+        {
+          "en": "cowboy shot",
+          "jp": "太ももから上"
+        },
+        {
+          "en": "upper body",
+          "jp": "上半身"
+        },
+        {
+          "en": "portrait",
+          "jp": "ポートレート",
+          "aliases": [
+            "肩から上"
+          ]
+        },
+        {
+          "en": "close-up",
+          "jp": "クローズアップ"
+        },
+        {
+          "en": "eye focus",
+          "jp": "目のアップ"
+        },
+        {
+          "en": "lower body",
+          "jp": "下半身"
+        },
+        {
+          "en": "breast focus",
+          "jp": "胸部アップ"
+        },
+        {
+          "en": "ass focus",
+          "jp": "尻アップ"
+        },
+        {
+          "en": "back focus",
+          "jp": "背中アップ",
+          "aliases": [
+            "背中にフォーカス"
+          ]
+        },
+        {
+          "en": "solo focus",
+          "jp": "複数人中の1人にフォーカス",
+          "aliases": [
+            "単独フォーカス"
+          ]
+        },
+        {
+          "en": "group picture",
+          "jp": "集合写真風"
+        },
+        {
+          "en": "wide shot",
+          "jp": "引きの構図",
+          "aliases": [
+            "引き"
+          ]
+        },
+        {
+          "en": "very wide shot",
+          "jp": "遠景"
+        },
+        {
+          "en": "landscape",
+          "jp": "風景メイン"
+        },
+        {
+          "en": "scenery",
+          "jp": "風景"
+        },
+        {
+          "en": "cropped",
+          "jp": "フレーム切れ",
+          "aliases": [
+            "トリミング",
+            "フレーム切れ（クロップ）"
+          ]
+        },
+        {
+          "en": "cropped torso",
+          "jp": "胴のフレーム切れ"
+        },
+        {
+          "en": "cropped legs",
+          "jp": "脚のフレーム切れ"
+        },
+        {
+          "en": "head out of frame",
+          "jp": "頭がフレーム外"
+        },
+        {
+          "en": "feet out of frame",
+          "jp": "足元がフレーム外",
+          "aliases": [
+            "足元見切れ"
+          ]
+        },
+        {
+          "en": "out of frame",
+          "jp": "見切れ",
+          "aliases": [
+            "見切れ",
+            "フレーム外（見切れ）"
+          ]
+        }
+      ]
+    },
+    {
+      "jp": "摄影技巧",
+      "zh": "摄影技巧",
+      "items": [
+        {
+          "en": "depth of field",
+          "jp": "被写界深度",
+          "aliases": [
+            "被写界深度",
+            "被写界深度（背景ボケ）"
+          ]
+        },
+        {
+          "en": "blurry",
+          "jp": "ピンぼけ"
+        },
+        {
+          "en": "blurry background",
+          "jp": "背景ぼかし"
+        },
+        {
+          "en": "blurry foreground",
+          "jp": "前景ぼかし"
+        },
+        {
+          "en": "bokeh",
+          "jp": "玉ボケ"
+        },
+        {
+          "en": "lens flare",
+          "jp": "レンズフレア"
+        },
+        {
+          "en": "film grain",
+          "jp": "フィルムグレイン"
+        },
+        {
+          "en": "perspective",
+          "jp": "パース・広角",
+          "aliases": [
+            "wide angle",
+            "広角"
+          ]
+        },
+        {
+          "en": "foreshortening",
+          "jp": "パース強調",
+          "aliases": [
+            "短縮遠近法",
+            "パース強調（短縮遠近法）"
+          ]
+        },
+        {
+          "en": "fisheye",
+          "jp": "魚眼"
+        },
+        {
+          "en": "symmetry",
+          "jp": "シンメトリー"
+        },
+        {
+          "en": "negative space",
+          "jp": "余白"
+        },
+        {
+          "en": "action shot",
+          "jp": "アクション風"
+        },
+        {
+          "en": "selfie",
+          "jp": "自撮り風"
+        },
+        {
+          "en": "through window",
+          "jp": "窓越し"
+        },
+        {
+          "en": "security camera",
+          "jp": "防犯カメラ"
+        }
+      ]
+    },
+    {
+      "zh": "角度",
+      "jp": "角度",
+      "items": [
+        {
+          "en": "straight-on",
+          "jp": "真正面"
+        },
+        {
+          "en": "from side",
+          "jp": "横から"
+        },
+        {
+          "en": "profile",
+          "jp": "横顔"
+        },
+        {
+          "en": "from behind",
+          "jp": "後ろから"
+        },
+        {
+          "en": "over shoulder",
+          "jp": "肩越しアングル",
+          "aliases": [
+            "肩越しに"
+          ]
+        },
+        {
+          "en": "from above",
+          "jp": "上から見下ろす"
+        },
+        {
+          "en": "bird's eye view",
+          "jp": "俯瞰",
+          "aliases": [
+            "bird's-eye view"
+          ]
+        },
+        {
+          "en": "from below",
+          "jp": "煽り",
+          "aliases": [
+            "あおり",
+            "アオリ",
+            "ローアングル",
+            "煽り",
+            "下からの煽り"
+          ]
+        },
+        {
+          "en": "worm's eye view",
+          "jp": "真下からの超煽り",
+          "aliases": [
+            "worm's-eye view",
+            "超ローアングル"
+          ]
+        },
+        {
+          "en": "dutch angle",
+          "jp": "斜め構図"
+        },
+        {
+          "en": "from outside",
+          "jp": "外から中を見る視点",
+          "aliases": [
+            "外側からの視点"
+          ]
+        },
+        {
+          "en": "pov",
+          "jp": "一人称視点"
+        },
+        {
+          "en": "pov hands",
+          "jp": "一人称視点の手"
+        },
+        {
+          "en": "pov crotch",
+          "jp": "一人称視点の股間"
+        },
+        {
+          "en": "pov across table",
+          "jp": "テーブル越しの一人称視点"
+        }
+      ]
+    },
+    {
+      "jp": "特殊效果",
+      "zh": "特殊效果",
+      "items": [
+        {
+          "en": "motion lines",
+          "jp": "動体線"
+        },
+        {
+          "en": "speed lines",
+          "jp": "スピード線"
+        },
+        {
+          "en": "emphasis lines",
+          "jp": "集中線",
+          "aliases": [
+            "強調線",
+            "集中線（強調線）"
+          ]
+        },
+        {
+          "en": "impact lines",
+          "jp": "衝撃線"
+        },
+        {
+          "en": "notice lines",
+          "jp": "びっくり線"
+        },
+        {
+          "en": "motion blur",
+          "jp": "モーションブラー",
+          "aliases": [
+            "ブレ",
+            "モーションブラー（動体ブレ）"
+          ]
+        },
+        {
+          "en": "afterimage",
+          "jp": "残像"
+        },
+        {
+          "en": "shaking",
+          "jp": "震え"
+        },
+        {
+          "en": "trembling",
+          "jp": "小刻みに震える"
+        },
+        {
+          "en": "aura",
+          "jp": "オーラ"
+        },
+        {
+          "en": "sparkle",
+          "jp": "キラキラ"
+        },
+        {
+          "en": "electricity",
+          "jp": "電気"
+        },
+        {
+          "en": "heart",
+          "jp": "ハートマーク",
+          "aliases": [
+            "ハート"
+          ]
+        },
+        {
+          "en": "spoken heart",
+          "jp": "吹き出し内のハート"
+        },
+        {
+          "en": "sweatdrop",
+          "jp": "汗マーク"
+        },
+        {
+          "en": "flying sweatdrops",
+          "jp": "飛び散る汗"
+        },
+        {
+          "en": "speech bubble",
+          "jp": "吹き出し"
+        },
+        {
+          "en": "thought bubble",
+          "jp": "思考の吹き出し"
+        },
+        {
+          "en": "sound effects",
+          "jp": "効果音文字"
+        },
+        {
+          "en": "border",
+          "jp": "枠線"
+        },
+        {
+          "en": "white border",
+          "jp": "白枠"
+        },
+        {
+          "en": "letterboxed",
+          "jp": "上下黒帯",
+          "aliases": [
+            "レターボックス",
+            "上下黒帯（映画風）"
+          ]
+        },
+        {
+          "en": "split screen",
+          "jp": "分割画面"
+        },
+        {
+          "en": "multiple views",
+          "jp": "複数アングル"
+        },
+        {
+          "en": "4koma",
+          "jp": "4コマ"
+        },
+        {
+          "en": "inset",
+          "jp": "小窓"
+        },
+        {
+          "en": "picture in picture",
+          "jp": "ワイプ小窓",
+          "aliases": [
+            "ピクチャーインピクチャー",
+            "ワイプ小窓（画面内画面）",
+            "picture-in-picture"
+          ]
+        },
+        {
+          "en": "cross-section",
+          "jp": "断面図"
+        },
+        {
+          "en": "x-ray",
+          "jp": "透視",
+          "aliases": [
+            "透視",
+            "透視図（レントゲン風）"
+          ]
+        },
+        {
+          "en": "mosaic censoring",
+          "jp": "モザイク修正"
+        },
+        {
+          "en": "bar censor",
+          "jp": "黒海苔修正",
+          "aliases": [
+            "帯状修正",
+            "黒海苔修正（バー修正）"
+          ]
+        },
+        {
+          "en": "uncensored",
+          "jp": "無修正"
+        }
+      ]
+    },
+    {
+      "zh": "身体特征",
+      "jp": "身体特征",
+      "items": [
+        {
+          "en": "pale skin",
+          "jp": "色白"
+        },
+        {
+          "en": "dark skin",
+          "jp": "褐色肌"
+        },
+        {
+          "en": "tan",
+          "jp": "日焼け"
+        },
+        {
+          "en": "tanlines",
+          "jp": "日焼け跡"
+        },
+        {
+          "en": "shiny skin",
+          "jp": "艶肌"
+        },
+        {
+          "en": "eyebrows",
+          "jp": "眉毛"
+        },
+        {
+          "en": "thick eyebrows",
+          "jp": "太い眉"
+        },
+        {
+          "en": "short eyebrows",
+          "jp": "短い眉",
+          "zh": "短眉"
+        },
+        {
+          "en": "v-shaped eyebrows",
+          "jp": "逆八の字眉"
+        },
+        {
+          "en": "raised inner eyebrows",
+          "jp": "困り眉",
+          "aliases": [
+            "worried eyebrows"
+          ]
+        },
+        {
+          "en": "eyelashes",
+          "jp": "まつげ"
+        },
+        {
+          "en": "long eyelashes",
+          "jp": "長いまつげ"
+        },
+        {
+          "en": "colored eyelashes",
+          "jp": "色付きまつげ"
+        },
+        {
+          "en": "lips",
+          "jp": "唇"
+        },
+        {
+          "en": "tongue",
+          "jp": "舌",
+          "aliases": [
+            "舌責め"
+          ]
+        },
+        {
+          "en": "makeup",
+          "jp": "メイク"
+        },
+        {
+          "en": "lipstick",
+          "jp": "口紅"
+        },
+        {
+          "en": "eyeshadow",
+          "jp": "アイシャドウ"
+        },
+        {
+          "en": "pointy ears",
+          "jp": "尖り耳"
+        },
+        {
+          "en": "freckles",
+          "jp": "そばかす"
+        },
+        {
+          "en": "mole",
+          "jp": "ほくろ"
+        },
+        {
+          "en": "mole under eye",
+          "jp": "泣きぼくろ"
+        },
+        {
+          "en": "mole under mouth",
+          "jp": "口元のほくろ"
+        },
+        {
+          "en": "scar",
+          "jp": "傷跡"
+        },
+        {
+          "en": "scar on face",
+          "jp": "顔の傷"
+        },
+        {
+          "en": "tattoo",
+          "jp": "タトゥー"
+        },
+        {
+          "en": "bite mark",
+          "jp": "噛み跡"
+        },
+        {
+          "en": "handprint",
+          "jp": "手形の跡",
+          "aliases": [
+            "手形"
+          ]
+        },
+        {
+          "en": "whip marks",
+          "jp": "鞭打ちの跡",
+          "aliases": [
+            "鞭の痕"
+          ]
+        },
+        {
+          "en": "neck",
+          "jp": "首"
+        },
+        {
+          "en": "nape",
+          "jp": "うなじ"
+        },
+        {
+          "en": "collarbone",
+          "jp": "鎖骨"
+        },
+        {
+          "en": "armpits",
+          "jp": "腋"
+        },
+        {
+          "en": "back",
+          "jp": "背中"
+        },
+        {
+          "en": "midriff",
+          "jp": "へそ出し"
+        },
+        {
+          "en": "stomach",
+          "jp": "お腹"
+        },
+        {
+          "en": "navel",
+          "jp": "へそ"
+        },
+        {
+          "en": "ass",
+          "jp": "尻",
+          "aliases": [
+            "butt",
+            "buttocks",
+            "臀部",
+            "屁股"
+          ]
+        },
+        {
+          "en": "ass visible through thighs",
+          "jp": "デルタゾーン",
+          "aliases": [
+            "太もも越しのお尻"
+          ]
+        },
+        {
+          "en": "thighs",
+          "jp": "太もも"
+        },
+        {
+          "en": "legs",
+          "jp": "脚"
+        },
+        {
+          "en": "feet",
+          "jp": "足"
+        },
+        {
+          "en": "soles",
+          "jp": "足裏"
+        },
+        {
+          "en": "toes",
+          "jp": "足の指"
+        },
+        {
+          "en": "fingernails",
+          "jp": "手の爪"
+        },
+        {
+          "en": "nail polish",
+          "jp": "マニキュア"
+        }
+      ]
+    },
+    {
+      "zh": "画面",
+      "jp": "画面",
+      "items": [
+        {
+          "en": "anime coloring",
+          "jp": "アニメ塗り"
+        },
+        {
+          "en": "lineart",
+          "jp": "線画"
+        },
+        {
+          "en": "sketch",
+          "jp": "スケッチ"
+        },
+        {
+          "en": "monochrome",
+          "jp": "モノクロ",
+          "aliases": [
+            "モノクロ",
+            "単色（モノクロ）"
+          ]
+        },
+        {
+          "en": "greyscale",
+          "jp": "グレースケール",
+          "aliases": [
+            "グレースケール",
+            "白黒（グレースケール）"
+          ]
+        },
+        {
+          "en": "spot color",
+          "jp": "部分着色"
+        },
+        {
+          "en": "comic",
+          "jp": "漫画"
+        },
+        {
+          "en": "screentones",
+          "jp": "スクリーントーン"
+        },
+        {
+          "en": "chibi",
+          "jp": "ちびキャラ"
+        },
+        {
+          "en": "watercolor (medium)",
+          "jp": "水彩"
+        },
+        {
+          "en": "traditional media",
+          "jp": "アナログ画風",
+          "aliases": [
+            "アナログ"
+          ]
+        },
+        {
+          "en": "realistic",
+          "jp": "リアル調",
+          "aliases": [
+            "リアル"
+          ]
+        },
+        {
+          "en": "photo background",
+          "jp": "写真風の背景"
+        },
+        {
+          "en": "sunlight",
+          "jp": "日光"
+        },
+        {
+          "en": "sunbeam",
+          "jp": "差し込む光"
+        },
+        {
+          "en": "dappled sunlight",
+          "jp": "木漏れ日"
+        },
+        {
+          "en": "light rays",
+          "jp": "光の筋"
+        },
+        {
+          "en": "backlighting",
+          "jp": "逆光"
+        },
+        {
+          "en": "spotlight",
+          "jp": "スポットライト"
+        },
+        {
+          "en": "glowing",
+          "jp": "発光"
+        },
+        {
+          "en": "light particles",
+          "jp": "光の粒"
+        },
+        {
+          "en": "reflection",
+          "jp": "映り込み"
+        },
+        {
+          "en": "shadow",
+          "jp": "影"
+        },
+        {
+          "en": "silhouette",
+          "jp": "シルエット"
+        },
+        {
+          "en": "shaded face",
+          "jp": "顔に落ちる影",
+          "aliases": [
+            "顔に影"
+          ]
+        },
+        {
+          "en": "dark persona",
+          "jp": "黒化・闇落ち"
+        },
+        {
+          "en": "blood on face",
+          "jp": "顔に返り血"
+        },
+        {
+          "en": "chromatic aberration",
+          "jp": "色収差"
+        }
+      ]
+    },
+    {
+      "zh": "基础主体",
+      "jp": "基础主体",
+      "items": [
+        {
+          "en": "solo",
+          "jp": "ソロ"
+        },
+        {
+          "en": "1girl",
+          "jp": "1人の女の子",
+          "aliases": [
+            "女の子"
+          ]
+        },
+        {
+          "en": "2girls",
+          "jp": "2人の女の子",
+          "aliases": [
+            "二人の女の子"
+          ]
+        },
+        {
+          "en": "3girls",
+          "jp": "3人の女の子"
+        },
+        {
+          "en": "multiple girls",
+          "jp": "複数の女の子",
+          "aliases": [
+            "女が複数"
+          ]
+        },
+        {
+          "en": "1boy",
+          "jp": "1人の男の子",
+          "aliases": [
+            "男の子"
+          ]
+        },
+        {
+          "en": "2boys",
+          "jp": "2人の男の子",
+          "aliases": [
+            "二人の男の子"
+          ]
+        },
+        {
+          "en": "3boys",
+          "jp": "3人の男の子"
+        },
+        {
+          "en": "multiple boys",
+          "jp": "複数の男の子",
+          "aliases": [
+            "複数男性"
+          ]
+        },
+        {
+          "en": "male focus",
+          "jp": "男性中心"
+        },
+        {
+          "en": "futanari",
+          "jp": "ふたなり",
+          "aliases": [
+            "futa body"
+          ]
+        },
+        {
+          "en": "elf",
+          "jp": "エルフ"
+        },
+        {
+          "en": "angel",
+          "jp": "天使"
+        },
+        {
+          "en": "demon",
+          "jp": "悪魔",
+          "aliases": [
+            "デビル"
+          ]
+        },
+        {
+          "en": "monster",
+          "jp": "モンスター"
+        },
+        {
+          "en": "monster girl",
+          "jp": "モンスター娘",
+          "aliases": [
+            "monster girl body"
+          ]
+        },
+        {
+          "en": "robot",
+          "jp": "ロボット"
+        },
+        {
+          "en": "alien",
+          "jp": "宇宙人"
+        },
+        {
+          "en": "tentacles",
+          "jp": "触手"
+        },
+        {
+          "en": "invisible man",
+          "jp": "透明人間"
+        }
+      ]
+    },
+    {
+      "zh": "背景",
+      "jp": "背景",
+      "items": [
+        {
+          "en": "simple background",
+          "jp": "シンプル背景"
+        },
+        {
+          "en": "white background",
+          "jp": "白背景"
+        },
+        {
+          "en": "grey background",
+          "jp": "灰色背景"
+        },
+        {
+          "en": "black background",
+          "jp": "黒背景"
+        },
+        {
+          "en": "gradient background",
+          "jp": "グラデーション背景"
+        },
+        {
+          "en": "transparent background",
+          "jp": "透過背景",
+          "aliases": [
+            "背景透過"
+          ]
+        },
+        {
+          "en": "outdoors",
+          "jp": "屋外"
+        },
+        {
+          "en": "sky",
+          "jp": "空"
+        },
+        {
+          "en": "blue sky",
+          "jp": "青空"
+        },
+        {
+          "en": "cloud",
+          "jp": "雲"
+        },
+        {
+          "en": "cloudy sky",
+          "jp": "曇り空"
+        },
+        {
+          "en": "day",
+          "jp": "昼"
+        },
+        {
+          "en": "sunset",
+          "jp": "夕焼け"
+        },
+        {
+          "en": "night",
+          "jp": "夜"
+        },
+        {
+          "en": "starry sky",
+          "jp": "星空"
+        },
+        {
+          "en": "moon",
+          "jp": "月"
+        },
+        {
+          "en": "full moon",
+          "jp": "満月"
+        },
+        {
+          "en": "summer",
+          "jp": "夏",
+          "aliases": [
+            "夏休み"
+          ]
+        },
+        {
+          "en": "rain",
+          "jp": "雨"
+        },
+        {
+          "en": "snow",
+          "jp": "雪"
+        },
+        {
+          "en": "wind",
+          "jp": "風"
+        },
+        {
+          "en": "fire",
+          "jp": "炎"
+        },
+        {
+          "en": "steam",
+          "jp": "湯気"
+        },
+        {
+          "en": "smoke",
+          "jp": "煙"
+        },
+        {
+          "en": "petals",
+          "jp": "花びら"
+        },
+        {
+          "en": "cherry blossoms",
+          "jp": "桜"
+        },
+        {
+          "en": "autumn leaves",
+          "jp": "紅葉"
+        },
+        {
+          "en": "water",
+          "jp": "水"
+        },
+        {
+          "en": "underwater",
+          "jp": "水中"
+        },
+        {
+          "en": "slime (substance)",
+          "jp": "スライム"
+        },
+        {
+          "en": "forest",
+          "jp": "森"
+        },
+        {
+          "en": "tree",
+          "jp": "木"
+        },
+        {
+          "en": "grass",
+          "jp": "草原",
+          "aliases": [
+            "草地",
+            "草原・草むら"
+          ]
+        },
+        {
+          "en": "mountain",
+          "jp": "山"
+        },
+        {
+          "en": "garden",
+          "jp": "庭園"
+        },
+        {
+          "en": "park",
+          "jp": "公園"
+        },
+        {
+          "en": "ocean",
+          "jp": "海"
+        },
+        {
+          "en": "beach",
+          "jp": "ビーチ"
+        },
+        {
+          "en": "sand",
+          "jp": "砂浜",
+          "aliases": [
+            "砂地",
+            "砂浜・砂地"
+          ]
+        },
+        {
+          "en": "pool",
+          "jp": "プール"
+        },
+        {
+          "en": "onsen",
+          "jp": "温泉"
+        },
+        {
+          "en": "ruins",
+          "jp": "廃墟"
+        },
+        {
+          "en": "tent",
+          "jp": "テント"
+        },
+        {
+          "en": "city",
+          "jp": "街",
+          "aliases": [
+            "街",
+            "都市・街"
+          ]
+        },
+        {
+          "en": "cityscape",
+          "jp": "街並み"
+        },
+        {
+          "en": "street",
+          "jp": "通り",
+          "aliases": [
+            "街路",
+            "通り（ストリート）"
+          ]
+        },
+        {
+          "en": "alley",
+          "jp": "路地裏"
+        },
+        {
+          "en": "building",
+          "jp": "建物"
+        },
+        {
+          "en": "rooftop",
+          "jp": "屋上"
+        },
+        {
+          "en": "bridge",
+          "jp": "橋"
+        },
+        {
+          "en": "fence",
+          "jp": "フェンス"
+        },
+        {
+          "en": "chain-link fence",
+          "jp": "金網フェンス"
+        },
+        {
+          "en": "railing",
+          "jp": "手すり"
+        },
+        {
+          "en": "stairs",
+          "jp": "階段"
+        },
+        {
+          "en": "castle",
+          "jp": "城",
+          "aliases": [
+            "城堡"
+          ]
+        },
+        {
+          "en": "shrine",
+          "jp": "神社"
+        },
+        {
+          "en": "festival",
+          "jp": "祭り"
+        },
+        {
+          "en": "car",
+          "jp": "車",
+          "aliases": [
+            "スポーツカー"
+          ]
+        },
+        {
+          "en": "train",
+          "jp": "列車"
+        },
+        {
+          "en": "indoors",
+          "jp": "屋内"
+        },
+        {
+          "en": "bedroom",
+          "jp": "寝室"
+        },
+        {
+          "en": "bathroom",
+          "jp": "バスルーム",
+          "aliases": [
+            "浴室",
+            "バスルーム（浴室・洗面所）"
+          ]
+        },
+        {
+          "en": "shower (place)",
+          "jp": "シャワー室",
+          "aliases": [
+            "shower"
+          ]
+        },
+        {
+          "en": "bath",
+          "jp": "お風呂",
+          "aliases": [
+            "お風呂",
+            "お風呂（浴槽）"
+          ]
+        },
+        {
+          "en": "public restroom",
+          "jp": "公衆トイレ"
+        },
+        {
+          "en": "school",
+          "jp": "学校"
+        },
+        {
+          "en": "classroom",
+          "jp": "教室"
+        },
+        {
+          "en": "locker room",
+          "jp": "ロッカールーム",
+          "aliases": [
+            "ロッカー室"
+          ]
+        },
+        {
+          "en": "library",
+          "jp": "図書館"
+        },
+        {
+          "en": "office",
+          "jp": "オフィス"
+        },
+        {
+          "en": "cafe",
+          "jp": "カフェ"
+        },
+        {
+          "en": "movie theater",
+          "jp": "映画館"
+        },
+        {
+          "en": "elevator",
+          "jp": "エレベーター"
+        },
+        {
+          "en": "train interior",
+          "jp": "電車内"
+        },
+        {
+          "en": "car interior",
+          "jp": "車内",
+          "aliases": [
+            "car backseat",
+            "車内",
+            "車の後部座席"
+          ]
+        },
+        {
+          "en": "love hotel",
+          "jp": "ラブホ"
+        },
+        {
+          "en": "prison",
+          "jp": "牢屋"
+        },
+        {
+          "en": "spacecraft",
+          "jp": "宇宙船"
+        },
+        {
+          "en": "window",
+          "jp": "窓"
+        },
+        {
+          "en": "curtains",
+          "jp": "カーテン"
+        },
+        {
+          "en": "mirror",
+          "jp": "鏡",
+          "aliases": [
+            "かがみ"
+          ]
+        },
+        {
+          "en": "bed",
+          "jp": "ベッド"
+        },
+        {
+          "en": "hospital bed",
+          "jp": "病院のベッド"
+        },
+        {
+          "en": "bed sheet",
+          "jp": "ベッドシーツ"
+        },
+        {
+          "en": "pillow",
+          "jp": "枕"
+        },
+        {
+          "en": "sofa",
+          "jp": "ソファ"
+        },
+        {
+          "en": "couch",
+          "jp": "カウチ",
+          "aliases": [
+            "长沙发"
+          ]
+        },
+        {
+          "en": "chair",
+          "jp": "椅子"
+        },
+        {
+          "en": "wooden chair",
+          "jp": "木製の椅子",
+          "aliases": [
+            "木椅"
+          ]
+        },
+        {
+          "en": "office chair",
+          "jp": "オフィスチェア",
+          "aliases": [
+            "办公椅"
+          ]
+        },
+        {
+          "en": "folding chair",
+          "jp": "折りたたみ椅子",
+          "aliases": [
+            "折叠椅"
+          ]
+        },
+        {
+          "en": "armchair",
+          "jp": "肘掛け椅子",
+          "aliases": [
+            "扶手椅"
+          ]
+        },
+        {
+          "en": "school chair",
+          "jp": "学校の椅子",
+          "aliases": [
+            "课桌椅"
+          ]
+        },
+        {
+          "en": "stool",
+          "jp": "スツール",
+          "aliases": [
+            "凳子",
+            "圆凳"
+          ]
+        },
+        {
+          "en": "bar stool",
+          "jp": "バースツール",
+          "aliases": [
+            "吧台凳",
+            "高脚凳"
+          ]
+        },
+        {
+          "en": "bench",
+          "jp": "ベンチ",
+          "aliases": [
+            "长椅"
+          ]
+        },
+        {
+          "en": "throne",
+          "jp": "玉座",
+          "aliases": [
+            "王座"
+          ]
+        },
+        {
+          "en": "table",
+          "jp": "テーブル"
+        },
+        {
+          "en": "desk",
+          "jp": "机",
+          "aliases": [
+            "桌子"
+          ]
+        }
+      ]
+    },
+    {
+      "zh": "上装",
+      "jp": "上装",
+      "items": [
+        {
+          "en": "shirt",
+          "jp": "シャツ"
+        },
+        {
+          "en": "collared shirt",
+          "jp": "襟付きシャツ"
+        },
+        {
+          "en": "dress shirt",
+          "jp": "ワイシャツ"
+        },
+        {
+          "en": "blouse",
+          "jp": "ブラウス"
+        },
+        {
+          "en": "t-shirt",
+          "jp": "Tシャツ"
+        },
+        {
+          "en": "polo shirt",
+          "jp": "ポロシャツ"
+        },
+        {
+          "en": "sleeveless shirt",
+          "jp": "ノースリーブシャツ",
+          "zh": "无袖衬衫"
+        },
+        {
+          "en": "gym shirt",
+          "jp": "体操着上"
+        },
+        {
+          "en": "jersey",
+          "jp": "ユニフォームシャツ",
+          "aliases": [
+            "スポーツジャージ",
+            "スポーツユニフォーム（上）"
+          ]
+        },
+        {
+          "en": "rash guard",
+          "jp": "ラッシュガード"
+        },
+        {
+          "en": "tank top",
+          "jp": "タンクトップ"
+        },
+        {
+          "en": "camisole",
+          "jp": "キャミソール"
+        },
+        {
+          "en": "crop top",
+          "jp": "クロップトップ"
+        },
+        {
+          "en": "tube top",
+          "jp": "チューブトップ"
+        },
+        {
+          "en": "sweater",
+          "jp": "セーター",
+          "aliases": [
+            "sweatshirt",
+            "スウェット"
+          ]
+        },
+        {
+          "en": "ribbed sweater",
+          "jp": "リブ編みセーター",
+          "zh": "罗纹针织毛衣"
+        },
+        {
+          "en": "turtleneck",
+          "jp": "タートルネック"
+        },
+        {
+          "en": "turtleneck sweater",
+          "jp": "タートルネックセーター"
+        },
+        {
+          "en": "sweater vest",
+          "jp": "ニットベスト"
+        },
+        {
+          "en": "hoodie",
+          "jp": "パーカー"
+        },
+        {
+          "en": "vest",
+          "jp": "ベスト"
+        },
+        {
+          "en": "waistcoat",
+          "jp": "ジレ",
+          "aliases": [
+            "ウエストコート",
+            "ジレ（フォーマルベスト）"
+          ]
+        },
+        {
+          "en": "apron",
+          "jp": "エプロン"
+        }
+      ]
+    },
+    {
+      "zh": "下装",
+      "jp": "下装",
+      "items": [
+        {
+          "en": "skirt",
+          "jp": "スカート"
+        },
+        {
+          "en": "miniskirt",
+          "jp": "ミニスカート"
+        },
+        {
+          "en": "microskirt",
+          "jp": "マイクロミニスカート",
+          "aliases": [
+            "micro skirt",
+            "極小スカート"
+          ]
+        },
+        {
+          "en": "long skirt",
+          "jp": "ロングスカート"
+        },
+        {
+          "en": "pencil skirt",
+          "jp": "タイトスカート"
+        },
+        {
+          "en": "hakama skirt",
+          "jp": "袴",
+          "aliases": [
+            "袴",
+            "袴スカート"
+          ]
+        },
+        {
+          "en": "tutu",
+          "jp": "チュチュ"
+        },
+        {
+          "en": "sarong",
+          "jp": "パレオ"
+        },
+        {
+          "en": "pants",
+          "jp": "ズボン"
+        },
+        {
+          "en": "jeans",
+          "jp": "ジーンズ"
+        },
+        {
+          "en": "tight pants",
+          "jp": "スキニーパンツ",
+          "aliases": [
+            "skinny jeans",
+            "スキニージーンズ"
+          ]
+        },
+        {
+          "en": "baggy pants",
+          "jp": "ワイドパンツ",
+          "aliases": [
+            "wide-leg pants"
+          ]
+        },
+        {
+          "en": "cargo pants",
+          "jp": "カーゴパンツ"
+        },
+        {
+          "en": "sweatpants",
+          "jp": "スウェットパンツ"
+        },
+        {
+          "en": "leggings",
+          "jp": "レギンス"
+        },
+        {
+          "en": "yoga pants",
+          "jp": "ヨガパンツ"
+        },
+        {
+          "en": "shorts",
+          "jp": "ショートパンツ"
+        },
+        {
+          "en": "short shorts",
+          "jp": "ホットパンツ",
+          "zh": "超短裤",
+          "aliases": [
+            "ショートショーツ",
+            "ホットパンツ（超ミニ短パン）"
+          ]
+        },
+        {
+          "en": "bike shorts",
+          "jp": "スパッツ"
+        },
+        {
+          "en": "buruma",
+          "jp": "ブルマ"
+        }
+      ]
+    },
+    {
+      "zh": "连衣裙・连体服",
+      "jp": "连衣裙・连体服",
+      "items": [
+        {
+          "en": "dress",
+          "jp": "ワンピース"
+        },
+        {
+          "en": "sundress",
+          "jp": "サマーワンピース"
+        },
+        {
+          "en": "long dress",
+          "jp": "ロングドレス"
+        },
+        {
+          "en": "strapless dress",
+          "jp": "ストラップレスドレス"
+        },
+        {
+          "en": "halter dress",
+          "jp": "ホルターネックドレス"
+        },
+        {
+          "en": "sailor dress",
+          "jp": "セーラー服ワンピ"
+        },
+        {
+          "en": "cocktail dress",
+          "jp": "カクテルドレス"
+        },
+        {
+          "en": "gown",
+          "jp": "舞踏会風ドレス",
+          "aliases": [
+            "ball gown"
+          ]
+        },
+        {
+          "en": "evening gown",
+          "jp": "イブニングドレス"
+        },
+        {
+          "en": "wedding dress",
+          "jp": "ウェディングドレス"
+        },
+        {
+          "en": "china dress",
+          "jp": "チャイナドレス"
+        },
+        {
+          "en": "ao dai",
+          "jp": "アオザイ"
+        },
+        {
+          "en": "nightgown",
+          "jp": "ネグリジェ"
+        },
+        {
+          "en": "bodysuit",
+          "jp": "ボディスーツ"
+        },
+        {
+          "en": "catsuit",
+          "jp": "キャットスーツ",
+          "aliases": [
+            "zentai",
+            "全身タイツ"
+          ]
+        },
+        {
+          "en": "leotard",
+          "jp": "レオタード"
+        },
+        {
+          "en": "highleg leotard",
+          "jp": "ハイレグレオタード"
+        },
+        {
+          "en": "jumpsuit",
+          "jp": "つなぎ"
+        },
+        {
+          "en": "overalls",
+          "jp": "オーバーオール"
+        },
+        {
+          "en": "spacesuit",
+          "jp": "宇宙服",
+          "aliases": [
+            "space suit"
+          ]
+        },
+        {
+          "en": "kigurumi",
+          "jp": "着ぐるみ",
+          "aliases": [
+            "着ぐるみパジャマ"
+          ]
+        }
+      ]
+    },
+    {
+      "zh": "外套",
+      "jp": "外套",
+      "items": [
+        {
+          "en": "jacket",
+          "jp": "ジャケット"
+        },
+        {
+          "en": "cropped jacket",
+          "jp": "ショート丈ジャケット",
+          "zh": "短款夹克"
+        },
+        {
+          "en": "hooded jacket",
+          "jp": "フード付きジャケット",
+          "zh": "连帽夹克"
+        },
+        {
+          "en": "bomber jacket",
+          "jp": "ボンバージャケット"
+        },
+        {
+          "en": "letterman jacket",
+          "jp": "スタジャン"
+        },
+        {
+          "en": "track jacket",
+          "jp": "ジャージ上"
+        },
+        {
+          "en": "blazer",
+          "jp": "ブレザー",
+          "aliases": [
+            "ブレザージャケット"
+          ]
+        },
+        {
+          "en": "cardigan",
+          "jp": "カーディガン"
+        },
+        {
+          "en": "coat",
+          "jp": "コート"
+        },
+        {
+          "en": "long coat",
+          "jp": "ロングコート"
+        },
+        {
+          "en": "trench coat",
+          "jp": "トレンチコート"
+        },
+        {
+          "en": "duffel coat",
+          "jp": "ダッフルコート"
+        },
+        {
+          "en": "winter coat",
+          "jp": "冬用コート"
+        },
+        {
+          "en": "down jacket",
+          "jp": "ダウンジャケット"
+        },
+        {
+          "en": "raincoat",
+          "jp": "レインコート"
+        },
+        {
+          "en": "lab coat",
+          "jp": "白衣"
+        },
+        {
+          "en": "haori",
+          "jp": "羽織"
+        },
+        {
+          "en": "cape",
+          "jp": "マント",
+          "aliases": [
+            "マント",
+            "ケープ・マント"
+          ]
+        },
+        {
+          "en": "capelet",
+          "jp": "ケープ"
+        },
+        {
+          "en": "cloak",
+          "jp": "長マント",
+          "aliases": [
+            "クローク",
+            "長マント（全身を覆う）"
+          ]
+        },
+        {
+          "en": "poncho",
+          "jp": "ポンチョ"
+        },
+        {
+          "en": "robe",
+          "jp": "ローブ"
+        },
+        {
+          "en": "bathrobe",
+          "jp": "バスローブ"
+        },
+        {
+          "en": "straitjacket",
+          "jp": "拘束衣"
+        }
+      ]
+    },
+    {
+      "zh": "成套服饰・风格",
+      "jp": "成套服饰・风格",
+      "items": [
+        {
+          "en": "casual",
+          "jp": "カジュアル"
+        },
+        {
+          "en": "winter clothes",
+          "jp": "冬服"
+        },
+        {
+          "en": "pajamas",
+          "jp": "パジャマ"
+        },
+        {
+          "en": "loungewear",
+          "jp": "部屋着"
+        },
+        {
+          "en": "lolita fashion",
+          "jp": "ロリータファッション"
+        },
+        {
+          "en": "gothic lolita",
+          "jp": "ゴスロリ"
+        },
+        {
+          "en": "jirai kei",
+          "jp": "地雷系"
+        },
+        {
+          "en": "menhera",
+          "jp": "メンヘラ"
+        },
+        {
+          "en": "punk",
+          "jp": "パンク"
+        },
+        {
+          "en": "steampunk",
+          "jp": "スチームパンク"
+        },
+        {
+          "en": "cyberpunk",
+          "jp": "サイバーパンク"
+        },
+        {
+          "en": "uniform",
+          "jp": "制服"
+        },
+        {
+          "en": "school uniform",
+          "jp": "学生服"
+        },
+        {
+          "en": "serafuku",
+          "jp": "セーラー服",
+          "aliases": [
+            "sailor uniform"
+          ]
+        },
+        {
+          "en": "summer uniform",
+          "jp": "夏服の制服"
+        },
+        {
+          "en": "winter uniform",
+          "jp": "冬服の制服"
+        },
+        {
+          "en": "gym uniform",
+          "jp": "体操服"
+        },
+        {
+          "en": "suit",
+          "jp": "スーツ",
+          "aliases": [
+            "three-piece suit",
+            "スリーピーススーツ"
+          ]
+        },
+        {
+          "en": "business suit",
+          "jp": "ビジネススーツ"
+        },
+        {
+          "en": "pant suit",
+          "jp": "パンツスーツ"
+        },
+        {
+          "en": "tuxedo",
+          "jp": "タキシード"
+        },
+        {
+          "en": "office lady",
+          "jp": "OL"
+        },
+        {
+          "en": "maid",
+          "jp": "メイド"
+        },
+        {
+          "en": "waitress",
+          "jp": "ウェイトレス"
+        },
+        {
+          "en": "police uniform",
+          "jp": "警察官の制服"
+        },
+        {
+          "en": "policewoman",
+          "jp": "婦警"
+        },
+        {
+          "en": "military uniform",
+          "jp": "軍服"
+        },
+        {
+          "en": "flight suit",
+          "jp": "フライトスーツ",
+          "aliases": [
+            "pilot uniform",
+            "パイロット制服"
+          ]
+        },
+        {
+          "en": "nun",
+          "jp": "シスター"
+        },
+        {
+          "en": "idol clothes",
+          "jp": "アイドル衣装",
+          "aliases": [
+            "idol costume"
+          ]
+        },
+        {
+          "en": "race queen",
+          "jp": "レースクイーン"
+        },
+        {
+          "en": "cheerleader",
+          "jp": "チアリーダー"
+        },
+        {
+          "en": "sportswear",
+          "jp": "スポーツウェア"
+        },
+        {
+          "en": "track suit",
+          "jp": "ジャージ上下"
+        },
+        {
+          "en": "tennis uniform",
+          "jp": "テニスウェア",
+          "aliases": [
+            "tennis outfit"
+          ]
+        },
+        {
+          "en": "soccer uniform",
+          "jp": "サッカーユニフォーム"
+        },
+        {
+          "en": "basketball uniform",
+          "jp": "バスケユニフォーム"
+        },
+        {
+          "en": "baseball uniform",
+          "jp": "野球ユニフォーム"
+        },
+        {
+          "en": "japanese clothes",
+          "jp": "和服"
+        },
+        {
+          "en": "kimono",
+          "jp": "着物",
+          "aliases": [
+            "floral kimono",
+            "花柄の着物",
+            "floral print kimono"
+          ]
+        },
+        {
+          "en": "furisode",
+          "jp": "振袖"
+        },
+        {
+          "en": "yukata",
+          "jp": "浴衣"
+        },
+        {
+          "en": "miko",
+          "jp": "巫女"
+        },
+        {
+          "en": "ninja",
+          "jp": "忍者",
+          "aliases": [
+            "くのいち"
+          ]
+        },
+        {
+          "en": "chinese clothes",
+          "jp": "中華服"
+        },
+        {
+          "en": "hanfu",
+          "jp": "漢服"
+        },
+        {
+          "en": "hanbok",
+          "jp": "韓服"
+        },
+        {
+          "en": "dirndl",
+          "jp": "ディアンドル"
+        },
+        {
+          "en": "magical girl",
+          "jp": "魔法少女"
+        },
+        {
+          "en": "witch",
+          "jp": "魔女",
+          "aliases": [
+            "魔女っ子"
+          ]
+        },
+        {
+          "en": "wizard",
+          "jp": "魔法使い"
+        },
+        {
+          "en": "superhero costume",
+          "jp": "ヒーロー衣装"
+        },
+        {
+          "en": "armor",
+          "jp": "鎧"
+        },
+        {
+          "en": "full armor",
+          "jp": "フルアーマー"
+        },
+        {
+          "en": "plate armor",
+          "jp": "プレートアーマー"
+        },
+        {
+          "en": "bikini armor",
+          "jp": "ビキニアーマー"
+        },
+        {
+          "en": "playboy bunny",
+          "jp": "バニーガール"
+        },
+        {
+          "en": "animal costume",
+          "jp": "着ぐるみ風衣装"
+        },
+        {
+          "en": "santa costume",
+          "jp": "サンタ衣装"
+        },
+        {
+          "en": "halloween costume",
+          "jp": "ハロウィン仮装"
+        },
+        {
+          "en": "pirate costume",
+          "jp": "海賊衣装"
+        },
+        {
+          "en": "vampire costume",
+          "jp": "吸血鬼衣装"
+        },
+        {
+          "en": "bondage outfit",
+          "jp": "ボンデージ衣装"
+        }
+      ]
+    },
+    {
+      "zh": "内衣",
+      "jp": "内衣",
+      "items": [
+        {
+          "en": "lingerie",
+          "jp": "ランジェリー"
+        },
+        {
+          "en": "babydoll",
+          "jp": "ベビードール"
+        },
+        {
+          "en": "corset",
+          "jp": "コルセット"
+        },
+        {
+          "en": "bodystocking",
+          "jp": "ボディストッキング"
+        },
+        {
+          "en": "bra",
+          "jp": "ブラ",
+          "aliases": [
+            "transparent bra",
+            "透けブラ",
+            "see-through bra"
+          ]
+        },
+        {
+          "en": "sports bra",
+          "jp": "スポーツブラ"
+        },
+        {
+          "en": "strapless bra",
+          "jp": "ストラップレスブラ"
+        },
+        {
+          "en": "front-hook bra",
+          "jp": "前ホックブラ",
+          "aliases": [
+            "front clasp bra"
+          ]
+        },
+        {
+          "en": "cupless bra",
+          "jp": "カップなしブラ",
+          "aliases": [
+            "open cup bra",
+            "オープンカップブラ"
+          ]
+        },
+        {
+          "en": "micro bra",
+          "jp": "極小ブラ"
+        },
+        {
+          "en": "pasties",
+          "jp": "ニップレス",
+          "aliases": [
+            "ニプレス"
+          ]
+        },
+        {
+          "en": "panties",
+          "jp": "パンティ",
+          "aliases": [
+            "transparent panties",
+            "透けパンティ",
+            "see-through panties"
+          ]
+        },
+        {
+          "en": "print panties",
+          "jp": "プリントパンティ"
+        },
+        {
+          "en": "bow panties",
+          "jp": "リボン付きパンティ",
+          "aliases": [
+            "リボン付きパンツ",
+            "蝴蝶结内裤",
+            "bow_panties"
+          ]
+        },
+        {
+          "en": "side-tie panties",
+          "jp": "紐パン",
+          "aliases": [
+            "サイドタイパンティ"
+          ]
+        },
+        {
+          "en": "boyshort panties",
+          "jp": "ボーイショーツ",
+          "aliases": [
+            "boyshorts"
+          ]
+        },
+        {
+          "en": "backless panties",
+          "jp": "後ろ開きパンティ",
+          "aliases": [
+            "backless_panties",
+            "露臀内裤",
+            "后开式内裤"
+          ]
+        },
+        {
+          "en": "micro panties",
+          "jp": "マイクロパンティ",
+          "aliases": [
+            "マイクロパンツ"
+          ]
+        },
+        {
+          "en": "thong",
+          "jp": "Tバック"
+        },
+        {
+          "en": "g-string",
+          "jp": "Gストリング"
+        },
+        {
+          "en": "crotchless panties",
+          "jp": "股開きパンティ",
+          "aliases": [
+            "クロッチレスパンティ"
+          ]
+        },
+        {
+          "en": "bloomers",
+          "jp": "ドロワーズ",
+          "aliases": [
+            "ブルマ",
+            "ドロワーズ（かぼちゃパンツ）"
+          ]
+        },
+        {
+          "en": "fundoshi",
+          "jp": "ふんどし"
+        },
+        {
+          "en": "loincloth",
+          "jp": "腰布"
+        }
+      ]
+    },
+    {
+      "zh": "泳装",
+      "jp": "泳装",
+      "items": [
+        {
+          "en": "swimsuit",
+          "jp": "水着"
+        },
+        {
+          "en": "one-piece swimsuit",
+          "jp": "ワンピース水着"
+        },
+        {
+          "en": "school swimsuit",
+          "jp": "スクール水着"
+        },
+        {
+          "en": "old school swimsuit",
+          "jp": "旧スク"
+        },
+        {
+          "en": "new school swimsuit",
+          "jp": "新スク"
+        },
+        {
+          "en": "competition swimsuit",
+          "jp": "競泳水着"
+        },
+        {
+          "en": "competition school swimsuit",
+          "jp": "競スク"
+        },
+        {
+          "en": "slingshot swimsuit",
+          "jp": "スリングショット水着"
+        },
+        {
+          "en": "bikini",
+          "jp": "ビキニ"
+        },
+        {
+          "en": "sports bikini",
+          "jp": "スポーツビキニ"
+        },
+        {
+          "en": "string bikini",
+          "jp": "紐ビキニ"
+        },
+        {
+          "en": "side-tie bikini bottom",
+          "jp": "紐ビキニボトム"
+        },
+        {
+          "en": "micro bikini",
+          "jp": "極小ビキニ",
+          "aliases": [
+            "ultimate slut outfit",
+            "マイクロビキニ"
+          ]
+        }
+      ]
+    },
+    {
+      "zh": "袜・鞋",
+      "jp": "袜・鞋",
+      "items": [
+        {
+          "en": "socks",
+          "jp": "靴下"
+        },
+        {
+          "en": "ankle socks",
+          "jp": "くるぶしソックス"
+        },
+        {
+          "en": "bobby socks",
+          "jp": "折り返しソックス",
+          "aliases": [
+            "ボビーソックス"
+          ]
+        },
+        {
+          "en": "loose socks",
+          "jp": "ルーズソックス"
+        },
+        {
+          "en": "tabi",
+          "jp": "足袋"
+        },
+        {
+          "en": "leg warmers",
+          "jp": "レッグウォーマー"
+        },
+        {
+          "en": "kneehighs",
+          "jp": "ハイソックス"
+        },
+        {
+          "en": "over-kneehighs",
+          "jp": "オーバーニーソックス",
+          "aliases": [
+            "over-knee socks",
+            "ニーソックス"
+          ]
+        },
+        {
+          "en": "thighhighs",
+          "jp": "ニーハイ"
+        },
+        {
+          "en": "single sock",
+          "jp": "片足ソックス"
+        },
+        {
+          "en": "single kneehigh",
+          "jp": "片足ハイソックス",
+          "aliases": [
+            "片足ニーソ"
+          ]
+        },
+        {
+          "en": "single thighhigh",
+          "jp": "片足ニーハイ"
+        },
+        {
+          "en": "pantyhose",
+          "jp": "パンスト",
+          "aliases": [
+            "tights",
+            "タイツ"
+          ]
+        },
+        {
+          "en": "thighband pantyhose",
+          "jp": "太ももバンド付きパンスト"
+        },
+        {
+          "en": "single leg pantyhose",
+          "jp": "片脚パンスト"
+        },
+        {
+          "en": "fishnets",
+          "jp": "フィッシュネット",
+          "aliases": [
+            "網タイツ",
+            "網目",
+            "網目状の衣服",
+            "フィッシュネット（網素材）"
+          ]
+        },
+        {
+          "en": "fishnet thighhighs",
+          "jp": "網ニーハイ"
+        },
+        {
+          "en": "fishnet pantyhose",
+          "jp": "網タイツ"
+        },
+        {
+          "en": "bow legwear",
+          "jp": "リボン付き靴下・ストッキング",
+          "aliases": [
+            "蝴蝶结袜",
+            "bow_legwear",
+            "bow_thighhighs",
+            "bow_socks"
+          ]
+        },
+        {
+          "en": "toeless legwear",
+          "jp": "つま先なしレッグウェア"
+        },
+        {
+          "en": "asymmetrical legwear",
+          "jp": "左右非対称レッグウェア"
+        },
+        {
+          "en": "shoes",
+          "jp": "靴",
+          "aliases": [
+            "くつ"
+          ]
+        },
+        {
+          "en": "sneakers",
+          "jp": "スニーカー"
+        },
+        {
+          "en": "high tops",
+          "jp": "ハイカットスニーカー",
+          "aliases": [
+            "high-top sneakers"
+          ]
+        },
+        {
+          "en": "loafers",
+          "jp": "ローファー"
+        },
+        {
+          "en": "mary janes",
+          "jp": "ストラップシューズ",
+          "aliases": [
+            "ストラップシューズ",
+            "メリージェーン（ストラップ靴）"
+          ]
+        },
+        {
+          "en": "dress shoes",
+          "jp": "フォーマルシューズ",
+          "aliases": [
+            "皮鞋"
+          ]
+        },
+        {
+          "en": "ballet slippers",
+          "jp": "バレエシューズ"
+        },
+        {
+          "en": "uwabaki",
+          "jp": "上履き"
+        },
+        {
+          "en": "boots",
+          "jp": "ブーツ"
+        },
+        {
+          "en": "ankle boots",
+          "jp": "ショートブーツ"
+        },
+        {
+          "en": "knee boots",
+          "jp": "ロングブーツ",
+          "aliases": [
+            "ニーハイブーツ",
+            "ロングブーツ（膝丈）"
+          ]
+        },
+        {
+          "en": "thigh boots",
+          "jp": "サイハイブーツ",
+          "aliases": [
+            "サイハイブーツ",
+            "ニーハイブーツ（太もも丈）"
+          ]
+        },
+        {
+          "en": "combat boots",
+          "jp": "編み上げブーツ",
+          "aliases": [
+            "編み上げブーツ",
+            "コンバットブーツ（編み上げ）"
+          ]
+        },
+        {
+          "en": "rubber boots",
+          "jp": "レインブーツ"
+        },
+        {
+          "en": "high heels",
+          "jp": "ハイヒール"
+        },
+        {
+          "en": "stiletto heels",
+          "jp": "ピンヒール"
+        },
+        {
+          "en": "pumps",
+          "jp": "パンプス"
+        },
+        {
+          "en": "high heel boots",
+          "jp": "ヒールブーツ"
+        },
+        {
+          "en": "platform footwear",
+          "jp": "厚底靴"
+        },
+        {
+          "en": "sandals",
+          "jp": "サンダル"
+        },
+        {
+          "en": "flip-flops",
+          "jp": "ビーチサンダル"
+        },
+        {
+          "en": "slippers",
+          "jp": "スリッパ"
+        },
+        {
+          "en": "geta",
+          "jp": "下駄"
+        },
+        {
+          "en": "zouri",
+          "jp": "草履"
+        }
+      ]
+    },
+    {
+      "zh": "头部饰品",
+      "jp": "头部饰品",
+      "items": [
+        {
+          "en": "hair ornament",
+          "jp": "髪飾り"
+        },
+        {
+          "en": "hair ribbon",
+          "jp": "髪のリボン"
+        },
+        {
+          "en": "hair bow",
+          "jp": "髪の蝶結びリボン"
+        },
+        {
+          "en": "hairclip",
+          "jp": "ヘアクリップ"
+        },
+        {
+          "en": "hairband",
+          "jp": "カチューシャ"
+        },
+        {
+          "en": "headband",
+          "jp": "ヘアバンド"
+        },
+        {
+          "en": "hair bobbles",
+          "jp": "玉飾り付きヘアゴム",
+          "aliases": [
+            "ヘアゴム"
+          ]
+        },
+        {
+          "en": "scrunchie",
+          "jp": "シュシュ"
+        },
+        {
+          "en": "hair flower",
+          "jp": "花の髪飾り"
+        },
+        {
+          "en": "kanzashi",
+          "jp": "かんざし"
+        },
+        {
+          "en": "maid headdress",
+          "jp": "メイドカチューシャ",
+          "aliases": [
+            "メイド帽"
+          ]
+        },
+        {
+          "en": "veil",
+          "jp": "ベール"
+        },
+        {
+          "en": "hat",
+          "jp": "帽子"
+        },
+        {
+          "en": "beret",
+          "jp": "ベレー帽"
+        },
+        {
+          "en": "baseball cap",
+          "jp": "野球帽"
+        },
+        {
+          "en": "peaked cap",
+          "jp": "制帽"
+        },
+        {
+          "en": "beanie",
+          "jp": "ニット帽"
+        },
+        {
+          "en": "bucket hat",
+          "jp": "バケットハット"
+        },
+        {
+          "en": "sun hat",
+          "jp": "つば広帽子"
+        },
+        {
+          "en": "straw hat",
+          "jp": "麦わら帽子"
+        },
+        {
+          "en": "fedora",
+          "jp": "中折れ帽"
+        },
+        {
+          "en": "top hat",
+          "jp": "シルクハット"
+        },
+        {
+          "en": "witch hat",
+          "jp": "魔女の帽子"
+        },
+        {
+          "en": "wizard hat",
+          "jp": "魔法使いの帽子"
+        },
+        {
+          "en": "nurse cap",
+          "jp": "ナースキャップ"
+        },
+        {
+          "en": "swim cap",
+          "jp": "スイムキャップ"
+        },
+        {
+          "en": "hood",
+          "jp": "フード"
+        },
+        {
+          "en": "helmet",
+          "jp": "ヘルメット"
+        },
+        {
+          "en": "crown",
+          "jp": "王冠"
+        },
+        {
+          "en": "tiara",
+          "jp": "ティアラ"
+        },
+        {
+          "en": "glasses",
+          "jp": "メガネ"
+        },
+        {
+          "en": "round eyewear",
+          "jp": "丸メガネ"
+        },
+        {
+          "en": "black-framed eyewear",
+          "jp": "黒縁メガネ"
+        },
+        {
+          "en": "red-framed eyewear",
+          "jp": "赤縁メガネ",
+          "zh": "红框眼镜",
+          "aliases": [
+            "赤縁眼鏡"
+          ]
+        },
+        {
+          "en": "rimless eyewear",
+          "jp": "縁なしメガネ"
+        },
+        {
+          "en": "semi-rimless eyewear",
+          "jp": "ハーフリムメガネ",
+          "zh": "半框眼镜",
+          "aliases": [
+            "ハーフリム眼鏡"
+          ]
+        },
+        {
+          "en": "sunglasses",
+          "jp": "サングラス"
+        },
+        {
+          "en": "goggles",
+          "jp": "ゴーグル"
+        },
+        {
+          "en": "swim goggles",
+          "jp": "水泳ゴーグル"
+        },
+        {
+          "en": "eyewear on head",
+          "jp": "頭乗せメガネ"
+        },
+        {
+          "en": "monocle",
+          "jp": "片眼鏡"
+        },
+        {
+          "en": "eyepatch",
+          "jp": "眼帯"
+        },
+        {
+          "en": "earrings",
+          "jp": "イヤリング・ピアス"
+        },
+        {
+          "en": "stud earrings",
+          "jp": "一粒ピアス"
+        },
+        {
+          "en": "hoop earrings",
+          "jp": "フープピアス"
+        },
+        {
+          "en": "headphones",
+          "jp": "ヘッドホン"
+        },
+        {
+          "en": "headset",
+          "jp": "ヘッドセット"
+        },
+        {
+          "en": "earphones",
+          "jp": "イヤホン"
+        },
+        {
+          "en": "earmuffs",
+          "jp": "耳あて"
+        },
+        {
+          "en": "mask",
+          "jp": "仮面",
+          "aliases": [
+            "マスク",
+            "仮面・マスク"
+          ]
+        },
+        {
+          "en": "mouth mask",
+          "jp": "マスク",
+          "aliases": [
+            "フェイスマスク",
+            "口元マスク（衛生マスク）"
+          ]
+        }
+      ]
+    },
+    {
+      "zh": "身体配饰",
+      "jp": "身体配饰",
+      "items": [
+        {
+          "en": "necklace",
+          "jp": "ネックレス"
+        },
+        {
+          "en": "pendant",
+          "jp": "ペンダント"
+        },
+        {
+          "en": "pearl necklace",
+          "jp": "パールネックレス"
+        },
+        {
+          "en": "choker",
+          "jp": "チョーカー"
+        },
+        {
+          "en": "animal collar",
+          "jp": "ペット用首輪",
+          "aliases": [
+            "ペット首輪"
+          ]
+        },
+        {
+          "en": "necktie",
+          "jp": "ネクタイ"
+        },
+        {
+          "en": "bowtie",
+          "jp": "蝶ネクタイ"
+        },
+        {
+          "en": "ascot",
+          "jp": "アスコットタイ",
+          "aliases": [
+            "jabot",
+            "阿斯科特领巾"
+          ]
+        },
+        {
+          "en": "neckerchief",
+          "jp": "ネッカチーフ",
+          "aliases": [
+            "领巾"
+          ]
+        },
+        {
+          "en": "neck ribbon",
+          "jp": "リボンタイ",
+          "aliases": [
+            "neck_ribbon",
+            "领口蝴蝶结"
+          ]
+        },
+        {
+          "en": "neck bell",
+          "jp": "首の鈴",
+          "aliases": [
+            "颈铃"
+          ]
+        },
+        {
+          "en": "scarf",
+          "jp": "マフラー・スカーフ"
+        },
+        {
+          "en": "shawl",
+          "jp": "ショール"
+        },
+        {
+          "en": "gloves",
+          "jp": "手袋"
+        },
+        {
+          "en": "elbow gloves",
+          "jp": "ロンググローブ"
+        },
+        {
+          "en": "fingerless gloves",
+          "jp": "指ぬき手袋"
+        },
+        {
+          "en": "bridal gauntlets",
+          "jp": "ブライダルグローブ"
+        },
+        {
+          "en": "single glove",
+          "jp": "片手袋"
+        },
+        {
+          "en": "mittens",
+          "jp": "ミトン手袋"
+        },
+        {
+          "en": "boxing gloves",
+          "jp": "ボクシンググローブ"
+        },
+        {
+          "en": "detached sleeves",
+          "jp": "付け袖"
+        },
+        {
+          "en": "bracelet",
+          "jp": "ブレスレット"
+        },
+        {
+          "en": "bangle",
+          "jp": "バングル"
+        },
+        {
+          "en": "wristband",
+          "jp": "リストバンド"
+        },
+        {
+          "en": "wrist cuffs",
+          "jp": "カフス"
+        },
+        {
+          "en": "armband",
+          "jp": "腕章"
+        },
+        {
+          "en": "watch",
+          "jp": "腕時計"
+        },
+        {
+          "en": "ring",
+          "jp": "指輪"
+        },
+        {
+          "en": "belt",
+          "jp": "ベルト"
+        },
+        {
+          "en": "obi",
+          "jp": "帯"
+        },
+        {
+          "en": "suspenders",
+          "jp": "サスペンダー"
+        },
+        {
+          "en": "garter belt",
+          "jp": "ガーターベルト"
+        },
+        {
+          "en": "garter straps",
+          "jp": "ガーターストラップ"
+        },
+        {
+          "en": "thigh strap",
+          "jp": "太ももベルト"
+        },
+        {
+          "en": "anklet",
+          "jp": "アンクレット"
+        },
+        {
+          "en": "jewelry",
+          "jp": "ジュエリー"
+        },
+        {
+          "en": "brooch",
+          "jp": "ブローチ"
+        },
+        {
+          "en": "corsage",
+          "jp": "コサージュ"
+        },
+        {
+          "en": "ribbon",
+          "jp": "リボン"
+        },
+        {
+          "en": "bell",
+          "jp": "鈴"
+        },
+        {
+          "en": "piercing",
+          "jp": "ピアス"
+        },
+        {
+          "en": "bandages",
+          "jp": "包帯"
+        },
+        {
+          "en": "bandaid",
+          "jp": "絆創膏"
+        }
+      ]
+    },
+    {
+      "zh": "随身物品",
+      "jp": "随身物品",
+      "items": [
+        {
+          "en": "backpack",
+          "jp": "リュック"
+        },
+        {
+          "en": "school bag",
+          "jp": "スクールバッグ"
+        },
+        {
+          "en": "shoulder bag",
+          "jp": "ショルダーバッグ"
+        },
+        {
+          "en": "handbag",
+          "jp": "ハンドバッグ"
+        },
+        {
+          "en": "tote bag",
+          "jp": "トートバッグ"
+        },
+        {
+          "en": "clutch purse",
+          "jp": "クラッチバッグ",
+          "aliases": [
+            "clutch bag"
+          ]
+        },
+        {
+          "en": "pouch",
+          "jp": "ポーチ"
+        },
+        {
+          "en": "shopping bag",
+          "jp": "ショッピングバッグ"
+        },
+        {
+          "en": "suitcase",
+          "jp": "スーツケース"
+        },
+        {
+          "en": "smartphone",
+          "jp": "スマートフォン"
+        },
+        {
+          "en": "camera",
+          "jp": "カメラ"
+        },
+        {
+          "en": "book",
+          "jp": "本"
+        },
+        {
+          "en": "cup",
+          "jp": "カップ"
+        },
+        {
+          "en": "towel",
+          "jp": "タオル"
+        },
+        {
+          "en": "umbrella",
+          "jp": "傘"
+        },
+        {
+          "en": "parasol",
+          "jp": "日傘"
+        },
+        {
+          "en": "hand fan",
+          "jp": "うちわ"
+        },
+        {
+          "en": "folding fan",
+          "jp": "扇子"
+        },
+        {
+          "en": "microphone",
+          "jp": "マイク"
+        },
+        {
+          "en": "stuffed animal",
+          "jp": "ぬいぐるみ"
+        },
+        {
+          "en": "teddy bear",
+          "jp": "テディベア"
+        },
+        {
+          "en": "balloon",
+          "jp": "風船"
+        },
+        {
+          "en": "rose",
+          "jp": "バラ"
+        },
+        {
+          "en": "bouquet",
+          "jp": "花束"
+        },
+        {
+          "en": "feathers",
+          "jp": "羽根",
+          "aliases": [
+            "羽毛"
+          ]
+        },
+        {
+          "en": "knife",
+          "jp": "ナイフ"
+        },
+        {
+          "en": "sword",
+          "jp": "剣"
+        },
+        {
+          "en": "katana",
+          "jp": "日本刀"
+        },
+        {
+          "en": "gun",
+          "jp": "銃"
+        },
+        {
+          "en": "staff",
+          "jp": "魔法の杖"
+        }
+      ]
+    },
+    {
+      "zh": "服装细节",
+      "jp": "服装细节",
+      "items": [
+        {
+          "en": "sleeveless",
+          "jp": "ノースリーブ"
+        },
+        {
+          "en": "short sleeves",
+          "jp": "半袖"
+        },
+        {
+          "en": "long sleeves",
+          "jp": "長袖"
+        },
+        {
+          "en": "sleeves past wrists",
+          "jp": "萌え袖"
+        },
+        {
+          "en": "sleeves past fingers",
+          "jp": "指先まで隠れる袖"
+        },
+        {
+          "en": "wide sleeves",
+          "jp": "広袖"
+        },
+        {
+          "en": "puffy sleeves",
+          "jp": "パフスリーブ"
+        },
+        {
+          "en": "puffy long sleeves",
+          "jp": "パフ長袖",
+          "zh": "蓬松长袖",
+          "aliases": [
+            "膨らんだ長袖"
+          ]
+        },
+        {
+          "en": "juliet sleeves",
+          "jp": "ジュリエットスリーブ"
+        },
+        {
+          "en": "off shoulder",
+          "jp": "オフショルダー"
+        },
+        {
+          "en": "strapless",
+          "jp": "ストラップレス"
+        },
+        {
+          "en": "halterneck",
+          "jp": "ホルターネック"
+        },
+        {
+          "en": "high collar",
+          "jp": "ハイカラー"
+        },
+        {
+          "en": "sailor collar",
+          "jp": "セーラー襟"
+        },
+        {
+          "en": "clothing cutout",
+          "jp": "穴あき服"
+        },
+        {
+          "en": "cleavage cutout",
+          "jp": "胸元開き"
+        },
+        {
+          "en": "side slit",
+          "jp": "サイドスリット"
+        },
+        {
+          "en": "highleg",
+          "jp": "ハイレグ"
+        },
+        {
+          "en": "tight clothes",
+          "jp": "ぴっちり",
+          "aliases": [
+            "ぴっちり",
+            "ぴっちり服"
+          ]
+        },
+        {
+          "en": "frills",
+          "jp": "フリル"
+        },
+        {
+          "en": "fur trim",
+          "jp": "ファートリム"
+        },
+        {
+          "en": "striped clothes",
+          "jp": "縞柄",
+          "aliases": [
+            "縞柄",
+            "ストライプ・縞柄",
+            "striped"
+          ]
+        },
+        {
+          "en": "plaid",
+          "jp": "チェック柄"
+        },
+        {
+          "en": "heart print",
+          "jp": "ハート柄"
+        },
+        {
+          "en": "cat print",
+          "jp": "猫柄"
+        },
+        {
+          "en": "leather",
+          "jp": "レザー"
+        },
+        {
+          "en": "latex",
+          "jp": "ラテックス",
+          "aliases": [
+            "ラバー",
+            "ラテックス（ラバー）"
+          ]
+        }
+      ]
+    },
+    {
+      "zh": "穿着状态",
+      "jp": "穿着状态",
+      "items": [
+        {
+          "en": "nude",
+          "jp": "ヌード"
+        },
+        {
+          "en": "completely nude",
+          "jp": "全裸"
+        },
+        {
+          "en": "partially undressed",
+          "jp": "服を半分脱いだ状態"
+        },
+        {
+          "en": "undressing",
+          "jp": "脱衣中"
+        },
+        {
+          "en": "underwear only",
+          "jp": "下着姿"
+        },
+        {
+          "en": "bottomless",
+          "jp": "下半身裸"
+        },
+        {
+          "en": "no bra",
+          "jp": "ノーブラ"
+        },
+        {
+          "en": "no panties",
+          "jp": "ノーパン"
+        },
+        {
+          "en": "no pants",
+          "jp": "ズボンなし"
+        },
+        {
+          "en": "no socks",
+          "jp": "靴下なし"
+        },
+        {
+          "en": "no shoes",
+          "jp": "靴なし"
+        },
+        {
+          "en": "barefoot",
+          "jp": "裸足"
+        },
+        {
+          "en": "covering privates",
+          "jp": "股間隠し"
+        },
+        {
+          "en": "revealing clothes",
+          "jp": "露出度の高い服"
+        },
+        {
+          "en": "backless outfit",
+          "jp": "背中開き服"
+        },
+        {
+          "en": "bare shoulders",
+          "jp": "肩出し"
+        },
+        {
+          "en": "bare arms",
+          "jp": "露出した腕",
+          "aliases": [
+            "腕出し"
+          ]
+        },
+        {
+          "en": "bare legs",
+          "jp": "生足"
+        },
+        {
+          "en": "zettai ryouiki",
+          "jp": "絶対領域"
+        },
+        {
+          "en": "skindentation",
+          "jp": "食い込み"
+        },
+        {
+          "en": "naked apron",
+          "jp": "裸エプロン"
+        },
+        {
+          "en": "naked ribbon",
+          "jp": "裸リボン"
+        },
+        {
+          "en": "naked towel",
+          "jp": "タオル一枚"
+        },
+        {
+          "en": "bodypaint",
+          "jp": "ボディペイント"
+        },
+        {
+          "en": "bikini under clothes",
+          "jp": "服の下にビキニ"
+        },
+        {
+          "en": "panties under pantyhose",
+          "jp": "パンスト下パンティ"
+        },
+        {
+          "en": "thighhighs under boots",
+          "jp": "ブーツインニーハイ",
+          "aliases": [
+            "ブーツinニーハイ"
+          ]
+        },
+        {
+          "en": "see-through legwear",
+          "jp": "透けるレッグウェア",
+          "aliases": [
+            "sheer legwear",
+            "transparent legwear",
+            "透肤丝袜"
+          ]
+        },
+        {
+          "en": "open clothes",
+          "jp": "はだけ"
+        },
+        {
+          "en": "open shirt",
+          "jp": "シャツの前開け"
+        },
+        {
+          "en": "unbuttoned shirt",
+          "jp": "シャツのボタン外し"
+        },
+        {
+          "en": "open jacket",
+          "jp": "上着の前開け"
+        },
+        {
+          "en": "open kimono",
+          "jp": "はだけ着物",
+          "aliases": [
+            "kimono open"
+          ]
+        },
+        {
+          "en": "shirt tucked in",
+          "jp": "シャツイン",
+          "aliases": [
+            "シャツin"
+          ]
+        },
+        {
+          "en": "sleeves rolled up",
+          "jp": "袖まくり"
+        },
+        {
+          "en": "hood up",
+          "jp": "フードかぶり"
+        },
+        {
+          "en": "hood down",
+          "jp": "フード下ろし"
+        },
+        {
+          "en": "clothes lift",
+          "jp": "服をめくる"
+        },
+        {
+          "en": "shirt lift",
+          "jp": "シャツめくり"
+        },
+        {
+          "en": "skirt lift",
+          "jp": "スカートめくり"
+        },
+        {
+          "en": "dress lift",
+          "jp": "ワンピースめくり"
+        },
+        {
+          "en": "wind lift",
+          "jp": "風で持ち上がる"
+        },
+        {
+          "en": "holding own skirt",
+          "jp": "スカートの裾を持つ"
+        },
+        {
+          "en": "bra lift",
+          "jp": "ブラ上げ"
+        },
+        {
+          "en": "clothes pull",
+          "jp": "服を引っ張る"
+        },
+        {
+          "en": "dress pull",
+          "jp": "ドレス引っ張り"
+        },
+        {
+          "en": "pants pull",
+          "jp": "ズボンを下ろす",
+          "aliases": [
+            "パンツを引く"
+          ]
+        },
+        {
+          "en": "bra pull",
+          "jp": "ブラ下げ"
+        },
+        {
+          "en": "panty pull",
+          "jp": "パンティを下ろす",
+          "aliases": [
+            "パンティ引っ張り"
+          ]
+        },
+        {
+          "en": "sock pull",
+          "jp": "靴下を引っ張る"
+        },
+        {
+          "en": "thighhighs pull",
+          "jp": "ニーハイを引き上げる",
+          "aliases": [
+            "ニーハイ引き"
+          ]
+        },
+        {
+          "en": "pantyhose pull",
+          "jp": "パンストを下ろす",
+          "aliases": [
+            "パンスト引っ張り"
+          ]
+        },
+        {
+          "en": "clothing aside",
+          "jp": "服をずらす"
+        },
+        {
+          "en": "panties aside",
+          "jp": "パンティずらし",
+          "aliases": [
+            "pulled aside panties",
+            "ずらしパンティ"
+          ]
+        },
+        {
+          "en": "panties around one leg",
+          "jp": "片足パンティ"
+        },
+        {
+          "en": "pantyhose around one leg",
+          "jp": "片脚に巻きついたパンスト",
+          "aliases": [
+            "只挂在一条腿上的连裤袜"
+          ]
+        },
+        {
+          "en": "unworn bra",
+          "jp": "脱いだブラ",
+          "aliases": [
+            "ブラ外し"
+          ]
+        },
+        {
+          "en": "unworn socks",
+          "jp": "脱いだ靴下"
+        },
+        {
+          "en": "clothes in mouth",
+          "jp": "服を咥える"
+        },
+        {
+          "en": "pantyshot",
+          "jp": "パンチラ"
+        },
+        {
+          "en": "breasts out",
+          "jp": "おっぱい出し"
+        },
+        {
+          "en": "breast slip",
+          "jp": "胸チラ"
+        },
+        {
+          "en": "areola slip",
+          "jp": "乳輪チラ"
+        },
+        {
+          "en": "wet",
+          "jp": "濡れ"
+        },
+        {
+          "en": "wet clothes",
+          "jp": "濡れ透け服"
+        },
+        {
+          "en": "wet shirt",
+          "jp": "濡れシャツ"
+        },
+        {
+          "en": "wet panties",
+          "jp": "濡れパンティ",
+          "aliases": [
+            "soaked panties",
+            "びしょ濡れパンティ"
+          ]
+        },
+        {
+          "en": "stained panties",
+          "jp": "染みのついたパンティ",
+          "aliases": [
+            "汚れパンティ"
+          ]
+        },
+        {
+          "en": "torn clothes",
+          "jp": "破れた服"
+        },
+        {
+          "en": "torn jeans",
+          "jp": "ダメージジーンズ"
+        },
+        {
+          "en": "torn bra",
+          "jp": "破れブラ"
+        },
+        {
+          "en": "torn panties",
+          "jp": "破れパンティ"
+        },
+        {
+          "en": "torn socks",
+          "jp": "破れた靴下",
+          "aliases": [
+            "破损袜子"
+          ]
+        },
+        {
+          "en": "torn thighhighs",
+          "jp": "破れニーハイ"
+        },
+        {
+          "en": "torn pantyhose",
+          "jp": "破れパンスト"
+        }
+      ]
+    },
+    {
+      "zh": "互动",
+      "jp": "互动",
+      "items": [
+        {
+          "en": "hug",
+          "jp": "抱きしめ"
+        },
+        {
+          "en": "hug from behind",
+          "jp": "バックハグ"
+        },
+        {
+          "en": "arm hug",
+          "jp": "腕に抱きつく"
+        },
+        {
+          "en": "group hug",
+          "jp": "みんなでハグ"
+        },
+        {
+          "en": "leaning on person",
+          "jp": "相手にもたれる"
+        },
+        {
+          "en": "head on chest",
+          "jp": "胸に頭を寄せる"
+        },
+        {
+          "en": "cheek-to-cheek",
+          "jp": "頬を寄せ合う"
+        },
+        {
+          "en": "forehead-to-forehead",
+          "jp": "額を合わせる"
+        },
+        {
+          "en": "face-to-face",
+          "jp": "向かい合う"
+        },
+        {
+          "en": "back-to-back",
+          "jp": "背中合わせ"
+        },
+        {
+          "en": "holding hands",
+          "jp": "手繋ぎ"
+        },
+        {
+          "en": "handshake",
+          "jp": "握手"
+        },
+        {
+          "en": "high five",
+          "jp": "ハイタッチ"
+        },
+        {
+          "en": "locked arms",
+          "jp": "二人で腕を組む",
+          "aliases": [
+            "腕を組む二人",
+            "腕を組む（二人）"
+          ]
+        },
+        {
+          "en": "feeding",
+          "jp": "あーん"
+        },
+        {
+          "en": "carrying",
+          "jp": "だっこ",
+          "aliases": [
+            "だっこ",
+            "抱っこする"
+          ]
+        },
+        {
+          "en": "princess carry",
+          "jp": "お姫様抱っこ"
+        },
+        {
+          "en": "shoulder carry",
+          "jp": "肩車"
+        },
+        {
+          "en": "carrying under arm",
+          "jp": "小脇に抱える",
+          "aliases": [
+            "脇抱え"
+          ]
+        },
+        {
+          "en": "piggyback",
+          "jp": "おんぶ"
+        },
+        {
+          "en": "lifting person",
+          "jp": "人を持ち上げる",
+          "aliases": [
+            "抬起人物",
+            "人物被抬离地面"
+          ]
+        },
+        {
+          "en": "lap pillow",
+          "jp": "膝枕"
+        },
+        {
+          "en": "sitting on lap",
+          "jp": "膝の上に座る"
+        },
+        {
+          "en": "sitting on person",
+          "jp": "相手の体の上に座る"
+        },
+        {
+          "en": "girl on top",
+          "jp": "女性が上"
+        },
+        {
+          "en": "boy on top",
+          "jp": "男性が上"
+        },
+        {
+          "en": "kabedon",
+          "jp": "壁ドン"
+        },
+        {
+          "en": "held down",
+          "jp": "相手に押さえつけられる",
+          "aliases": [
+            "按住",
+            "押さえつけ"
+          ]
+        },
+        {
+          "en": "pinned",
+          "jp": "押さえ込まれる"
+        },
+        {
+          "en": "headpat",
+          "jp": "頭なでなで"
+        },
+        {
+          "en": "hand on another's head",
+          "jp": "相手の頭に手を置く"
+        },
+        {
+          "en": "head grab",
+          "jp": "相手の頭をつかむ",
+          "aliases": [
+            "抓头",
+            "按住头",
+            "頭を押さえる"
+          ]
+        },
+        {
+          "en": "hand on another's face",
+          "jp": "相手の顔に手を添える"
+        },
+        {
+          "en": "hand on another's cheek",
+          "jp": "相手の頬に手を当てる"
+        },
+        {
+          "en": "hand on another's chin",
+          "jp": "相手の顎に手を添える"
+        },
+        {
+          "en": "hand on another's neck",
+          "jp": "相手の首に手を当てる"
+        },
+        {
+          "en": "hands on another's neck",
+          "jp": "相手の首に両手を当てる"
+        },
+        {
+          "en": "hand on another's shoulder",
+          "jp": "相手の肩に手を置く"
+        },
+        {
+          "en": "hands on another's shoulders",
+          "jp": "相手の両肩に手を置く"
+        },
+        {
+          "en": "arm around shoulder",
+          "jp": "肩を抱く"
+        },
+        {
+          "en": "hand on another's back",
+          "jp": "相手の背中に手を置く"
+        },
+        {
+          "en": "hand on another's chest",
+          "jp": "相手の胸に手を置く"
+        },
+        {
+          "en": "hand on another's stomach",
+          "jp": "相手のお腹に手を置く"
+        },
+        {
+          "en": "hand on another's waist",
+          "jp": "相手の腰に手を当てる"
+        },
+        {
+          "en": "hands on another's waist",
+          "jp": "相手の腰に両手を当てる",
+          "aliases": [
+            "双手扶腰"
+          ]
+        },
+        {
+          "en": "arm around another's waist",
+          "jp": "相手の腰に腕を回す"
+        },
+        {
+          "en": "hand on another's hip",
+          "jp": "相手の腰脇に片手",
+          "aliases": [
+            "单手扶对方胯侧",
+            "相手の腰骨に片手"
+          ]
+        },
+        {
+          "en": "hands on another's hips",
+          "jp": "相手の腰脇に両手",
+          "aliases": [
+            "双手扶对方胯侧",
+            "相手の腰の両脇に手"
+          ]
+        },
+        {
+          "en": "hand on another's arm",
+          "jp": "相手の腕に手を当てる"
+        },
+        {
+          "en": "hand grab",
+          "jp": "相手の手をつかむ",
+          "aliases": [
+            "单方面抓手"
+          ]
+        },
+        {
+          "en": "holding another's wrist",
+          "jp": "相手の手首を持つ",
+          "aliases": [
+            "wrist grab",
+            "grabbing another's wrist",
+            "手首押さえつけ",
+            "抓手腕"
+          ]
+        },
+        {
+          "en": "grabbing another's arm",
+          "jp": "相手の腕をつかむ"
+        },
+        {
+          "en": "torso grab",
+          "jp": "相手の胴をつかむ",
+          "aliases": [
+            "waist grab",
+            "hip grab",
+            "grabbing waist",
+            "抓腰",
+            "相手の腰をつかむ"
+          ]
+        },
+        {
+          "en": "holding another's hair",
+          "jp": "相手の髪を持つ"
+        },
+        {
+          "en": "grabbing another's hair",
+          "jp": "相手の髪をつかむ"
+        },
+        {
+          "en": "hand on another's thigh",
+          "jp": "相手の太ももに手を置く"
+        },
+        {
+          "en": "grabbing another's thighs",
+          "jp": "相手の太ももをつかむ"
+        },
+        {
+          "en": "holding another's leg",
+          "jp": "相手の片脚を持つ"
+        },
+        {
+          "en": "holding another's legs",
+          "jp": "相手の両脚を持つ"
+        },
+        {
+          "en": "holding another's ankles",
+          "jp": "相手の両足首を持つ"
+        },
+        {
+          "en": "grabbing another's breast",
+          "jp": "相手の胸をつかむ",
+          "aliases": [
+            "他人の胸を掴む"
+          ]
+        },
+        {
+          "en": "grabbing another's ass",
+          "jp": "相手のお尻をつかむ",
+          "aliases": [
+            "抓对方臀部"
+          ]
+        },
+        {
+          "en": "groping",
+          "jp": "愛撫・揉みしだき"
+        },
+        {
+          "en": "lifting another's clothes",
+          "jp": "相手の服をめくる"
+        }
+      ]
+    }
+  ],
+  "normalization": {
+    "reviewed_at": "2026-10-26",
+    "policy": "只改语义等价、当前词表存在且有明确标准名的单项；旧写法保留为搜索别名。可拆成多个标签但无法保持单一语义的短语不改写，只列入待确认清单。",
+    "current_tags_sha256": "611455261590eb797441e60171b0b3d2eced99a27028187eccc5f17202086360",
+    "aliases_sha256": "db7c70c6079785865dda534213d01473a308b3c6a53faf49bd7304e36aecbd92"
+  },
+  "atomized_at": "2026-10-26"
+}

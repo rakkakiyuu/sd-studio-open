@@ -1,0 +1,535 @@
+{
+  "schema": 1,
+  "product": "sd-studio",
+  "public_version": "1.0.0",
+  "build_version": "1.8.174",
+  "negative_prompt": "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts",
+  "models": [
+    {
+      "id": "ill",
+      "name": "Illustrious XL v0.1",
+      "kind": "checkpoint",
+      "negative_prompt": "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/checkpoints/illustriousXL_v01.safetensors",
+      "cache_path": "models/checkpoints/illustriousXL_v01.safetensors",
+      "size": 6938040760,
+      "sha256": "3e15ba00387db678ab4a099f75771c4f5ac67fda9e7100a01d263eaf30145aa9",
+      "urls": [
+        "https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0/resolve/dca0dac303e6dc4b0c31d8001bc685b89b5d0204/Illustrious-XL-v0.1.safetensors"
+      ]
+    },
+    {
+      "id": "noob",
+      "name": "NoobAI XL Epsilon 1.1",
+      "kind": "checkpoint",
+      "negative_prompt": "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/checkpoints/NoobAI-XL-v1.1.safetensors",
+      "cache_path": "models/checkpoints/NoobAI-XL-v1.1.safetensors",
+      "size": 7105349958,
+      "sha256": "6681e8e4b134c81f16533acedb0d406d7e5e366e1624b4105178c64d00b05d51",
+      "urls": [
+        "https://huggingface.co/Laxhar/noobai-XL-1.1/resolve/814a274af2b8097c0828819d561ec74c7d0c6cea/NoobAI-XL-v1.1.safetensors"
+      ]
+    },
+    {
+      "id": "pony-v6-xl",
+      "name": "Pony Diffusion V6 XL",
+      "kind": "checkpoint",
+      "negative_prompt": "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, blurry",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/checkpoints/ponyDiffusionV6XL_v6StartWithThisOne.safetensors",
+      "cache_path": "models/checkpoints/ponyDiffusionV6XL_v6StartWithThisOne.safetensors",
+      "size": 6938041050,
+      "sha256": "67ab2fd8ec439a89b3fedb15cc65f54336af163c7eb5e4f2acc98f090a29b0b3",
+      "urls": [
+        "https://huggingface.co/AstraliteHeart/pony-diffusion-v6/resolve/5ec9c05863255568f1b59753e3838107befaa712/v6.safetensors"
+      ]
+    },
+    {
+      "id": "animabase",
+      "name": "Anima Base v1.0",
+      "kind": "checkpoint",
+      "negative_prompt": "comic, manga, (text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, lowres, bad anatomy, blurry",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-base-v1.0.safetensors",
+      "cache_path": "models/diffusion_models/anima-base-v1.0.safetensors",
+      "size": 4182218328,
+      "sha256": "bd43b7cffe1ed1153d9c41e7beb2f18cb1273eafbaa3af3edd6a173dc90a006e",
+      "urls": [
+        "https://huggingface.co/circlestone-labs/Anima/resolve/6e0b2da2112573380abfb6a1435a60a994b254f2/split_files/diffusion_models/anima-base-v1.0.safetensors"
+      ]
+    },
+    {
+      "id": "animatrobo",
+      "name": "Anima Turbo v1.1",
+      "kind": "checkpoint",
+      "negative_prompt": "comic, manga, (text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, lowres, bad anatomy, blurry",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-turbo-v1.1.safetensors",
+      "cache_path": "models/diffusion_models/anima-turbo-v1.1.safetensors",
+      "size": 4182230656,
+      "sha256": "fba11953276b57edf59d1dc4f1857ac05aa079c56f982b4d7c20298d57d3f7eb",
+      "urls": [
+        "https://huggingface.co/circlestone-labs/Anima/resolve/6e0b2da2112573380abfb6a1435a60a994b254f2/split_files/diffusion_models/anima-turbo-v1.1.safetensors"
+      ]
+    },
+    {
+      "id": "anima-encoder",
+      "name": "Anima Qwen text encoder",
+      "kind": "auxiliary",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/text_encoders/qwen_3_06b_base.safetensors",
+      "cache_path": "models/text_encoders/qwen_3_06b_base.safetensors",
+      "size": 1192135096,
+      "sha256": "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba",
+      "urls": [
+        "https://huggingface.co/circlestone-labs/Anima/resolve/6e0b2da2112573380abfb6a1435a60a994b254f2/split_files/text_encoders/qwen_3_06b_base.safetensors"
+      ],
+      "selected_with": [
+        "animabase",
+        "animatrobo"
+      ]
+    },
+    {
+      "id": "anima-vae",
+      "name": "Anima Qwen VAE",
+      "kind": "auxiliary",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/vae/qwen_image_vae.safetensors",
+      "cache_path": "models/vae/qwen_image_vae.safetensors",
+      "size": 253806246,
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+      "urls": [
+        "https://huggingface.co/circlestone-labs/Anima/resolve/6e0b2da2112573380abfb6a1435a60a994b254f2/split_files/vae/qwen_image_vae.safetensors"
+      ],
+      "selected_with": [
+        "animabase",
+        "animatrobo"
+      ]
+    },
+    {
+      "id": "moss-image-sft",
+      "name": "MOSS-Image SFT INT8",
+      "kind": "checkpoint",
+      "negative_prompt": "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, bad anatomy, jpeg artifacts",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/moss_image_sft_int8_convrot.safetensors",
+      "cache_path": "models/diffusion_models/moss_image_sft_int8_convrot.safetensors",
+      "size": 5413698958,
+      "sha256": "b4d1475bc7eeffd7b809e82ea13a1fba1fb85c4e18365af3813722faa5c0fe4f",
+      "urls": [
+        "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/diffusion_models/moss_image_sft_int8_convrot.safetensors"
+      ]
+    },
+    {
+      "id": "moss-image-encoder",
+      "name": "MOSS-Image Qwen 3.5 9B W4A8 text encoder",
+      "kind": "auxiliary",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors",
+      "cache_path": "models/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors",
+      "size": 7343591088,
+      "sha256": "4cc6a1543ad2061806da46f35f90cadb4801dcba246c44782cf42ec0feb6407c",
+      "urls": [
+        "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors"
+      ],
+      "selected_with": [
+        "moss-image-sft"
+      ]
+    },
+    {
+      "id": "moss-image-vae",
+      "name": "MOSS-Image Flux2 small VAE",
+      "kind": "auxiliary",
+      "required": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/vae/flux2-vae_small.safetensors",
+      "cache_path": "models/vae/flux2-vae_small.safetensors",
+      "size": 249521340,
+      "sha256": "d8d52ba036475f5fb07c8b435e176d3d97ebfa82f0d1a1c317f9cc1e25bd013b",
+      "urls": [
+        "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/2929efe3cdd506c0a430bcfca70a9a8d805cc095/vae/flux2-vae_small.safetensors"
+      ],
+      "selected_with": [
+        "moss-image-sft"
+      ]
+    },
+    {
+      "id": "aux-6",
+      "name": "controlnet-depth-sdxl-1.0.safetensors",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/controlnet/controlnet-depth-sdxl-1.0.safetensors",
+      "cache_path": "models/controlnet/controlnet-depth-sdxl-1.0.safetensors",
+      "size": 2502139104,
+      "sha256": "ea3770af4c33ea8ba8dccc0106ec5d5c5c6e504eb382119a3ccac3c9d973d344",
+      "urls": [
+        "https://huggingface.co/xinsir/controlnet-depth-sdxl-1.0/resolve/961552fa2913e3aa82cdfb32cb51bf182d95207c/diffusion_pytorch_model.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-sdxl"
+      ]
+    },
+    {
+      "id": "aux-7",
+      "name": "controlnet-openpose-sdxl-1.0.safetensors",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/controlnet/controlnet-openpose-sdxl-1.0.safetensors",
+      "cache_path": "models/controlnet/controlnet-openpose-sdxl-1.0.safetensors",
+      "size": 2502139104,
+      "sha256": "b8524e557a7df60d081f5d4a0eb109967d107df217943bf88c2d99b9ebcc06c5",
+      "urls": [
+        "https://huggingface.co/xinsir/controlnet-openpose-sdxl-1.0/resolve/23f966cd5cfdd3f7729c903e243d87152162d2b7/diffusion_pytorch_model.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-sdxl"
+      ]
+    },
+    {
+      "id": "aux-8",
+      "name": "controlnet-tile-sdxl-1.0.safetensors",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/controlnet/controlnet-tile-sdxl-1.0.safetensors",
+      "cache_path": "models/controlnet/controlnet-tile-sdxl-1.0.safetensors",
+      "size": 2502139104,
+      "sha256": "9f23ba7be22bf8796c12565e00ea4b287acac982cdf384d368a8b18b6990e011",
+      "urls": [
+        "https://huggingface.co/xinsir/controlnet-tile-sdxl-1.0/resolve/1ae8d9529efe58f7362a987363ff86a7904dc84f/diffusion_pytorch_model.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-sdxl"
+      ]
+    },
+    {
+      "id": "aux-9",
+      "name": "mistoLine_rank256.safetensors",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/controlnet/mistoLine_rank256.safetensors",
+      "cache_path": "models/controlnet/mistoLine_rank256.safetensors",
+      "size": 774423024,
+      "sha256": "6c46c871a49bf9e74114f0e1f87d818426203fd62847e78043e4ce2d40834d53",
+      "urls": [
+        "https://huggingface.co/TheMistoAI/MistoLine/resolve/1d9d0b3d48b295cf70d80a0f839a3055672f8393/mistoLine_rank256.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-sdxl"
+      ]
+    },
+    {
+      "id": "aux-10",
+      "name": "4x-UltraSharp.pth",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/upscale_models/4x-UltraSharp.pth",
+      "cache_path": "models/upscale_models/4x-UltraSharp.pth",
+      "size": 66961958,
+      "sha256": "a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01",
+      "urls": [
+        "https://huggingface.co/lokCX/4x-Ultrasharp/resolve/1856559b50de25116a7c07261177dd128f1f5664/4x-UltraSharp.pth",
+        "https://huggingface.co/uwg/upscaler/resolve/f6bace545e358eab5491f8f39b90a2dd42e8cc77/ESRGAN/4x-UltraSharp.pth"
+      ],
+      "selected_with": [
+        "feat-upscale"
+      ]
+    },
+    {
+      "id": "aux-11",
+      "name": "4x_NMKD-Superscale-SP_178000_G.pth",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/upscale_models/4x_NMKD-Superscale-SP_178000_G.pth",
+      "cache_path": "models/upscale_models/4x_NMKD-Superscale-SP_178000_G.pth",
+      "size": 66958607,
+      "sha256": "1d1b0078fe71446e0469d8d4df59e96baa80d83cda600d68237d655830821bcc",
+      "urls": [
+        "https://huggingface.co/uwg/upscaler/resolve/f6bace545e358eab5491f8f39b90a2dd42e8cc77/ESRGAN/4x_NMKD-Superscale-SP_178000_G.pth"
+      ],
+      "selected_with": [
+        "aux-10",
+        "feat-upscale"
+      ]
+    },
+    {
+      "id": "aux-12",
+      "name": "RealESRGAN_x4plus.pth",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/upscale_models/RealESRGAN_x4plus.pth",
+      "cache_path": "models/upscale_models/RealESRGAN_x4plus.pth",
+      "size": 67040989,
+      "sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+      "urls": [
+        "https://huggingface.co/lllyasviel/Annotators/resolve/982e7edaec38759d914a963c48c4726685de7d96/RealESRGAN_x4plus.pth",
+        "https://huggingface.co/uwg/upscaler/resolve/f6bace545e358eab5491f8f39b90a2dd42e8cc77/Face_Restore/FaceFusion/real_esrgan_x4plus.pth"
+      ],
+      "selected_with": [
+        "aux-10",
+        "feat-upscale"
+      ]
+    },
+    {
+      "id": "aux-13",
+      "name": "RealESRGAN_x4plus_anime_6B.pth",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": true,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/upscale_models/RealESRGAN_x4plus_anime_6B.pth",
+      "cache_path": "models/upscale_models/RealESRGAN_x4plus_anime_6B.pth",
+      "size": 17938799,
+      "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da",
+      "urls": [],
+      "selected_with": [
+        "aux-10",
+        "feat-upscale"
+      ],
+      "installer_component": "upscale_builtin"
+    },
+    {
+      "id": "aux-16",
+      "name": "depth_anything_v2_vitl.safetensors",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/runtime/depth-weights/depth_anything_v2_vitl.safetensors",
+      "cache_path": "runtime/depth-weights/depth_anything_v2_vitl.safetensors",
+      "size": 670674810,
+      "sha256": "f075a9099f94bae54a5bfe21a1423346429309bae40abb85b9935985b1f35a09",
+      "urls": [
+        "https://huggingface.co/Kijai/DepthAnythingV2-safetensors/resolve/5aa7ab578df757d94c743998b157a0204ff29215/depth_anything_v2_vitl_fp16.safetensors"
+      ],
+      "selected_with": [
+        "aux-6",
+        "anima-depth",
+        "feat-controlnet-sdxl",
+        "feat-controlnet-anima"
+      ]
+    },
+    {
+      "id": "aux-18",
+      "name": "dw-ll_ucoco_384.onnx",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/runtime/pose-weights/dw-ll_ucoco_384.onnx",
+      "cache_path": "runtime/pose-weights/dw-ll_ucoco_384.onnx",
+      "size": 134399116,
+      "sha256": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843",
+      "urls": [
+        "https://huggingface.co/yzd-v/DWPose/resolve/1a7144101628d69ee7a3768d1ee3a094070dc388/dw-ll_ucoco_384.onnx"
+      ],
+      "selected_with": [
+        "aux-7",
+        "anima-pose",
+        "feat-controlnet-sdxl",
+        "feat-controlnet-anima"
+      ]
+    },
+    {
+      "id": "aux-21",
+      "name": "yolox_l.onnx",
+      "required": false,
+      "kind": "auxiliary",
+      "embedded": false,
+      "path": "comfyui/runtime/pose-weights/yolox_l.onnx",
+      "cache_path": "runtime/pose-weights/yolox_l.onnx",
+      "size": 216746733,
+      "sha256": "7860ae79de6c89a3c1eb72ae9a2756c0ccfbe04b7791bb5880afabd97855a411",
+      "urls": [
+        "https://huggingface.co/yzd-v/DWPose/resolve/1a7144101628d69ee7a3768d1ee3a094070dc388/yolox_l.onnx"
+      ],
+      "selected_with": [
+        "aux-7",
+        "anima-pose",
+        "feat-controlnet-sdxl",
+        "feat-controlnet-anima"
+      ]
+    },
+    {
+      "id": "bundled-face_yolov8n",
+      "name": "face_yolov8n.pt",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": true,
+      "path": "comfyui/runtime/detailer-weights/face_yolov8n.pt",
+      "size": 6230011,
+      "sha256": "70b640f8f60b1cf0dcc72f30caf3da9495eb2fb6509da48c53374ad6806e6a9c",
+      "installer_component": "face_detector",
+      "selected_with": [
+        "feat-detailer"
+      ]
+    },
+    {
+      "id": "bundled-hand_yolov8n",
+      "name": "hand_yolov8n.pt",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": true,
+      "path": "comfyui/runtime/detailer-weights/hand_yolov8n.pt",
+      "size": 6237883,
+      "sha256": "3991202eb69e9ddcb3b9ba80cdeb41e734ffaf844403d6c9f47d515cd88c6f29",
+      "installer_component": "hand_detector",
+      "selected_with": [
+        "feat-detailer"
+      ]
+    },
+    {
+      "id": "bundled-mteed",
+      "name": "MTEED.pth",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/runtime/edge/MTEED.pth",
+      "size": 248298,
+      "sha256": "a3c2d8a8ce9422555c787160bd46362d761325a565333c0e3f6a53e0bae2abdb",
+      "urls": [
+        "https://huggingface.co/TheMistoAI/MistoLine/resolve/1d9d0b3d48b295cf70d80a0f839a3055672f8393/Anyline/MTEED.pth"
+      ],
+      "cache_path": "runtime/edge/MTEED.pth",
+      "selected_with": [
+        "aux-9",
+        "feat-controlnet-sdxl"
+      ]
+    },
+    {
+      "id": "bundled-netg",
+      "name": "netG.pth",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/runtime/edge/netG.pth",
+      "size": 217631959,
+      "sha256": "ccabdcc3f5cf3c07cf65d58776acb21df7dfda825cdc70c9766a93fd62bfc488",
+      "urls": [
+        "https://huggingface.co/lllyasviel/Annotators/resolve/9cf9fa959ab9a81454b68a082c57052e671677e6/netG.pth"
+      ],
+      "cache_path": "runtime/edge/netG.pth",
+      "download_chunk_bytes": 16777216,
+      "selected_with": [
+        "aux-9",
+        "anima-lineart",
+        "feat-controlnet-sdxl",
+        "feat-controlnet-anima"
+      ]
+    },
+    {
+      "id": "bundled-codeformer",
+      "name": "codeformer.pth",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/runtime/face-restoration-weights/codeformer.pth",
+      "size": 376637898,
+      "sha256": "1009e537e0c2a07d4cabce6355f53cb66767cd4b4297ec7a4a64ca4b8a5684b7",
+      "urls": [
+        "https://huggingface.co/fudan-generative-ai/hallo2/resolve/c198a7586497c4f63d8b5bfb154b1d00c6b0fc46/CodeFormer/codeformer.pth",
+        "https://huggingface.co/wwy/codeformer/resolve/0ddc98c9396c4ec56d2ccf08dfe355208406694b/codeformer.pth",
+        "https://huggingface.co/zhangbo2008/codeformer/resolve/cf06bf7e7d4483d704538eb32d2f26a8319fa146/weights/CodeFormer/codeformer.pth",
+        "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth"
+      ],
+      "cache_path": "runtime/face-restoration-weights/codeformer.pth",
+      "download_chunk_bytes": 16777216
+    },
+    {
+      "id": "bundled-detection_resnet50_final",
+      "name": "detection_Resnet50_Final.pth",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/runtime/face-restoration-weights/detection_Resnet50_Final.pth",
+      "size": 109497761,
+      "sha256": "6d1de9c2944f2ccddca5f5e010ea5ae64a39845a86311af6fdf30841b0a5a16d",
+      "urls": [
+        "https://huggingface.co/fudan-generative-ai/hallo2/resolve/c198a7586497c4f63d8b5bfb154b1d00c6b0fc46/facelib/detection_Resnet50_Final.pth",
+        "https://huggingface.co/zhangbo2008/codeformer/resolve/cf06bf7e7d4483d704538eb32d2f26a8319fa146/weights/facelib/detection_Resnet50_Final.pth",
+        "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/detection_Resnet50_Final.pth"
+      ],
+      "cache_path": "runtime/face-restoration-weights/detection_Resnet50_Final.pth",
+      "download_chunk_bytes": 16777216,
+      "selected_with": [
+        "bundled-codeformer"
+      ]
+    },
+    {
+      "id": "bundled-parsing_parsenet",
+      "name": "parsing_parsenet.pth",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/runtime/face-restoration-weights/parsing_parsenet.pth",
+      "size": 85331193,
+      "sha256": "3d558d8d0e42c20224f13cf5a29c79eba2d59913419f945545d8cf7b72920de2",
+      "urls": [
+        "https://huggingface.co/fudan-generative-ai/hallo2/resolve/c198a7586497c4f63d8b5bfb154b1d00c6b0fc46/facelib/parsing_parsenet.pth",
+        "https://huggingface.co/zhangbo2008/codeformer/resolve/cf06bf7e7d4483d704538eb32d2f26a8319fa146/weights/facelib/parsing_parsenet.pth",
+        "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/parsing_parsenet.pth"
+      ],
+      "cache_path": "runtime/face-restoration-weights/parsing_parsenet.pth",
+      "download_chunk_bytes": 16777216,
+      "selected_with": [
+        "bundled-codeformer"
+      ]
+    },
+    {
+      "id": "anima-depth",
+      "name": "Anima ControlNet Depth",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/model_patches/anima-lllite-depth-1.safetensors",
+      "cache_path": "models/model_patches/anima-lllite-depth-1.safetensors",
+      "size": 7864128,
+      "sha256": "81357e51cd59874b4fbdda1eb3117aa73eafe36cc7efb9cf80a152d6bc8d0602",
+      "urls": [
+        "https://huggingface.co/Comfy-Org/Anima-LLLite/resolve/5b79999eead3359a3b888af05ae868d5abed34a2/model_patches/anima-lllite-depth-1.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-anima"
+      ]
+    },
+    {
+      "id": "anima-pose",
+      "name": "Anima ControlNet Pose",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/model_patches/anima-lllite-pose-1.safetensors",
+      "cache_path": "models/model_patches/anima-lllite-pose-1.safetensors",
+      "size": 23310040,
+      "sha256": "ddb543be5e74ce8ca79ae45807aa0c1328a4888e00706727c6fd7100dde7c864",
+      "urls": [
+        "https://huggingface.co/Comfy-Org/Anima-LLLite/resolve/5b79999eead3359a3b888af05ae868d5abed34a2/model_patches/anima-lllite-pose-1.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-anima"
+      ]
+    },
+    {
+      "id": "anima-lineart",
+      "name": "Anima ControlNet Lineart",
+      "kind": "auxiliary",
+      "required": false,
+      "embedded": false,
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/model_patches/anima-lllite-lineart-1.safetensors",
+      "cache_path": "models/model_patches/anima-lllite-lineart-1.safetensors",
+      "size": 7787888,
+      "sha256": "1abfde93493445390632788339627c37c69c7792aef1e8104cf15ea5f2d379e9",
+      "urls": [
+        "https://huggingface.co/Comfy-Org/Anima-LLLite/resolve/5b79999eead3359a3b888af05ae868d5abed34a2/model_patches/anima-lllite-lineart-1.safetensors"
+      ],
+      "selected_with": [
+        "feat-controlnet-anima"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# User data & runtime (never commit!)
+client/data/
+comfyui/
+models/
+cache/
+out/
+client/dist/release/
+!client/dist/android/latest.json
+build/
+*.exe
+*.apk
+*.7z
+*.zip
+*.bin
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.onnx
+
+# Secrets & local junk
+cookies*
+cookie*
+*.env
+*.key
+*.pem
+*.keystore
+*.jks
+*.bak*
+.tmp/
+.mx-work/

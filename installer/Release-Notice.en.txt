@@ -1,0 +1,30 @@
+SD Studio User Agreement and Disclaimer
+Release: 1.0.0 | Terms revision: 2026-12-07
+
+Read these terms before installation. Selecting “I agree” and continuing accepts the terms applicable to this integration's installer and delivery. If you disagree, exit. These terms do not reduce rights granted by third-party open-source licenses.
+
+1. SOFTWARE AND RIGHTS
+SD Studio is an independent integration connecting a local Windows image generation environment with an Android companion. It is not an official distribution of ComfyUI, AUTOMATIC1111, a model author, or any other third party. You may install and use components under their applicable licenses. Copyrights, trademarks, and other rights remain with their respective holders.
+
+2. THIRD-PARTY LICENSES TAKE PRECEDENCE
+The application, online-downloaded ComfyUI runtime and Python dependencies, models, and LoRAs each carry their own original licenses. Notices and available license texts are in Licenses; download sources may state additional conditions. Check commercial use, redistribution, modification, derivatives, and source obligations for each resource. If these terms conflict with an applicable open-source or third-party license, that license controls. No additional restriction is imposed on running, copying, modifying, or distributing software as permitted by licenses such as GPL.
+
+3. INSTALLATION, ONLINE RUNTIME, AND COSTS
+The local API has no per-call fee; generation uses your connected computer. This installer does not bundle the ComfyUI runtime. On a fresh install, Setup downloads the official ComfyUI Windows Portable runtime (verified against a pinned SHA-256 hash) and required helper packages from public third-party sources (such as GitHub and PyPI), along with any optional models you select. Base models are optional, although generation requires a compatible model. You decide and bear network, electricity, hardware, and any third-party service costs. Third-party availability, rate limits, and download speeds are not guaranteed.
+
+4. DATA, CACHES, AND PRIVACY
+Generated outputs, personal workspaces, and locally cached online preview covers are stored on your selected devices by default (caches prune automatically within bounded limits). Installation, updates, online browsing, search, downloads, and remote services you configure make network requests to third-party platforms (such as GitHub, Hugging Face, and Civitai) subject to their terms and privacy policies. The distribution excludes the maintainer's private gallery, account tokens, and private custom vocabulary. Remove sensitive information before sharing diagnostic logs.
+
+5. LAWFUL USE AND OUTPUT
+Follow applicable law, resource licenses, and the rights of others, including copyright, likeness, reputation, and privacy. Do not use the software for unlawful or infringing purposes. AI outputs may be inaccurate, biased, or subject to third-party rights. Evaluate actual content, model terms, and applicable law before use, publication, or commercialization. The software does not promise exclusive ownership or commercial clearance of output. If you cannot enter an agreement independently, obtain appropriate guardian approval.
+
+6. BETA STATUS AND BACKUPS
+The software is provided as available and as is. Beta builds may contain defects or encounter dependency changes, incompatibility, interrupted downloads, failed generation, or data loss. Uninterrupted operation and suitability for a particular purpose are not promised. Back up important images, models, and settings before installation, updates, relocation, or removal. Use appropriate professional review where needed.
+
+7. LIMITS AND MANDATORY RIGHTS
+To the extent permitted by applicable law, the maintainer does not guarantee uncontrollable third-party services, rate limits, upstream component or resource changes, or device conditions, and does not accept liability beyond that required by law for resulting loss or misuse. Nothing excludes liability that cannot lawfully be excluded or limits mandatory consumer rights. This is not a blanket exclusion of responsibility in every circumstance.
+
+8. REMOVAL AND CHANGES
+Default removal removes the application and runtime only and retains models and every personal data module. You may independently select gallery records, images, custom prompts, poses, LoRA records, settings and pairing, caches, or model files. Data-only cleanup can retain the application. Selected data removal cannot be undone; back up first. Personal files outside the installation folder should not be deleted. Material changes apply to versions accepted after notice, rather than retroactively through silent edits. Invalid provisions do not invalidate the remaining enforceable terms. Mandatory law prevails.
+
+Keep these terms and the third-party licenses. Acceptance does not grant rights exceeding those original licenses.

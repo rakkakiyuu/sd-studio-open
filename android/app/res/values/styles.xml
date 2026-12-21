@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 自定义开屏退场后立即落到工作区深色底，任何系统栏缝隙都不再露出白色。 -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/launch_cover_base</item>
+        <item name="android:colorPrimaryDark">@color/launch_cover_base</item>
+        <item name="android:colorAccent">#c2a4f6</item>
+        <item name="android:windowBackground">@color/launch_cover_base</item>
+        <item name="android:statusBarColor">@color/launch_cover_base</item>
+        <item name="android:navigationBarColor">@color/launch_cover_base</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="AppTheme.Launch" parent="@style/AppTheme">
+        <!-- 系统开屏与自定义开屏都用工作区深色底：冷启动时不再先闪一块浅色/白底。 -->
+        <item name="android:windowBackground">@color/launch_cover_base</item>
+        <item name="android:statusBarColor">@color/launch_cover_base</item>
+        <item name="android:navigationBarColor">@color/launch_cover_base</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <color name="launch_cover_base">#151515</color>
+    <style name="StudioDialogMotion">
+        <item name="android:windowEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:windowExitAnimation">@android:anim/fade_out</item>
+    </style>
+</resources>

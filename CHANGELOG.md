@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to **SD Studio** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 1.0.0 (2026-12-22)
+
+- Align Android 268 and desktop 1.8.174 on the stable channel.
+- Fix stale online search pages, download handling, LoRA lookups and gallery concurrency.
+- Apply model-specific negative presets while preserving custom prompts.
+- Package only the current Android shell and runtime files for desktop distribution.
+
+## [1.0.0-beta.5] - 2026-12-02
+
+### Added
+- Windows Setup now downloads the official pinned **ComfyUI Windows Portable (NVIDIA CUDA v0.47.0)** runtime online with HTTP Range resume, SHA-256 verification, and automatic worker helper package setup instead of bundling ComfyUI inside Setup.exe.
+- Added explicit **Save trigger words** button for LoRA trigger editing and trilingual toast confirmation for both LoRA trigger saves and model default negative prompt saves.
+
+### Changed
+- Bumped desktop client to build `1.8.150` and Android companion shell to `versionCode 240` (`1.0.0-beta.5`).
+- Updated trilingual User Agreement & Disclaimer (`Release-Notice.{en,zh,ja}.txt`) to cover online ComfyUI runtime downloads, third-party platform rate limits/privacy, local cover caching, and default uninstallation boundaries.
+- Upgraded online model & LoRA cover caching on both Web and Android so covers persist locally with automatic bounded LRU eviction instead of being discarded on display/tab switch.
+- Cleaned non-standard/unusable prompt library tags, fixed cross-category misclassifications and Japanese tag typos (`ニプレス` → `ニップレス`, `リモコンローター`), and split oversized categories (`表情`, `发型`, `姿势`, `背景`) into natural sub-categories while keeping distinct categories independent.
+- Fixed reference image picker not refreshing newly generated gallery images after first selection, and fixed compound tag panel retaining stale state when reopened.
+
+## [1.0.0-beta.4] - 2026-11-27
+
+### Added
+- Gallery details now open **Image enhancement (高清重绘)** in a separate dialog with a `0%–100%` CodeFormer face-restoration blend slider (ZH / JA / EN, desktop & mobile).
+- The Windows installer's download selection page shows the disk space required for the selected files and extraction in EN / ZH / JA.
+- Added 140 high-usage canonical Danbooru tags to the prompt library (1,551 items across 39 categories, 100% canonical tags ≥ 300 posts).
+
+### Changed
+- Bumped desktop client to build `1.8.139` and Android companion shell to `versionCode 232` (`1.0.0-beta.4`).
+- Desktop launcher now uses an isolated Chromium profile directory, respects the default browser (Chrome/Edge), and automatically falls back if a browser fails to open an app window.
+- Windows installer now requests administrator elevation (`requireAdministrator`) so `C:\SD Studio` deployments succeed cleanly, grants `Users:(OI)(CI)(M)` write permissions on the install root and `client\data` for normal non-admin daily use, de-elevates post-install app launch via Explorer, normalizes directory integrity to Medium, and reports exact available/required GiB and write-block causes clearly in EN / ZH / JA.
+- Small dialogs fade in and out, bottom sheets retain vertical motion, and image viewers (Web & Android) open without window transition animations to prevent screen flicker.
+- Fixed Windows uninstaller leftovers by removing unmodified installer-generated default configs when no user data exists, tracking `model_families.json` / `model_generation_presets.json`, clearing empty directories, and releasing the `.sd-studio-uninstall-*` working directory handle on exit.
+- Overhauled prompt library Japanese tags to prioritize Pixiv-canonical expressions, removed all trailing parentheses, replaced low-post/alias tags with canonical Danbooru tags, fixed cross-category misplacements, and rebuilt semantic browse ordering (`library_catalog_order.js` v7).
+- Refined prompt library category page-flip animation so scrolled lists smoothly reset to the top before clipping/sliding strictly inside the lower tag list viewport.
+- Updated trilingual READMEs and release notices for Beta 4.
+
+## [1.0.0-beta.3] - 2026-11-25
+
+### Added
+- Desktop client (build `1.8.125`, API `1`) with ComfyUI portable backend adapter, gallery management, prompt library, and multilingual UI (EN / ZH / JA).
+- Android companion shell (`versionCode 220`) with LAN pairing and local gallery viewer.
+- Modular installer catalog (`model-catalog.json`) supporting resumable SHA-256 verified downloads for Illustrious XL, NoobAI XL, Anima, ControlNet, upscale, and face-restoration components.
+- Selective uninstaller data-module manifest (`data-modules.json`) preserving user models, LoRAs, gallery, and settings by default.
+- Standardized repository structure with GNU GPL v3.0 license and clean separation of runtime data from source code.

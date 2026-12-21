@@ -1,0 +1,240 @@
+{
+  "source": "https://showy-politician-f4d.notion.site/2000-Stable-Diffision-38280b19aa4a80c4a518da3b80c9aae9（3-0 色・柄・素材）",
+  "generated_at": "2026-09-27T14:55:22",
+  "note": "保留常见修饰语，按对象限制搭配；现场动态组词，每组互斥、最多两项；无预制组合菜单或自由组合模式。",
+  "clothes": {
+    "colors": [
+      {
+        "en": "white",
+        "jp": "白"
+      },
+      {
+        "en": "black",
+        "jp": "黒"
+      },
+      {
+        "en": "red",
+        "jp": "赤"
+      },
+      {
+        "en": "blue",
+        "jp": "青"
+      },
+      {
+        "en": "green",
+        "jp": "緑"
+      },
+      {
+        "en": "yellow",
+        "jp": "黄色"
+      },
+      {
+        "en": "orange",
+        "jp": "オレンジ"
+      },
+      {
+        "en": "pink",
+        "jp": "ピンク"
+      },
+      {
+        "en": "purple",
+        "jp": "紫"
+      },
+      {
+        "en": "brown",
+        "jp": "茶色"
+      },
+      {
+        "en": "beige",
+        "jp": "ベージュ"
+      },
+      {
+        "en": "grey",
+        "jp": "グレー"
+      },
+      {
+        "en": "gold",
+        "jp": "ゴールド"
+      },
+      {
+        "en": "silver",
+        "jp": "シルバー"
+      }
+    ],
+    "patterns": [
+      {
+        "en": "floral print",
+        "jp": "花柄"
+      },
+      {
+        "en": "polka dot",
+        "jp": "水玉模様",
+        "aliases": [
+          "polka dots"
+        ]
+      },
+      {
+        "en": "striped",
+        "jp": "ストライプ",
+        "aliases": [
+          "ストライプ",
+          "ストライプ・縞柄"
+        ]
+      },
+      {
+        "en": "vertical-striped",
+        "jp": "縦縞",
+        "aliases": [
+          "vertical stripes"
+        ]
+      },
+      {
+        "en": "plaid",
+        "jp": "チェック柄"
+      },
+      {
+        "en": "argyle",
+        "jp": "アーガイル柄"
+      },
+      {
+        "en": "camouflage",
+        "jp": "迷彩柄"
+      },
+      {
+        "en": "leopard print",
+        "jp": "ヒョウ柄"
+      },
+      {
+        "en": "heart print",
+        "jp": "ハート柄"
+      },
+      {
+        "en": "gradient",
+        "jp": "グラデーション",
+        "aliases": [
+          "gradient clothes",
+          "グラデーションの服"
+        ]
+      },
+      {
+        "en": "two-tone",
+        "jp": "バイカラー",
+        "aliases": [
+          "two-tone clothes",
+          "バイカラーの服",
+          "バイカラー（2色）"
+        ]
+      }
+    ],
+    "materials": [
+      {
+        "en": "silk",
+        "jp": "シルク"
+      },
+      {
+        "en": "satin",
+        "jp": "サテン"
+      },
+      {
+        "en": "velvet",
+        "jp": "ベルベット"
+      },
+      {
+        "en": "lace",
+        "jp": "レース"
+      },
+      {
+        "en": "chiffon",
+        "jp": "シフォン"
+      },
+      {
+        "en": "see-through",
+        "jp": "透け感のある"
+      },
+      {
+        "en": "cotton",
+        "jp": "コットン"
+      },
+      {
+        "en": "linen",
+        "jp": "リネン"
+      },
+      {
+        "en": "denim",
+        "jp": "デニム"
+      },
+      {
+        "en": "leather",
+        "jp": "レザー"
+      },
+      {
+        "en": "fur",
+        "jp": "ファー"
+      },
+      {
+        "en": "wool",
+        "jp": "ウール"
+      },
+      {
+        "en": "knit",
+        "jp": "ニット"
+      },
+      {
+        "en": "ribbed",
+        "jp": "リブ素材"
+      },
+      {
+        "en": "latex",
+        "jp": "ラテックス"
+      }
+    ],
+    "cuts": [
+      {
+        "en": "pleated",
+        "jp": "プリーツ加工"
+      },
+      {
+        "en": "ripped",
+        "jp": "ダメージ加工"
+      },
+      {
+        "en": "oversized",
+        "jp": "オーバーサイズ"
+      },
+      {
+        "en": "loose",
+        "jp": "ゆったりした"
+      },
+      {
+        "en": "high-waist",
+        "jp": "ハイウエスト",
+        "aliases": [
+          "high-waisted"
+        ]
+      }
+    ],
+    "decorations": [
+      {
+        "en": "lace-trimmed",
+        "jp": "レースの縁取り",
+        "aliases": [
+          "lace trim"
+        ]
+      },
+      {
+        "en": "embroidered",
+        "jp": "刺繍",
+        "aliases": [
+          "embroidery"
+        ]
+      },
+      {
+        "en": "frilled",
+        "jp": "フリル",
+        "aliases": [
+          "frills"
+        ]
+      }
+    ]
+  }
+}

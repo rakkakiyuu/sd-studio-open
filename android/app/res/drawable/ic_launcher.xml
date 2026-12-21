@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 兼容用启动图标：4 号极简流光星芒（蓝紫珊瑚渐变 + 居中圆形取景孔）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M22,2 H78 A20,20 0 0,1 98,22 V78 A20,20 0 0,1 78,98 H22 A20,20 0 0,1 2,78 V22 A20,20 0 0,1 22,2 Z" />
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M50,12 C54,36 64,46 88,50 C64,54 54,64 50,88 C46,64 36,54 12,50 C36,46 46,36 50,12 Z M50,38 A12,12 0 1,0 50,62 A12,12 0 1,0 50,38 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="18"
+                android:startY="18"
+                android:endX="82"
+                android:endY="82"
+                android:type="linear">
+                <item android:color="#FF4285F4" android:offset="0.0" />
+                <item android:color="#FF7C4DFF" android:offset="0.52" />
+                <item android:color="#FFEA4335" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

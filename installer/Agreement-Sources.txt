@@ -1,0 +1,4 @@
+Authoring references; these are not incorporated as SD Studio terms.
+https://code.visualstudio.com/license
+https://www.gnu.org/licenses/gpl-3.0.html
+Original licenses remain applicable. Do not copy publisher-specific exclusions or jurisdiction clauses.

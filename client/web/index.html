@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="zh-CN" writingsuggestions="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SD Studio</title>
+<!-- 桌面独立窗口只保留单一 256×256 PNG 图标（与 pair.html 一致），勿加 manifest.webmanifest 或 16×16 .ico，否则 Edge 会套灰框缩略图导致任务栏发糊 -->
+<link rel="icon" type="image/png" sizes="256x256" href="/static/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
+<script src="/static/offline.js"></script>
+<script src="/static/ui-language.js"></script>
+<script src="/static/ui-theme.js"></script>
+<script>
+/* 手机版布局靠这个 class 生效：只看「是不是手机」，不看宽度 ——
+   键盘弹出、双指缩放、旋转都会改宽度，只有 UA 不会（之前用宽度判断，手机上会莫名变回去）。
+   放在 stylesheet 前面，免得先闪一下桌面版。 */
+(function () {
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+    document.documentElement.classList.add("mobile");
+    document.documentElement.setAttribute("data-tab", "models");
+  }
+})();
+/* 手机上出了 JS 错误，把错误送回电脑 —— 配对页上能直接看到，不用连电脑调试。
+   每页最多报 6 条，免得刷屏。 */
+(function () {
+  if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return;
+  var sent = 0;
+  function report(message, source, stack) {
+    if (sent++ > 6) return;
+    try {
+      fetch("/api/mobile/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: String(message || ""), source: String(source || ""), stack: String(stack || "")
+        })
+      }).catch(function () {});
+    } catch (error) { /* 上报失败不影响使用 */ }
+  }
+  window.addEventListener("error", function (event) {
+    report(event.message, (event.filename || "") + ":" + (event.lineno || 0),
+           event.error && event.error.stack);
+  });
+  window.addEventListener("unhandledrejection", function (event) {
+    var reason = event.reason || {};
+    report("未处理的 Promise 拒绝：" + (reason.message || reason), "", reason.stack);
+  });
+})();
+</script>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/studio.css">
+</head>
+<body class="gallery-collapsed">
+
+<header class="topbar">
+  <div class="brand">SD Studio</div>
+  <nav class="workspace-modes" aria-label="创作模式">
+    <button class="ghost" id="btnModelsPage" data-page="models">模型</button>
+    <button class="ghost" id="btnLoraPage" data-page="lora">LoRA</button>
+    <button class="ghost" id="btnText2Img">文生图</button>
+    <button class="ghost" id="btnGalleryPage" data-page="gallery">图库</button>
+    <button class="ghost" id="btnSettings" data-page="settings">设置</button>
+  </nav>
+
+  <div class="status" id="status">
+    <span class="dot" id="dotBackend"></span><span id="txtBackend">检测后端…</span>
+    <span class="sep">|</span>
+    <span id="txtGpu">显卡 —</span>
+    <span class="sep">|</span>
+    <span id="txtTrain"></span>
+  </div>
+
+  <div class="spacer"></div>
+  <button class="accent" id="btnStartBackend">启动后端</button>
+  <button class="ghost" id="btnTopSettings" type="button">设置</button>
+  <details class="service-menu">
+    <summary>维护</summary>
+    <div class="service-actions">
+      <button class="ghost" id="btnRefreshRes">刷新资源</button>
+      <button class="ghost" id="btnImport">导入历史</button>
+      <button class="ghost" id="btnRestartBackend">重启后端</button>
+      <button class="ghost" id="btnOpenComfyUI" type="button" hidden>打开 ComfyUI 页面</button>
+      <button class="ghost" id="btnPair">手机配对</button>
+      <button class="ghost" id="btnQuit">退出客户端</button>
+    </div>
+  </details>
+</header>
+
+<section class="create-page" id="createPage" hidden aria-hidden="true" aria-labelledby="createPageTitle" tabindex="-1">
+  <header class="create-page-head">
+    <button class="create-page-back" id="btnCreateBack" type="button" aria-label="返回">
+      <span aria-hidden="true">←</span>
+    </button>
+    <span id="createPageTitle">生成</span>
+  </header>
+  <div class="create-page-body" id="createPageBody"></div>
+  <nav class="create-section-nav" id="createSectionNav" aria-label="创作分区">
+    <button type="button" data-create-section="generate" class="on">生成</button>
+    <button type="button" data-create-section="model">模型</button>
+    <button type="button" data-create-section="lora">LoRA</button>
+    <button type="button" data-create-section="parameters">参数</button>
+    <button type="button" data-create-section="options">生成选项</button>
+    <button type="button" data-create-section="reference">参考</button>
+  </nav>
+  <div id="createDrawer" class="create-drawer" hidden>
+    <button type="button" class="create-drawer-shade" aria-label="关闭"></button>
+    <section class="create-drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="createDrawerTitle">
+      <button type="button" class="create-drawer-handle" aria-label="关闭"></button>
+      <h2 id="createDrawerTitle"></h2>
+      <div class="create-drawer-content" id="createDrawerContent"></div>
+      <button type="button" class="create-drawer-close">关闭</button>
+    </section>
+  </div>
+</section>
+
+<section id="gallerySelectionSheet" class="gallery-selection-sheet" hidden aria-label="已选图片操作">
+  <span class="gallery-selection-handle" aria-hidden="true"></span>
+  <p id="gallerySelectionCount" role="status">已选 0 张</p>
+  <progress id="gallerySelectionProgress" hidden aria-label="批处理进度"></progress>
+  <div class="gallery-selection-actions" role="group" aria-label="已选图片操作">
+    <button type="button" id="gallerySelectionDownload" class="accent">下载</button>
+    <button type="button" id="gallerySelectionCancel" class="ghost">取消</button>
+    <button type="button" id="gallerySelectionDelete" class="ghost danger">删除</button>
+  </div>
+</section>
+
+<main>
+  <div class="editor-breadcrumb" id="editorBreadcrumb"><button class="ghost small" id="btnBackFunctions">← 功能</button><strong id="editorTitle">图生图</strong></div>
+  <section class="models-page lora-body" id="modelsPage" aria-label="模型">
+    <div class="lora-head"><h3>模型库</h3><button type="button" class="ghost small" data-open-downloads>任务列表</button><span class="hint" id="modelMarketHint" role="status"></span></div>
+    <div class="lora-online">
+      <div class="online-search-row">
+        <input id="modelMarketQuery" aria-label="搜索 Civitai 模型" enterkeyhint="search"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="accent small" id="btnModelMarketSearch" type="button">搜索</button>
+      </div>
+      <div class="online-tools">
+      <details class="online-filters">
+        <summary>筛选</summary>
+        <div class="online-filter-fields">
+          <label class="check small paid-filter"><input type="checkbox" id="modelMarketHidePaid"><span>过滤付费</span></label>
+          <label>底模
+            <select id="modelMarketBase">
+              <option value="">不限底模</option>
+              <option value="Anima">Anima</option>
+              <option value="MOSS Image">MOSS-Image</option>
+              <option value="Illustrious">Illustrious</option>
+              <option value="Pony">Pony</option>
+              <option value="SDXL 1.0">SDXL 1.0</option>
+              <option value="SD 1.5">SD 1.5</option>
+            </select>
+          </label>
+          <label>来源
+            <select id="modelMarketSource">
+              <option value="civitai.com">Civitai.com</option>
+              <option value="civitai.red">Civitai.red</option>
+            </select>
+          </label>
+        </div>
+      </details>
+        <span class="hint online-source" id="modelMarketSourceLabel">civitai.com</span>
+      </div>
+    </div>
+    <div class="lora-grid" data-mode="online" id="modelMarketGrid"></div>
+  </section>
+  <section class="create-model-page" id="createModelPage" aria-label="选择模型">
+    <div class="model-picker-summary" id="modelPickerSummary" aria-live="polite" hidden></div>
+    <div class="lora-head"><input id="modelPickerQuery" type="search" aria-label="搜索模型"
+      autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><span class="hint" id="modelPickerHint"></span></div>
+    <div class="lora-grid" data-mode="local" id="modelPickerGrid"></div>
+  </section>
+  <section class="feature-page" id="featurePage" aria-label="功能">
+    <div class="page-heading"><h1>创作工具</h1></div>
+    <div class="feature-grid">
+      <button id="btnRepaint" class="feature-card" type="button"><span class="feature-art" data-icon="brush"></span><strong>局部重绘</strong></button>
+    </div>
+    <button class="ghost small" id="btnPose" title="姿势编辑器">姿势编辑器</button>
+  </section>
+  <section class="preferences-page" id="preferencesPage" aria-label="设置">
+    <div class="settings-items">
+      <section class="settings-card">
+        <div class="settings-card-head">
+          <span class="settings-card-icon" data-settings-icon="sliders"></span>
+          <h2>界面与创作</h2>
+        </div>
+        <div class="settings-list">
+          <div class="settings-row language-row preference-row" data-preference-dropdown>
+            <span class="settings-row-label" id="languagePickerLabel">界面语言</span>
+            <select class="language-native-select" id="preferencesLanguageSelect" data-ui-language aria-label="界面语言" tabindex="-1"></select>
+            <button class="language-picker-button" id="btnLanguagePicker" type="button"
+                    aria-expanded="false" aria-controls="languageOptions" aria-labelledby="languagePickerLabel languagePickerValue">
+              <span id="languagePickerValue">跟随系统</span><span class="settings-chevron" aria-hidden="true"></span>
+            </button>
+            <div class="preference-options" id="languageOptions" hidden></div>
+          </div>
+          <div class="settings-row theme-row preference-row" data-preference-dropdown>
+            <span class="settings-row-label" id="themePickerLabel">外观</span>
+            <select class="language-native-select" data-ui-theme aria-label="外观" tabindex="-1">
+              <option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
+            </select>
+            <button class="language-picker-button" id="btnThemePicker" type="button"
+                    aria-expanded="false" aria-controls="themeOptions" aria-labelledby="themePickerLabel themePickerValue">
+              <span id="themePickerValue">跟随系统</span><span class="settings-chevron" aria-hidden="true"></span>
+            </button>
+            <div class="preference-options" id="themeOptions" hidden></div>
+          </div>
+
+        </div>
+      </section>
+      <section class="settings-card settings-experimental">
+        <div class="settings-card-head"><span class="settings-card-icon" data-settings-icon="layers"></span><h2>实验功能</h2></div>
+        <div class="settings-list">
+          <label class="settings-row preferences-switch-row" for="loraStackEnabled">
+            <span class="settings-row-label">LoRA 多次叠加 <span class="experiment-badge">实验</span></span>
+            <input type="checkbox" role="switch" id="loraStackEnabled">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <span class="settings-status-note" id="loraStackStatus" role="status" hidden></span>
+        </div>
+      </section>
+      <section class="settings-card" id="settingsComputer">
+        <div class="settings-card-head">
+          <span class="settings-card-icon" data-settings-icon="layers"></span>
+          <h2>电脑连接</h2>
+        </div>
+        <div class="settings-list" id="settingsComputerActions">
+          <button type="button" class="settings-row" data-shell-action="5">启动电脑后端</button>
+          <button type="button" class="settings-row" data-shell-action="8">重启电脑后端</button>
+          <button type="button" class="settings-row" data-shell-action="6">电脑地址</button>
+          <button type="button" class="settings-row" data-shell-action="7">自动搜索电脑</button>
+        </div>
+      </section>
+      <section class="settings-card">
+        <div class="settings-card-head">
+          <span class="settings-card-icon" data-settings-icon="brand"></span>
+          <h2>应用</h2>
+        </div>
+        <div class="settings-list" id="settingsAppActions">
+          <label class="settings-row preferences-switch-row" id="galleryCacheRow" for="galleryCacheEnabled" hidden>
+            <span class="settings-row-label">缓存新图库图片</span>
+            <input type="checkbox" role="switch" id="galleryCacheEnabled" aria-describedby="galleryCacheNote">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <span class="settings-status-note" id="galleryCacheNote" hidden></span>
+          <button type="button" class="settings-row" id="settingsReload">刷新</button>
+          <button type="button" class="settings-row" data-shell-action="2">检查壳更新</button>
+          <button type="button" class="settings-row" data-shell-action="3">重新配对</button>
+          <button type="button" class="settings-row" id="settingsAbout">关于</button>
+        </div>
+      </section>
+      <section class="settings-card" id="settingsDesktop">
+        <div class="settings-card-head">
+          <span class="settings-card-icon" data-settings-icon="history"></span>
+          <h2>维护</h2>
+        </div>
+        <div class="settings-list" id="settingsDesktopActions"></div>
+      </section>
+    </div>
+
+  </section>
+  <!-- ================= 左：参数 ================= -->
+  <aside class="panel settings-panel">
+    <section id="checkpointSection" data-studio-group="model">
+      <h3>底模 <span class="en">Checkpoint</span></h3>
+      <select class="model-native-select" id="model" tabindex="-1" aria-hidden="true"></select>
+      <button class="model-picker-trigger" id="btnModelPicker" type="button" aria-haspopup="dialog">
+        <span class="model-picker-current">
+          <small>选择模型</small>
+          <strong id="modelPickerCurrent">正在读取模型…</strong>
+        </span>
+        <span class="settings-chevron" aria-hidden="true"></span>
+      </button>
+      <p class="hint" id="modelHint"></p>
+      <div class="model-preset-row">
+        <span class="hint" id="modelPresetSource"></span>
+        <button class="ghost small" type="button" id="btnModelPresetReset" hidden>恢复规则默认</button>
+      </div>
+    </section>
+
+    <section id="loraSettingsSection" data-studio-group="lora">
+      <h3>画幅 <span class="en">Aspect</span></h3>
+      <div class="chips" id="sizeChips"></div>
+      <button class="ghost small mobile-size-btn" id="btnCustomSize">自定义尺寸…</button>
+      <div class="row">
+        <input id="width" type="number" min="64" step="64" value="832" title="宽">
+        <span class="times">×</span>
+        <input id="height" type="number" min="64" step="64" value="1216" title="高">
+      </div>
+    </section>
+
+    <section>
+      <h3>LoRA <span class="en">附加模型</span></h3>
+      <div class="lora-list" id="loraList"></div>
+      <div class="lora-actions">
+        <button class="accent small mobile-only" id="btnLoraPick">选择 LoRA…</button>
+        <button class="accent small" id="btnApplyLoras" disabled>确认使用</button>
+        <button class="ghost small" id="btnClearLoras">取消选择</button>
+        <button class="ghost small desktop-only" id="btnLoraGallery">全部</button>
+        <span class="hint" id="loraStatus"></span>
+      </div>
+      <div class="dl-list" id="loraDownloads" hidden></div>
+      <p class="hint" id="loraHint" hidden></p>
+    </section>
+
+    <section id="negativePromptSection" data-studio-group="prompt">
+      <h3 id="negativePromptTitle">负面提示词 <span class="en">Negative</span></h3>
+      <div class="negative-field">
+        <textarea id="negative" rows="5" autocomplete="off" autocorrect="off" autocapitalize="off"
+                  spellcheck="false" writingsuggestions="false" aria-labelledby="negativePromptTitle"></textarea>
+      </div>
+    </section>
+
+    <section id="generationOptionsSection" data-studio-group="options">
+      <h3>生成选项 <span class="en">Generation</span></h3>
+      <div class="generation-option-row">
+        <div class="field" id="directFinishField">
+          <label for="directFinish">品质标签</label>
+          <div class="quality-tag-control">
+            <select id="directFinish">
+              <option value="off" selected>不加</option>
+            </select>
+            <button class="ghost small" id="btnEditQualityTags" type="button">编辑</button>
+          </div>
+        </div>
+        <div class="field generation-count-field">
+          <label for="batchCount">出图张数 <span class="en">Images</span></label>
+          <div id="batchChoices" role="group" aria-label="出图张数">
+            <button type="button" data-batch="1">1 张</button>
+            <button type="button" data-batch="4">4 张一组</button>
+          </div>
+          <select id="batchCount" class="generation-count" aria-label="每组张数" hidden><option value="1">1 张</option><option value="4">4 张一组</option></select>
+        </div>
+      </div>
+      <label class="check small" title="只对第二块起、没有显式权重的词加温和权重；手写的 (tag:1.2) 不会被覆盖">
+        <input type="checkbox" id="attnPreserve" checked>后段词温和提权
+      </label>
+      <label class="check small" id="mossAutoExpandRow" title="使用 MOSS-Image 出图时，自动用本地 Qwen3.5 规范扩写提示词">
+        <input type="checkbox" id="mossAutoExpand" checked>MOSS 自动扩写
+      </label>
+      <label class="check small"><input type="checkbox" id="generationHires" disabled> 出图时高清放大</label>
+      <p class="hint" id="generationHiresHint" hidden></p>
+      <div class="row" id="generationHiresOptions" hidden>
+        <div class="field"><label for="generationHiresScale">放大倍率</label><input id="generationHiresScale" type="number" min="1.1" max="2" step="0.1" value="1.5"></div>
+        <div class="field"><label for="generationHiresModel">放大算法</label><select id="generationHiresModel"></select></div>
+      </div>
+    </section>
+
+    <section>
+      <h3>细节修复 <span class="en">ADetailer</span></h3>
+      <label class="check"><input type="checkbox" id="faceFix"> 面部修复<span class="en">face</span></label>
+      <label class="check"><input type="checkbox" id="handFix"> 手部修复<span class="en">hand</span></label>
+      <details class="ad-extra">
+        <summary>手部方式 / 修复专用词</summary>
+        <div class="field"><label>手部检测框 <em>不限制数量</em></label>
+          <select id="handMode" aria-label="手部修复方式">
+            <option value="both">双手一起修（合并 mask，保留交互）</option>
+            <option value="each">逐手分别修</option>
+          </select>
+        </div>
+        <p class="hint ad-prompt-hint">留空沿用生成提示词。</p>
+        <label class="ad-prompt-field" for="facePrompt"><span>面部正词（可选）</span><input id="facePrompt" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="面部专用补充正词（可选）"></label>
+        <label class="ad-prompt-field" for="faceNegative"><span>面部负词（可选）</span><input id="faceNegative" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="面部专用补充负词（可选）"></label>
+        <label class="ad-prompt-field" for="handPrompt"><span>手部正词（可选）</span><input id="handPrompt" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="手部专用补充正词（可选）"></label>
+        <label class="ad-prompt-field" for="handNegative"><span>手部负词（可选）</span><input id="handNegative" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="手部专用补充负词（可选）"></label>
+      </details>
+    </section>
+
+    <!-- 参考图 / ControlNet：一组槽位（最多 3 个）。出图时整组塞进同一个 ControlNet 块，
+         所以景深和姿势能同时控制。槽位的 DOM 由 app.js 的 renderControlNet() 现搭。 -->
+    <section id="generationReference">
+      <h3>参考图</h3>
+      <div class="generation-reference-preview">
+        <img id="referenceImage" alt="参考图" hidden>
+        <button type="button" class="ghost small" id="referenceClear" aria-label="移除参考图" hidden>移除</button>
+      </div>
+      <div class="row generation-reference-actions">
+        <button type="button" class="ghost small" id="referenceUpload">上传图片…</button>
+        <button type="button" class="ghost small" id="referencePick">从图库选图…</button>
+      </div>
+      <label for="referenceStrength" class="generation-reference-strength">
+        <span>参考图强度</span><output id="referenceStrengthValue" for="referenceStrength">0.45</output>
+      </label>
+      <input id="referenceStrength" type="range" min="0.15" max="0.9" step="0.05" value="0.45">
+      <input type="file" id="referenceFile" accept="image/*" hidden>
+      <div id="referenceStrip" class="i2i-strip" hidden></div>
+      <div class="strip-foot" hidden>
+        <span class="hint" id="referenceStripStatus"></span>
+        <button type="button" class="ghost small" id="referenceMore">加载更多</button>
+      </div>
+    </section>
+
+    <section id="cnSection">
+      <h3>结构控制 <span class="en">ControlNet</span></h3>
+      <p class="hint" id="cnHint">正在查本机的 ControlNet…</p>
+      <div class="cn-slots" id="cnSlots"></div>
+      <div class="cn-row">
+        <button class="ghost small" id="cnAdd" hidden>＋ 加一个控制</button>
+        <button class="ghost small desktop-only" id="cnPose"
+                title="摆姿势：拖好骨架直接发给 ControlNet（手机上请用「用保存的姿势…」）">摆姿势…</button>
+      </div>
+      <input type="file" id="cnFile" accept="image/*" hidden>
+    </section>
+
+    <section>
+      <details id="adv">
+        <summary>高级设置 <span class="en">Advanced</span></summary>
+        <div class="field"><label>采样器 <span class="en">Sampler</span></label><select id="sampler"></select></div>
+        <div class="field"><label>调度器 <span class="en">Scheduler</span></label><select id="scheduler"></select></div>
+        <div class="field"><label>步数 <span class="en">Steps</span></label><input id="steps" type="number" value="28" min="1" max="150"></div>
+        <div class="field"><label>引导强度 <span class="en">CFG</span></label><input id="cfg" type="number" value="5.5" step="0.5" min="1" max="30"></div>
+        <div class="field"><label>种子 <span class="en">Seed</span> <em>-1 = 随机</em></label>
+          <div class="row"><input id="seed" type="number" value="-1"><button class="ghost small" id="btnReuseLastSeed">用上次</button></div>
+        </div>
+      </details>
+    </section>
+  </aside>
+
+  <!-- ================= 中：出图 ================= -->
+  <section class="center">
+    <section class="generation-history" id="generationHistory" aria-label="出图历史">
+      <div id="generationFailure" class="generation-failure" hidden>
+        <strong>生成失败</strong><time></time>
+        <span id="generationFailureReason" role="status"></span>
+        <button type="button" id="btnRetryFailure" title="保留原参数和种子，只补未完成图片"
+                aria-label="原种子重跑" hidden><span class="failure-action-long">原种子重跑</span><span class="failure-action-short">重跑</span></button>
+        <button type="button" id="btnClearFailures" title="清除失败历史" aria-label="清除失败历史"
+                hidden><span class="failure-action-long">清除失败历史</span><span class="failure-action-short">清除</span></button>
+      </div>
+      <div id="generationStatus" data-generation-status="txt2img" role="status" hidden></div>
+      <div class="queue-guard" id="queueGuard" role="status" hidden>
+        <span id="queueGuardReason"></span>
+        <button class="accent small" id="btnResumeQueue">恢复队列</button>
+      </div>
+      <div class="progress-card" id="progressCard" hidden>
+        <div class="progress-head">
+          <span id="progressLabel">生成中…</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="progressBar"></div></div>
+        <img id="preview" alt="生成预览" hidden>
+      </div>
+
+      <div class="section-head">
+        <h3>出图历史</h3>
+        <span class="hint" id="resultHint"></span>
+      </div>
+      <div class="grid results" id="results"></div>
+      <div class="empty" id="resultsEmpty">
+        <h1>今天，想画些什么？</h1>
+      </div>
+    </section>
+
+
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <!-- ================= 姿势编辑器（手机端单独一页） ================= -->
+  <section class="pose-panel" id="posePanel">
+    <div class="pose-head">
+      <h3>姿势 <span class="en">OpenPose</span></h3>
+      <span class="hint" id="poseCount"></span>
+      <span class="spacer"></span>
+      <button class="ghost small desktop-only" id="poseClose">关闭</button>
+    </div>
+
+    <div class="pose-stage" id="poseStage">
+      <canvas id="poseCanvas"></canvas>
+      <div class="pose-empty" id="poseEmpty">点「加人」开始，或在下面从姿势库载入</div>
+    </div>
+
+    <div class="pose-bar">
+      <button class="accent small" id="poseAdd">加人</button>
+      <button class="ghost small" id="poseDup">复制</button>
+      <button class="ghost small" id="poseDel">删除</button>
+      <button class="ghost small" id="poseClearAll">清空</button>
+      <button class="ghost small" id="poseUndo">撤销</button>
+      <button class="ghost small" id="poseRedo">重做</button>
+    </div>
+
+    <div class="pose-bar">
+      <button class="ghost small" id="poseMode">拖动：关节</button>
+      <button class="ghost small" id="poseMirror">镜像</button>
+      <button class="ghost small" id="poseRotL">左转 15°</button>
+      <button class="ghost small" id="poseRotR">右转 15°</button>
+      <button class="ghost small" id="poseBigger">放大</button>
+      <button class="ghost small" id="poseSmaller">缩小</button>
+      <select id="poseRatio" title="画布比例"></select>
+    </div>
+
+    <div class="pose-bar">
+      <button class="accent small" id="poseDetect">从图片读姿势…</button>
+      <button class="ghost small desktop-only" id="poseOpenImages"
+              title="打开图库目录">打开图库文件夹</button>
+    </div>
+    <input type="file" id="poseDetectFile" accept="image/*" hidden>
+
+    <div class="pose-bar">
+      <button class="ghost small" id="poseBgPick">背景图…</button>
+      <button class="ghost small" id="poseBgClear">清背景</button>
+      <button class="ghost small" id="poseGrid">网格：开</button>
+      <label class="pose-slider">背景浓度
+        <input type="range" id="poseBgOpacity" min="0" max="1" step="0.05" value="0.45">
+      </label>
+    </div>
+    <input type="file" id="poseBgFile" accept="image/*" hidden>
+
+    <div class="pose-bar">
+      <input id="poseName" aria-label="姿势名称" maxlength="40">
+      <button class="ghost small" id="poseSave">存进姿势库</button>
+      <button class="ghost small" id="posePng">存 PNG</button>
+      <button class="primary small" id="poseSend">发送到出图台</button>
+    </div>
+    <p class="hint" id="poseStatus"></p>
+
+    <div class="pose-lib">
+      <div class="pose-lib-head">
+        <b>姿势库</b>
+        <span class="hint" id="poseLibHint"></span>
+      </div>
+      <div class="pose-lib-list" id="poseLibList"></div>
+    </div>
+  </section>
+
+  <!-- ================= 局部重绘 inpaint（桌面端全屏浮层） =================
+       和 姿势/図生図 同一套做法：顶栏按钮打开，Esc 或「关闭」退出。
+       涂过的地方才会变，没涂的像素原样贴回（A1111 的 Only masked）。 -->
+  <section class="rp-panel" id="rpPanel">
+    <div class="rp-head">
+      <h3>局部重绘 <span class="en">inpaint</span></h3>
+      <span class="hint" id="rpSourceHint">先选一张底图</span>
+      <span class="spacer"></span>
+    </div>
+    <div class="rp-body">
+      <div class="rp-col rp-canvas-col">
+        <div class="rp-tools">
+          <button class="ghost small on" id="rpBrush" title="画笔：涂抹要重画的区域">画笔</button>
+          <button class="ghost small" id="rpErase" title="橡皮：擦掉涂过的区域">橡皮</button>
+          <button class="ghost small" id="rpPan" title="移动：拖动画布（也可按住空格或鼠标中键）">移动</button>
+          <button class="ghost small" id="rpClear" title="清空整个蒙版">清空</button>
+          <span class="spacer"></span>
+          <button class="ghost small" id="rpUndo" title="撤销上一笔">撤销</button>
+          <button class="ghost small" id="rpRedo" title="重做">重做</button>
+          <button class="ghost small" id="rpZoomOut" title="缩小">−</button>
+          <button class="ghost small" id="rpZoomFit" title="适应窗口">适应</button>
+          <button class="ghost small" id="rpZoomIn" title="放大">＋</button>
+          <label class="check small"><input type="checkbox" id="rpShowMask" checked> 显示蒙版</label>
+          <span class="hint" id="rpZoomLabel">100%</span>
+        </div>
+        <div class="rp-stage" id="rpStage">
+          <canvas id="rpCanvas" width="832" height="1216"></canvas>
+          <div class="rp-empty" id="rpEmpty">选图后标记重绘区域。</div>
+        </div>
+        <div class="rp-row">
+          <button class="ghost small" id="rpPick">从图库选图…</button>
+          <button class="ghost small" id="rpUpload">上传图片…</button>
+          <input type="file" id="rpFile" accept="image/*" hidden>
+        </div>
+        <div class="i2i-strip" id="rpStrip" hidden></div>
+        <div class="strip-foot" hidden>
+          <span class="hint" id="rpStripStatus">最近 24 张，可加载更多</span>
+          <button class="ghost small" id="rpMore" type="button">加载更多</button>
+        </div>
+      </div>
+      <div class="rp-col">
+        <label>笔刷大小 <span class="en">size</span> <span id="rpSizeLabel">60</span></label>
+        <input type="range" id="rpSize" min="8" max="240" step="2" value="60">
+        <label>笔刷不透明度 <span class="en">opacity</span> <span id="rpOpacityLabel">1.00</span></label>
+        <input type="range" id="rpOpacity" min="0.05" max="1" step="0.05" value="1">
+        <label>笔刷形状 <span class="en">shape</span></label>
+        <div class="rp-shapes">
+          <button class="ghost small on" id="rpShapeCircle">圆形</button>
+          <button class="ghost small" id="rpShapeSquare">方形</button>
+        </div>
+        <label>蒙版羽化 <span class="en">ぼかし / mask blur</span> <span id="rpBlurLabel">8</span></label>
+        <input type="range" id="rpBlur" min="0" max="32" step="1" value="8">
+        <label>重绘幅度 <span class="en">強度 / denoise</span> <span id="rpDenoiseLabel">0.50</span></label>
+        <input type="range" id="rpDenoise" min="0.15" max="0.95" step="0.05" value="0.50">
+        <label class="check"><input type="checkbox" id="rpOnlyMasked"> 仅重绘蒙版区域 <span class="en">Only Masked</span></label>
+        <label for="rpPadding">重绘上下文（像素）</label>
+        <input type="number" id="rpPadding" min="0" max="256" step="8" value="128">
+        <div class="field">
+          <label for="rpModel">底模 <span class="en">model</span></label>
+          <select id="rpModel" aria-label="重绘底模"></select>
+        </div>
+        <div class="field rp-lora-field">
+          <label>LoRA <span class="en">附加模型</span>
+            <button class="ghost small" id="rpLoraClear" type="button" style="float:right;margin-top:-3px">清空</button>
+          </label>
+          <div class="rp-lora-list" id="rpLoraList"></div>
+          <div class="rp-lora-add">
+            <button class="ghost small" id="rpLoraPick" type="button" style="width:100%">选择 LoRA…</button>
+          </div>
+          <p class="hint" id="rpLoraNow" hidden></p>
+        </div>
+        <details class="ad-extra rp-params-fold">
+          <summary>采样参数 <span class="en">sampler / steps / cfg</span></summary>
+          <div class="rp-params-grid">
+            <div class="field"><label for="rpSteps">步数 <span class="en">steps</span></label><input type="number" id="rpSteps" min="1" max="150" step="1" value="28"></div>
+            <div class="field"><label for="rpCfg">提示词引导 <span class="en">CFG</span></label><input type="number" id="rpCfg" min="1" max="20" step="0.5" value="5.5"></div>
+          </div>
+          <div class="field"><label for="rpSampler">采样器 <span class="en">Sampler</span></label><select id="rpSampler" aria-label="重绘采样器"></select></div>
+          <div class="field"><label for="rpScheduler">调度器 <span class="en">Scheduler</span></label><select id="rpScheduler" aria-label="重绘调度器"></select></div>
+        </details>
+        <label>提示词 <span class="en">prompt</span>
+          <button class="ghost small" id="rpLibrary" title="从词库挑词"
+                  style="float:right;margin-top:-3px">词库</button>
+        </label>
+        <textarea id="rpPrompt" rows="4" autocomplete="off" autocorrect="off" autocapitalize="off"
+                  spellcheck="false" writingsuggestions="false" aria-label="提示词"></textarea>
+        <div class="attention-line">
+          <span id="rpAttention">长提示词关注度：统计中…</span>
+        </div>
+        <pre class="attention-detail" id="rpAttentionDetail" hidden></pre>
+        <label>负向 <span class="en">negative</span></label>
+        <textarea id="rpNegative" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off"
+                  spellcheck="false" writingsuggestions="false" aria-label="负面提示词"></textarea>
+        <label class="check"><input type="checkbox" id="rpFaceFix"> 面部修复 <span class="en">face</span></label>
+        <label class="check"><input type="checkbox" id="rpHandFix"> 手部修复 <span class="en">hand</span></label>
+        <details class="ad-extra">
+          <summary>手部方式 / 修复专用词</summary>
+          <label>手部检测框 <em>不限制数量</em>
+            <select id="rpHandMode" aria-label="手部修复方式">
+              <option value="both">双手一起修（合并 mask）</option>
+              <option value="each">逐手分别修</option>
+            </select>
+          </label>
+          <p class="hint ad-prompt-hint">留空沿用生成提示词。</p>
+          <label class="ad-prompt-field" for="rpFacePrompt"><span>面部正词（可选）</span><input id="rpFacePrompt" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="面部专用补充正词（可选）"></label>
+          <label class="ad-prompt-field" for="rpFaceNegative"><span>面部负词（可选）</span><input id="rpFaceNegative" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="面部专用补充负词（可选）"></label>
+          <label class="ad-prompt-field" for="rpHandPrompt"><span>手部正词（可选）</span><input id="rpHandPrompt" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="手部专用补充正词（可选）"></label>
+          <label class="ad-prompt-field" for="rpHandNegative"><span>手部负词（可选）</span><input id="rpHandNegative" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" writingsuggestions="false" aria-label="手部专用补充负词（可选）"></label>
+        </details>
+        <label class="check" title="底图带透明时：送出去前先合成到幕布色，出图后按原 alpha 装回，结果仍是透明 PNG">
+          <input type="checkbox" id="rpKeepAlpha" checked> 保留透明 <span class="en">texture</span></label>
+        <p class="hint" id="rpAlphaHint"></p>
+        <div data-generation-status="inpaint" role="status" hidden></div>
+        <button class="primary" id="rpGo" disabled>开始重绘</button>
+        <p class="hint" id="rpStatus"></p>
+      </div>
+    </div>
+    <div class="rp-lora-sheet" id="rpLoraSheet" hidden>
+      <div class="rp-lora-sheet-card">
+        <div class="rp-lora-sheet-head">
+          <h3>选择重绘 LoRA</h3>
+          <span class="hint" id="rpLoraSheetCount"></span>
+          <span class="spacer"></span>
+          <button class="ghost small" id="rpLoraSheetCancel" type="button">取消</button>
+          <button class="primary small" id="rpLoraSheetApply" type="button">确认使用</button>
+        </div>
+        <div class="rp-lora-sheet-tools">
+          <input type="search" id="rpLoraSearch" placeholder="搜索 LoRA 名称或触发词…" autocomplete="off">
+          <div class="rp-lora-sheet-filters" id="rpLoraFilters"></div>
+        </div>
+        <div class="rp-lora-sheet-grid" id="rpLoraSheetGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 右：图库 ================= -->
+  <aside class="panel gallery-panel">
+    <button class="gallery-toggle" id="btnGalleryToggle" title="展开 / 收起图库">
+      <span class="when-open">◂ 收起历史图库</span>
+      <span class="when-closed">历史图库 <b id="galleryCountMini"></b> ▸</span>
+    </button>
+    <section class="gallery-sec">
+      <div class="section-head">
+        <h3>图库 <span class="count" id="galleryCount"></span></h3>
+        <span class="spacer"></span>
+        <button class="ghost small desktop-only" id="btnOpenFolder"
+                title="打开图库目录">打开文件夹</button>
+      </div>
+      <input id="galleryQuery" aria-label="搜提示词 / 种子">
+      <div class="gallery-tools">
+        <label class="check small"><input type="checkbox" id="galleryFav"> 只看收藏</label>
+        <button class="ghost small" id="btnPickMode">多选</button>
+      </div>
+      <div class="batch-bar" id="batchBar" hidden>
+        <span class="hint" id="batchPickedCount">已选 0 张</span>
+        <div class="batch-actions">
+          <button class="ghost small" id="btnPickAll">全选</button>
+          <button class="ghost small" id="btnPickNone">清空</button>
+          <button class="ghost small" id="btnBatchFav">收藏</button>
+          <button class="ghost small" id="btnBatchUnfav">取消收藏</button>
+          <button class="ghost small" id="btnBatchExport">导出 ZIP</button>
+          <button class="ghost small danger" id="btnBatchDelete">删除</button>
+          <button class="ghost small" id="btnPickExit">退出多选</button>
+        </div>
+      </div>
+      <div class="grid gallery" id="galleryGrid"></div>
+      <div id="gallerySentinel" class="gallery-sentinel" role="status" aria-live="polite"></div>
+      <p class="hint" id="galleryHint"></p>
+    </section>
+  </aside>
+</main>
+
+<!-- ================= 底：提示词 ================= -->
+<footer class="promptbar">
+  <div class="prompt-col">
+    <label>提示词 <span class="en">Prompt</span>
+      <button class="ghost small" id="btnLibrary" title="从词库挑词">词库</button>
+    </label>
+    <textarea id="prompt" autocomplete="off" autocorrect="off" autocapitalize="off"
+              spellcheck="false" writingsuggestions="false" aria-label="提示词"
+              placeholder="1girl, solo, short_hair, white_hair, cityscape, ..."></textarea>
+  </div>
+  <div class="gen-col">
+    <button class="primary" id="btnGenerate" disabled>生成</button>
+    <button class="ghost" id="btnInterrupt" aria-label="中断" hidden>中断</button>
+    <div class="hint" id="queueInfo" role="status"></div>
+  </div>
+</footer>
+
+<!-- ================= 大图弹窗 ================= -->
+<div class="modal gallery-group-modal" id="galleryGroupModal" hidden role="dialog" aria-modal="true" aria-labelledby="galleryGroupTitle">
+  <div class="modal-bg" data-group-close></div>
+  <div class="gallery-group-body">
+    <div class="gallery-group-head"><h3 id="galleryGroupTitle">一组图片</h3><button class="ghost small" id="btnDeleteGroup">删除整组</button><button class="ghost small" data-group-close>返回图库</button></div>
+    <div class="gallery-group-grid" id="galleryGroupGrid"></div>
+  </div>
+</div>
+<div class="modal" id="modal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="modal-body">
+    <div class="modal-img">
+      <img id="modalImg" alt="" decoding="async">
+      <button class="modal-close" data-close title="关闭">✕</button>
+      <button class="nav-btn prev" id="btnPrevImg" title="上一张（← 方向键）">‹</button>
+      <button class="nav-btn next" id="btnNextImg" title="下一张（→ 方向键）">›</button>
+      <div class="modal-bar">
+        <button class="ghost" id="btnSheet">详情</button>
+        <span class="hint" id="modalPosMobile"></span>
+      </div>
+    </div>
+    <div class="modal-side">
+      <div class="gallery-detail-heading">
+        <h3><span id="modalTitle">图片详情</span> <span class="hint" id="modalPos"></span></h3>
+        <button class="ghost small" id="openGalleryUpscale" type="button" aria-haspopup="dialog" aria-controls="galleryUpscale" disabled>高清重绘</button>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost" id="btnReuse">复用参数</button>
+        <button class="ghost" id="btnReuseSeed" title="连同种子一起复用，能一模一样地复现">同种子重跑</button>
+        <button class="ghost" id="btnFav">收藏</button>
+        <a class="ghost" id="btnDownload" download>下载</a>
+        <button class="ghost" id="btnReveal">所在文件夹</button>
+        <button class="ghost danger" id="btnDelete">删除</button>
+      </div>
+      <div id="modalMeta" class="meta"></div>
+    </div>
+  </div>
+</div>
+<dialog class="gallery-upscale" id="galleryUpscale" aria-labelledby="galleryUpscaleTitle">
+  <div class="gallery-upscale-heading">
+    <h4 id="galleryUpscaleTitle">高清重绘</h4>
+    <button class="ghost small" id="closeGalleryUpscale" type="button">关闭</button>
+  </div>
+  <div class="gallery-upscale-options">
+    <div class="field">
+      <label id="hiresResizeLabel" for="hiresResize">放大倍率</label>
+      <select id="hiresResize" aria-labelledby="hiresResizeLabel"><option value="1.5">1.5×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select>
+    </div>
+    <div class="field">
+      <label id="hiresUpscalerLabel" for="hiresUpscaler">放大算法</label>
+      <select id="hiresUpscaler" aria-labelledby="hiresUpscalerLabel"></select>
+    </div>
+  </div>
+  <div class="field gallery-upscale-face">
+    <label for="hiresFace">细节补正强度</label>
+    <div class="gallery-upscale-strength">
+      <input id="hiresFace" type="range" value="0" min="0" max="0.5" step="0.05" aria-describedby="hiresFaceHint" aria-valuetext="0%">
+      <output id="hiresFaceValue" for="hiresFace">0%</output>
+    </div>
+    <small class="hint" id="hiresFaceHint">0% 关闭，20%–35% 推荐。</small>
+  </div>
+  <button class="accent" id="btnHires" disabled>开始高清重绘</button>
+  <small class="hint" id="hiresActionHint" hidden></small>
+  <small class="hint" id="hiresError" role="alert" hidden></small>
+</dialog>
+
+<!-- ================= 提示词库 ================= -->
+<div class="modal" id="loraModal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="lora-body">
+    <div id="selectedLoraPanel" hidden>
+      <div class="selected-lora-heading"><strong>已选 LoRA</strong> <span id="selectedLoraCount"></span></div>
+      <div id="selectedLoraStrip" role="group" aria-label="已选 LoRA"></div>
+    </div>
+    <div class="lora-head">
+      <h3>LoRA 库</h3>
+      <input id="loraSearch" aria-label="搜索名称 / 触发词"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <span class="hint" id="loraGridCount" role="status"></span>
+      <span class="spacer"></span>
+      <button class="ghost small" id="btnOnlineToggle">在线搜索</button>
+      <button type="button" class="ghost small" data-open-downloads>任务列表</button>
+      <button class="accent small" id="btnLoraApply">确认使用</button>
+      <button class="ghost small" data-close>关闭</button>
+    </div>
+    <!-- 分类筛选：收藏，以及后端按 safetensors 键名判断的训练层。
+         训练层和「底模代次」无关 —— 那是适用哪代底模，这是权重里实际有哪些层。 -->
+    <details class="lora-filter-details" id="loraFilterDetails"><summary>筛选</summary>
+    <div class="lora-filters" id="loraFilters">
+      <span class="hint">分类</span>
+      <button class="chip active" data-loraclass="" title="全部 LoRA">全部<span class="n"></span></button>
+      <button class="chip" data-loraclass="favorite"
+              title="只看已收藏的 LoRA">收藏<span class="n"></span></button>
+      <button class="chip" data-loraclass="unet"
+              title="只训了 UNet（画风 / 画面那半）：触发词认不出来也照样出画面效果">UNet<span class="n"></span></button>
+      <button class="chip" data-loraclass="both"
+              title="UNet 和文本编码器都训了">UNet+TE<span class="n"></span></button>
+      <button class="chip" data-loraclass="dit"
+              title="只训了 Anima 的 DiT（画风 / 画面那半）：触发词认不出来也照样出画面效果">DiT<span class="n"></span></button>
+      <button class="chip" data-loraclass="dit_both"
+              title="Anima 的 DiT 和文本编码器都训了">DiT+TE<span class="n"></span></button>
+      <button class="chip" data-loraclass="none"
+              title="从权重键名认不出训的是哪一半（LyCORIS / 老格式等）">未识别<span class="n"></span></button>
+    </div>
+    </details>
+    <div class="lora-online" id="loraOnlineBar" hidden>
+      <div class="online-search-row">
+        <input id="onlineQuery" aria-label="搜索在线模型" enterkeyhint="search"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="accent small" id="btnOnlineGo">搜索</button>
+      </div>
+      <div class="online-tools">
+        <details class="online-filters"><summary>筛选</summary>
+          <div class="online-filter-fields">
+            <label class="check small paid-filter"><input type="checkbox" id="onlineHidePaid"><span>过滤付费</span></label>
+            <label>底模<select id="onlineBase">
+              <option value="">不限底模</option>
+              <option value="Anima">Anima</option>
+              <option value="MOSS Image">MOSS-Image</option>
+              <option value="Illustrious">Illustrious</option>
+              <option value="Pony">Pony</option>
+              <option value="SDXL 1.0">SDXL 1.0</option>
+              <option value="SD 1.5">SD 1.5</option>
+            </select></label>
+            <label>来源<select id="onlineSource">
+              <option value="civitai.com">Civitai.com</option>
+              <option value="civitai.red">Civitai.red</option>
+            </select></label>
+            <select id="onlineType" hidden aria-label="类型"><option value="LORA" selected>LoRA / LoCon</option></select>
+          </div>
+        </details>
+        <span class="hint" id="onlineHint"></span>
+        <button class="ghost small" id="btnDownloadPicked" disabled>下载选中</button>
+      </div>
+    </div>
+    <div class="lora-grid" id="loraGrid"></div>
+    <p class="hint" id="loraFootHint" hidden></p>
+  </div>
+</div>
+
+<dialog id="downloadCenter" aria-labelledby="downloadCenterTitle">
+  <div class="lora-head">
+    <h3 id="downloadCenterTitle">下载任务</h3>
+    <form method="dialog"><button class="ghost small">关闭</button></form>
+  </div>
+  <div class="dl-list" id="downloadCenterList"></div>
+</dialog>
+
+<div class="modal" id="loraInfoModal" hidden>
+  <div class="modal-bg" data-lora-info-close></div>
+  <div class="lora-body lora-info-body" role="dialog" aria-modal="true" aria-labelledby="loraInfoTitle">
+    <button type="button" class="create-drawer-handle detail-sheet-handle" data-lora-info-close aria-label="关闭"></button>
+    <div class="lora-head"><h3 id="loraInfoTitle">LoRA 信息</h3><span class="spacer"></span>
+      <button class="ghost small" data-lora-info-close>关闭</button></div>
+    <div id="loraInfoContent"></div>
+    <div id="loraInfoWeights"></div>
+    <div class="lora-info-actions">
+      <button class="ghost" id="loraInfoFav">收藏</button>
+      <button class="accent" id="loraInfoPick">选择此 LoRA</button></div>
+  </div>
+</div>
+
+<dialog id="desktopModelPicker" aria-labelledby="desktopModelPickerTitle">
+  <div class="lora-head">
+    <h3 id="desktopModelPickerTitle">选择模型</h3>
+    <form method="dialog"><button class="ghost small">关闭</button></form>
+  </div>
+</dialog>
+
+<div class="modal" id="modelInfoModal" hidden>
+  <div class="modal-bg" data-model-info-close></div>
+  <div class="lora-body model-info-body" role="dialog" aria-modal="true" aria-labelledby="modelInfoTitle">
+    <button type="button" class="create-drawer-handle detail-sheet-handle" data-model-info-close aria-label="关闭"></button>
+    <div class="lora-head">
+      <h3 id="modelInfoTitle">模型信息</h3>
+      <span class="spacer"></span>
+      <button class="ghost small" data-model-info-close>关闭</button>
+    </div>
+    <div class="model-info-content" id="modelInfoContent">
+      <div id="modelInfoSummary"></div>
+      <section class="model-family-editor" id="modelFamilyEditor" hidden>
+        <div class="model-family-copy">
+          <strong>模型类型</strong>
+        </div>
+        <label class="field">
+          <span>类型</span>
+          <select id="modelFamilySelect">
+            <option value="">未识别，请选择</option>
+            <option value="sdxl">SDXL 系</option>
+            <option value="anima">Anima</option>
+            <option value="moss_image">MOSS-Image</option>
+          </select>
+        </label>
+        <button class="accent small" type="button" id="saveModelFamily">保存类型</button>
+        <p class="hint" id="modelFamilyStatus" role="status"></p>
+      </section>
+      <section class="model-info-description">
+        <label class="field">模型默认负面提示词
+          <textarea id="modelNegativePrompt" rows="4" maxlength="8000" autocomplete="off"
+                    autocorrect="off" autocapitalize="off" spellcheck="false"
+                    writingsuggestions="false"></textarea>
+        </label>
+        <button class="accent small" type="button" id="saveModelNegative">保存负面提示词</button>
+        <p class="hint" id="modelNegativeStatus" role="status"></p>
+      </section>
+    </div>
+    <div class="model-info-actions">
+      <a class="ghost small" id="modelInfoSource" href="#" target="_blank" rel="noopener noreferrer" hidden>打开源站页</a>
+      <button type="button" class="ghost small danger" id="modelInfoDelete">删除</button>
+      <button class="accent small" id="modelInfoUse">使用此模型</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="loraImageModal" hidden>
+  <div class="modal-bg" data-lora-image-close></div>
+  <div class="lora-image-body" role="dialog" aria-modal="true" aria-label="LoRA 原始封面">
+    <div class="lora-image-controls"><span id="loraImageStatus">原图</span><span class="spacer"></span>
+      <button class="ghost small" id="loraImageOut">−</button><button class="ghost small" id="loraImageIn">＋</button>
+      <button class="ghost small" id="loraImageFit">适应</button><button class="ghost small" data-lora-image-close>关闭</button></div>
+    <div class="lora-image-frame" id="loraImageFrame"><img id="loraImage" alt="LoRA 原始封面"></div>
+  </div>
+</div>
+
+<!-- ================= LoRA 封面（自己挑一张图） ================= -->
+<div class="modal" id="coverModal" hidden>
+  <div class="modal-bg" data-cover-close></div>
+  <div class="lora-body cover-body">
+    <div class="lora-head">
+      <h3>选封面：<span id="coverLoraName"></span></h3>
+      <input id="coverSearch" aria-label="搜提示词 / 底模 / 标签">
+      <span class="hint" id="coverCount"></span>
+      <span class="spacer"></span>
+      <button class="ghost small" id="btnCoverClear">清除封面</button>
+      <button class="ghost small" data-cover-close>取消</button>
+    </div>
+    <div class="cover-grid" id="coverGrid"></div>
+    <button class="ghost" id="btnCoverMore" hidden>加载更多图片</button>
+  </div>
+</div>
+
+<!-- ================= LoRA 固定词与作者分块 ================= -->
+<div class="modal" id="trigModal" hidden>
+  <div class="modal-bg" data-trig-close></div>
+  <div class="dir-body">
+    <header class="trigger-editor-header">
+      <div>
+        <h3>固定词与分块：<span id="trigLoraName" data-ui-raw></span></h3>
+        <span class="hint" id="trigSaveStatus" role="status"></span>
+      </div>
+      <button class="ghost small" type="button" data-trig-close>关闭</button>
+    </header>
+    <div class="field">
+      <div class="trig-base-head">
+        <label for="trigBaseInput">基础 · 固定提示词</label>
+        <button class="ghost small" id="btnTrigClearBase" type="button">清空</button>
+      </div>
+      <textarea id="trigBaseInput" rows="4" autocomplete="off" autocorrect="off"
+                autocapitalize="off" spellcheck="false" writingsuggestions="false"></textarea>
+    </div>
+    <div id="trigOutfits" class="trig-outfits"></div>
+    <div class="trig-add-row">
+      <button class="ghost small" id="btnTrigAdd" type="button">＋ 添加分块</button>
+    </div>
+    <p class="hint" id="trigAutoHint"></p>
+    <div class="dir-actions">
+      <button class="ghost small" id="btnTrigReset" type="button" title="从作者元数据重新分流，并清除当前手工覆盖">重置</button>
+      <button class="accent small" id="btnTrigSave" type="button">保存触发词</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 删除已安装的 LoRA（要二次确认） ================= -->
+<div class="modal" id="delModelModal" hidden>
+  <div class="modal-bg" data-model-delete-close></div>
+  <section class="dir-body" role="dialog" aria-modal="true" aria-labelledby="delModelTitle">
+    <h3 id="delModelTitle">删除底模</h3>
+    <p id="delModelName" class="lc-name"></p>
+    <p id="delModelStatus" class="hint" role="status" hidden></p>
+    <p id="delModelError" class="hint" role="alert" hidden></p>
+    <p class="hint">永久删除此底模文件并释放空间？删除后无法从回收站恢复。</p>
+    <div class="dir-actions">
+      <button type="button" class="ghost small" data-model-delete-close>取消</button>
+      <button type="button" class="danger small" id="btnDelModelGo">删除</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="delLoraModal" hidden>
+  <div class="modal-bg" data-del-close></div>
+  <div class="dir-body">
+    <h3>删除 LoRA：<span id="delLoraName"></span></h3>
+    <p class="hint">以下文件将永久删除并释放空间，无法从回收站恢复。</p>
+    <div class="del-list" id="delLoraFiles"></div>
+    <label class="check small"><input type="checkbox" id="delLoraConfirm">
+      <span id="delLoraConfirmLabel">我知道这会把这个 LoRA 的所有快照一起删掉</span></label>
+    <div class="dir-actions">
+      <button class="danger small" id="btnDelLoraGo" disabled>删除</button>
+      <button class="ghost small" data-del-close>取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="dirModal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="dir-body">
+    <h3>目录与后端设置</h3>
+    <label class="language-row"><span>界面语言</span><select data-ui-language aria-label="界面语言"></select></label>
+    <label>SD 后端 <em></em></label>
+    <p class="hint" id="backendInfo">读取中…</p>
+    <div class="dir-actions" id="backendChoices"></div>
+    <label>手动指定后端目录 <em>（更改后重启）</em></label>
+    <input id="dirBackend" spellcheck="false" aria-label="后端目录">
+    <label>客户端版本（公开 / 内部） <em id="clientVersion">—</em></label>
+    <label>更新地址 <em>（manifest.json）</em></label>
+    <input id="dirUpdateUrl" spellcheck="false" aria-label="更新地址">
+    <p class="hint" id="updateInfo">—</p>
+    <label>扫描目录（每行一个）</label>
+    <textarea id="dirList" spellcheck="false"></textarea>
+    <label>后端的 LoRA 目录</label>
+    <input id="dirWebui" spellcheck="false">
+    <label class="check small"><input type="checkbox" id="dirAutoSync">
+      自动链接 LoRA</label>
+    <label>Civitai API key <em></em></label>
+    <input id="dirCivitaiToken" class="secret-input" type="text" spellcheck="false"
+           autocomplete="off" autocorrect="off" autocapitalize="off"
+           data-1p-ignore="true" data-lpignore="true" data-bwignore="true"
+           data-form-type="other" aria-label="Civitai API Token">
+    <label>出网代理 <em>（Civitai 搜索与下载）</em></label>
+    <input id="dirProxy" spellcheck="false" autocomplete="off" aria-label="网络代理">
+    <div class="dir-actions">
+      <button class="accent small" id="btnSaveDirs">保存并刷新</button>
+      <button class="ghost small" id="btnStopBackend"
+              title="关闭当前 SD 后端，正在生成的任务会中断">关闭后端</button>
+      <button class="ghost small" id="btnRestartBackend2" title="停掉当前 SD 后端再重新拉起来">重启后端</button>
+      <button class="ghost small" id="btnExportLogs" type="button" hidden>导出日志</button>
+      <button class="ghost small" data-close>取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="libModal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="lib-body">
+    <div class="lib-side">
+      <input id="libSearch" aria-label="搜索：中文 / 日本語 / English"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <div class="lib-quick" id="libQuick"></div>
+      <div class="lib-tabs" id="libTabs"></div>
+      <div class="lib-cats" id="libCats"></div>
+    </div>
+    <div class="lib-main">
+      <div class="lib-head">
+        <h3 id="libTitle">提示词库</h3>
+        <span class="hint" id="libCount"></span>
+        <span class="hint" id="libJpHint"></span>
+        <span class="spacer"></span>
+        <button class="ghost small" data-close>关闭</button>
+      </div>
+      <div class="lib-picked" id="libPicked">
+        <div class="lib-picked-head">
+          <b>已选词条</b>
+          <span class="hint" id="libPickedCount"></span>
+          <span class="spacer"></span>
+        <button class="ghost small" id="btnSortTerms"
+                title="LoRA 触发词 → 自定义词条 → 词库词；手写的词不动">重排顺序</button>
+        </div>
+        <div class="lib-picked-list" id="libPickedList"></div>
+      </div>
+      <div class="lib-mods" id="libMods">
+        <div class="lib-mods-head">
+          <b>复合词</b>
+          <span class="hint" id="libModsNow"></span>
+          <span class="spacer"></span>
+          <button class="accent small" id="btnComboInsert" disabled>插入组合</button>
+          <button class="ghost small" id="btnComboCancel" disabled>取消组合</button>
+          <button class="ghost small" id="btnModsToggle">收起</button>
+        </div>
+        <div class="lib-mods-body" id="libModsBody"></div>
+      </div>
+      <div class="lib-list" id="libList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 用保存的姿势当参考图（手机端也能用） ================= -->
+<div class="modal" id="posePickModal" hidden>
+  <div class="modal-bg"></div>
+  <div class="pose-pick-body">
+    <div class="pose-pick-head">
+      <h3>用保存的姿势 <span class="en">pose library</span></h3>
+      <span class="spacer"></span>
+      <button class="ghost small" id="posePickClose">关闭</button>
+    </div>
+    <p class="hint" id="posePickHint">正在读姿势库…</p>
+    <div class="pose-pick-list" id="posePickList"></div>
+  </div>
+</div>
+
+<div class="modal" id="qualityTagModal" hidden>
+  <div class="modal-bg" data-quality-close></div>
+  <section class="dir-body quality-tag-body" role="dialog" aria-modal="true" aria-labelledby="qualityTagTitle" tabindex="-1">
+    <header class="quality-tag-header">
+      <h3 id="qualityTagTitle">编辑品质标签</h3>
+      <button class="ghost small" type="button" data-quality-close>关闭</button>
+    </header>
+    <div class="quality-tag-editor" id="qualityTagRows"></div>
+    <footer class="quality-tag-footer">
+      <div>
+        <span class="hint" id="qualityTagSaveStatus" role="status">自动保存</span>
+        <span class="hint" id="qualityTagStatus"></span>
+      </div>
+      <button class="accent small" type="button" id="btnQualityTagAdd">添加品质标签</button>
+    </footer>
+  </section>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<nav class="mobile-tabs" id="mobileTabs">
+  <button data-tab="models" class="on">模型</button>
+  <button data-tab="lora">LoRA</button>
+  <button data-action="create" class="mobile-create" aria-label="生成" title="生成"><span class="mobile-create-visual" aria-hidden="true"></span></button>
+  <button data-tab="gallery">图库</button>
+  <button data-tab="settings">设置</button>
+</nav>
+<script src="/static/library_labels.js"></script>
+<script src="/static/library_order.js"></script>
+<script src="/static/library_catalog_order.js"></script>
+<script src="/static/clothing_modifiers.js"></script>
+<script src="/static/lora_cache.js"></script>
+<script src="/static/online_covers.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/model_picker.js"></script>
+<script src="/static/model_market.js"></script>
+<script src="/static/gallery_strip.js"></script>
+<script src="/static/pose.js"></script>
+<script src="/static/i2i.js"></script>
+<script src="/static/inpaint.js"></script>
+<script src="/static/studio.js"></script>
+<script src="/static/mobile_keyboard.js"></script>
+<script>
+/* 手机端自报页面尺寸。
+   排版出问题时，「布局宽度」这一个数字就能分开两类原因：
+   980 左右 = WebView 用了宽视口（要改壳的设置）；等于屏幕宽 = 纯 CSS 问题。
+   只在 Android 上报，免得电脑浏览器把这份数据冲掉。 */
+(function () {
+  if (!/Android/i.test(navigator.userAgent)) return;
+  try {
+    var vv = window.visualViewport || {};
+    fetch("/api/mobile/screen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        inner_width: window.innerWidth,
+        inner_height: window.innerHeight,
+        visual_width: vv.width || null,
+        scale: vv.scale || null,
+        dpr: window.devicePixelRatio,
+        screen: { w: screen.width, h: screen.height, aw: screen.availWidth, ah: screen.availHeight },
+        ua: navigator.userAgent
+      })
+    }).catch(function () {});
+  } catch (error) { /* 上报失败不影响使用 */ }
+})();
+</script>
+<script>
+/* 手机版不用顶栏那排按钮（启动后端 / 导入历史 / 退出 / 手机配对）。
+   这里用**内联样式**再压一遍：样式表万一是缓存里的旧版（旧版「更多」页会把它们显示出来），
+   内联样式优先级最高，照样压得住 —— 之前就吃过「HTML 是新的、CSS 是旧的」这个亏。
+   电脑端不执行这段，顶栏照旧。 */
+(function () {
+  if (!document.documentElement.classList.contains("mobile")) return;
+  var hide = function () {
+    var bar = document.querySelector(".topbar");
+    if (!bar) return;
+    bar.style.display = "none";
+    var nodes = bar.querySelectorAll("button, .status, .brand, .spacer");
+    for (var i = 0; i < nodes.length; i++) nodes[i].style.display = "none";
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hide);
+  else hide();
+})();
+</script>
+</body>
+</html>

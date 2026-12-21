@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "comfyui-portable-nvidia",
+  "name": "ComfyUI Windows Portable (NVIDIA CUDA) v0.47.0",
+  "version": "v0.47.0",
+  "size": 2107960067,
+  "sha256": "8ab3f3f22161689436befe60fcc127a306577ab4eec3b524d0ef6ecd1aed8153",
+  "urls": [
+    "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.47.0/ComfyUI_windows_portable_nvidia.7z"
+  ],
+  "archive_name": "ComfyUI_windows_portable_nvidia.7z",
+  "extract_subdir": "comfyui",
+  "python_relative": "comfyui/ComfyUI_windows_portable/python_embeded/python.exe",
+  "main_relative": "comfyui/ComfyUI_windows_portable/ComfyUI/main.py",
+  "extra_pip_packages": [
+    "ultralytics",
+    "facexlib",
+    "spandrel-extra-arches",
+    "scikit-image",
+    "onnxruntime",
+    "opencv-python-headless"
+  ]
+}

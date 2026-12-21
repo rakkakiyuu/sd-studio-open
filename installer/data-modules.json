@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "modules": [
+    {
+      "id": "gallery_index",
+      "titles": {
+        "en": "Gallery index and generation history",
+        "zh": "图库索引与出图历史",
+        "ja": "ギャラリー索引・生成履歴"
+      },
+      "paths": [
+        "client/data/gallery.db",
+        "client/data/gallery.db-wal",
+        "client/data/gallery.db-shm"
+      ]
+    },
+    {
+      "id": "gallery_images",
+      "titles": {
+        "en": "Gallery images and exported files",
+        "zh": "图库图片与导出文件",
+        "ja": "画像・書き出しファイル"
+      },
+      "paths": [
+        "client/data/images",
+        "client/data/outputs",
+        "client/data/exports",
+        "client/data/comfy-workspace/output",
+        "backend/outputs",
+        "out"
+      ]
+    },
+    {
+      "id": "custom_library",
+      "titles": {
+        "en": "Custom prompt library",
+        "zh": "自定义词库",
+        "ja": "独自のプロンプト集"
+      },
+      "paths": [
+        "client/data/custom_library.json"
+      ]
+    },
+    {
+      "id": "poses_uploads",
+      "titles": {
+        "en": "Saved poses and reference uploads",
+        "zh": "姿势库与上传的参考图",
+        "ja": "保存したポーズ・参照画像"
+      },
+      "paths": [
+        "client/data/poses",
+        "client/data/uploads",
+        "client/data/comfy-workspace/input"
+      ]
+    },
+    {
+      "id": "lora_records",
+      "titles": {
+        "en": "LoRA favorites, triggers and covers",
+        "zh": "LoRA 收藏、触发词与封面",
+        "ja": "LoRA お気に入り・起動語・表紙"
+      },
+      "paths": [
+        "client/data/lora_favorites.json",
+        "client/data/lora_triggers.json",
+        "client/data/covers"
+      ]
+    },
+    {
+      "id": "settings_pairing",
+      "titles": {
+        "en": "Settings, phone pairing and ComfyUI workflows",
+        "zh": "设置、手机配对与 ComfyUI 工作流",
+        "ja": "設定・スマートフォンのペアリング・ComfyUI ワークフロー"
+      },
+      "paths": [
+        "client/data/settings.json",
+        "client/data/web-ui-language.txt",
+        "client/data/detected.json",
+        "client/data/bundle-state.json",
+        "client/data/model_families.json",
+        "client/data/model_generation_presets.json",
+        "client/data/pair",
+        "client/data/comfy-workspace/user"
+      ]
+    },
+    {
+      "id": "caches_logs",
+      "titles": {
+        "en": "Caches, download records and update backups",
+        "zh": "缓存、下载记录、日志与更新备份",
+        "ja": "キャッシュ・取得記録・ログ・更新バックアップ"
+      },
+      "paths": [
+        "client/data/cache",
+        "client/data/thumbs",
+        "client/data/downloads.json",
+        "client/data/logs",
+        "client/data/backup",
+        "client/data/comfy-workspace/temp",
+        "client/data/comfy-workspace/comfyui.log",
+        "client/data/comfy-workspace/model-paths.yaml",
+        "cache"
+      ]
+    },
+    {
+      "id": "checkpoints",
+      "titles": {
+        "en": "Base model files",
+        "zh": "底模文件",
+        "ja": "基本モデルのファイル"
+      },
+      "paths": [
+        "backend/models/Stable-diffusion",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/checkpoints",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models"
+      ]
+    },
+    {
+      "id": "loras",
+      "titles": {
+        "en": "LoRA model files",
+        "zh": "LoRA 模型文件",
+        "ja": "LoRA モデルのファイル"
+      },
+      "paths": [
+        "backend/models/Lora",
+        "backend/models/LyCORIS",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/loras"
+      ]
+    },
+    {
+      "id": "auxiliary",
+      "titles": {
+        "en": "Auxiliary model weights",
+        "zh": "辅助模型权重",
+        "ja": "補助モデルの重み"
+      },
+      "paths": [
+        "backend/models/ControlNet",
+        "backend/models/adetailer",
+        "backend/models/ESRGAN",
+        "backend/models/RealESRGAN",
+        "backend/models/SwinIR",
+        "backend/models/GFPGAN",
+        "backend/models/Codeformer",
+        "backend/embeddings",
+        "backend/models/ControlNet/controlnet-depth-sdxl-1.0.safetensors",
+        "backend/models/ControlNet/controlnet-openpose-sdxl-1.0.safetensors",
+        "backend/models/ControlNet/controlnet-tile-sdxl-1.0.safetensors",
+        "backend/models/ControlNet/mistoLine_rank256.safetensors",
+        "backend/models/ESRGAN/4x-UltraSharp.pth",
+        "backend/models/ESRGAN/4x_NMKD-Superscale-SP_178000_G.pth",
+        "backend/models/RealESRGAN/RealESRGAN_x4plus.pth",
+        "backend/models/RealESRGAN/RealESRGAN_x4plus_anime_6B.pth",
+        "backend/models/VAE-approx/model.pt",
+        "backend/models/VAE-approx/vaeapprox-sdxl.pt",
+        "backend/extensions/sd-webui-controlnet/annotator/downloads/depth_anything_v2/depth_anything_v2_vitl.safetensors",
+        "backend/extensions/sd-webui-controlnet/annotator/downloads/openpose/body_pose_model.pth",
+        "backend/extensions/sd-webui-controlnet/annotator/downloads/openpose/dw-ll_ucoco_384.onnx",
+        "backend/extensions/sd-webui-controlnet/annotator/downloads/openpose/facenet.pth",
+        "backend/extensions/sd-webui-controlnet/annotator/downloads/openpose/hand_pose_model.pth",
+        "backend/extensions/sd-webui-controlnet/annotator/downloads/openpose/yolox_l.onnx",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/controlnet",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/model_patches",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/upscale_models",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/vae",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/vae_approx",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/text_encoders",
+        "comfyui/ComfyUI_windows_portable/ComfyUI/models/embeddings",
+        "comfyui/runtime/depth-weights",
+        "comfyui/runtime/detailer-weights",
+        "comfyui/runtime/edge",
+        "comfyui/runtime/face-restoration-weights",
+        "comfyui/runtime/pose-weights"
+      ]
+    }
+  ],
+  "scope": "Only the selected installation folder; never follow directory links."
+}
