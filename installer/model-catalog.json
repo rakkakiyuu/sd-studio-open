@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "product": "sd-studio",
-  "public_version": "1.0.0",
-  "build_version": "1.8.174",
+  "public_version": "1.0.1",
+  "build_version": "1.8.175",
   "negative_prompt": "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles, worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts",
   "models": [
     {

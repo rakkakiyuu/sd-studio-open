@@ -15,7 +15,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 import webbrowser
 from pathlib import Path
 

@@ -391,6 +391,7 @@ LoRA 多次叠加|LoRA 重ね掛け|LoRA stacking
 刷新|更新|Refresh
 检查壳更新|アプリの更新を確認|Check app update
 重新配对|再ペアリング|Pair again
+反馈问题|不具合を報告|Report an issue
 关于|アプリ情報|About
 管理界面、创作与电脑连接|表示・制作・PC 接続を管理します|Manage appearance, creation, and PC connection
 偏好设置|環境設定|Preferences

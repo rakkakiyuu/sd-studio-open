@@ -1,0 +1,5 @@
+This installer embeds unmodified 7-Zip 26.02 tools (7z.exe and 7z.dll).
+Copyright Igor Pavlov and contributors. See 7-Zip-License.txt for terms,
+including LGPL, BSD and the unRAR restriction. Corresponding source:
+https://github.com/ip7z/7zip/releases/tag/26.02
+https://www.7-zip.org/download.html

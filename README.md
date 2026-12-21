@@ -1,8 +1,20 @@
 # SD Studio
 
-> Desktop & mobile companion client for Stable Diffusion / ComfyUI workflows with unified gallery, prompt library, LoRA management, and multilingual UI (EN / 简体中文 / 日本語).
+> Desktop & mobile companion client for Stable Diffusion / ComfyUI workflows with unified gallery, prompt library, LoRA management, and multilingual UI (English, Simplified Chinese and Japanese).
 >
 > **Product Positioning**: SD Studio is designed with lower- to mid-spec personal PCs in mind (e.g., 8 GB VRAM / 16 GB RAM laptops and desktops). Setup's preset downloads therefore prioritize quantized, low-VRAM-friendly weights (such as MOSS-Image SFT INT8 + W4A8 text encoder) that retain near-full visual fidelity without OOMs or heavy disk paging. Users with high-end GPUs (24 GB+ VRAM / 32 GB+ RAM) may optionally download full-precision BF16 weights manually.
+
+## Download and support
+
+Download the **SD-Studio-1.0.1.zip** asset from [Releases](https://github.com/rakkakiyuu/sd-studio-open/releases/latest).
+The GitHub-generated source archives do not contain the installer or APK.
+
+- Windows: run Setup to install or update the existing installation. Setup downloads the portable backend and any models you select. Back up your personal data before upgrading. The installer does not have an Authenticode signature.
+- Android: install the signed companion APK, then pair it with your own Windows host on a trusted network. The phone does not run the diffusion model.
+- Help: open **Settings → App → Report an issue** or use the [bug form](https://github.com/rakkakiyuu/sd-studio-open/issues/new?template=bug_report.yml). Sign in to GitHub to submit. Remove sensitive data before sharing logs.
+- [Feature requests](https://github.com/rakkakiyuu/sd-studio-open/issues/new?template=feature_request.yml) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+
+Public source history starts at v1.0.0. Earlier development notes in the changelog are retained for context.
 
 ## Features
 
@@ -50,16 +62,16 @@ sd-studio/
    wscript.exe "Launch SD Studio.vbs"
    ```
 
-## Build 1.0.0
+## Build 1.0.1
 
-Build Android first with JDK 17, Android SDK and the existing signing keystore.
+Build Android first with JDK 17, Android SDK and a private signing keystore (use your own for development).
 Set SD_STUDIO_SIGNING_PASS in the build environment. The Windows online installer
-uses .NET Framework C# and 7-Zip (7z.exe and 7z.dll). ComfyUI downloads at install time.
+uses .NET Framework C# and 7-Zip 26.02 (7z.exe and 7z.dll). ComfyUI downloads at install time.
 
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.0-Setup.exe" --zip-out "<output>/SD-Studio-1.0.0.zip"
+python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.1-Setup.exe" --zip-out "<output>/SD-Studio-1.0.1.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition
@@ -67,5 +79,5 @@ is historical and is not used by the release build.
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for details.  
-Third-party components (ComfyUI, Python, model licenses) are documented in [Licenses/](Licenses/).
+This project is licensed under the **GNU General Public License v3.0 only (GPL-3.0-only)** — see [LICENSE](LICENSE) for details.
+Third-party components and model weights retain their own terms. See [Licenses/](Licenses/), including the [7-Zip license](Licenses/7-Zip-License.txt) and [source](Licenses/7-Zip-Source.txt).

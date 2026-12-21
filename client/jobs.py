@@ -952,6 +952,15 @@ def _feather_mask(h: int, w: int, overlap: int,
     return (wy[:, None] * wx[None, :])[:, :, None]
 
 
+def _check_upscale_active(job_id):
+    with _lock:
+        job = _jobs.get(job_id) or {}
+        if job.get("safety_interrupted"):
+            raise RuntimeError(job["safety_interrupted"])
+        if job.get("cancel_requested") or job.get("status") == "canceled":
+            raise RuntimeError("任务已取消")
+
+
 def _refine_upscaled_image(
     job_id: str,
     image_b64: str,
@@ -1041,7 +1050,9 @@ def _refine_upscaled_image(
             seed=seed,
             denoise=float(strength),
         )
+        _check_upscale_active(job_id)
         res = a1111.img2img(payload)
+        _check_upscale_active(job_id)
         imgs = res.get("images") or []
         if not imgs:
             return tile_im
@@ -1075,10 +1086,7 @@ def _refine_upscaled_image(
     max_edge = max((t[6] for t in tile_specs), default=0.0)
 
     for yi, xi, x0, y0, x1, y1, edge in tile_specs:
-        with _lock:
-            cur_job = _jobs.get(job_id)
-            if cur_job and cur_job.get("status") == "canceled":
-                raise RuntimeError("任务已取消")
+        _check_upscale_active(job_id)
         mask = _feather_mask(
             y1 - y0, x1 - x0, overlap,
             left=(xi > 0), right=(xi < len(xs) - 1),
@@ -1132,6 +1140,7 @@ def _run_upscale(job_id: str, params: dict) -> list[int]:
         raise
     audit.update({"ok": True, "infotext": {"available": False}})
     _record_audit(job_id, audit)
+    _check_upscale_active(job_id)
     image_b64 = resp.get("image")
     if not image_b64:
         return []
@@ -1152,6 +1161,7 @@ def _run_upscale(job_id: str, params: dict) -> list[int]:
         "steps": row.get("steps"),
         "cfg": row.get("cfg"),
     }
+    _check_upscale_active(job_id)
     return _store_images([image_b64], out_params, [row.get("seed")],
                          source="upscale", source_id=source_id)
 

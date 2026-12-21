@@ -375,12 +375,7 @@ def evaluate(snap: dict | None = None, cfg: dict | None = None) -> list[dict]:
     gpu = snap.get("gpu") or {}
     if gpu.get("available"):
         free = int(gpu.get("vram_free_mb") or 0)
-        temp = int(gpu.get("temp_c") or 0)
         vram_floor = int(cfg.get("guard_min_vram_mb") or 0)
-        # 启动前用更低的等待阈值；不再有 min(..., 85) 的隐含上限。
-        temp_ceiling = int(cfg.get("guard_start_max_temp_c")
-                           or cfg.get("guard_max_temp_c") or 0)
-        warn_temp = int(cfg.get("guard_warn_temp_c") or 0)
         if vram_floor and free < vram_floor:
             problems.append({
                 "key": "vram", "code": "vram", "level": "block",
@@ -391,7 +386,7 @@ def evaluate(snap: dict | None = None, cfg: dict | None = None) -> list[dict]:
 
 
 def start_problems(snap: dict, cfg: dict | None = None) -> list[dict]:
-    """启动前等待：默认先降到 guard_start_max_temp_c（78°C）以下再开跑。"""
+    """Check resource limits before starting a job."""
     return evaluate(snap, settings() if cfg is None else cfg)
 
 

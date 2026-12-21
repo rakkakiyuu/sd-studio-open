@@ -435,7 +435,7 @@ def install_package(root, package, cache=None, cancel_file=None, progress=None,
             try:
                 info = zf.getinfo(item['archive_path'])
             except KeyError:
-                raise RuntimeAssetError('member missing from wheel: %s' % item['archive_path'])
+                raise RuntimeAssetError('member missing from wheel: %s' % item['archive_path']) from None
             _validate_zip_info(info, item)
         for item, destination in still_missing:
             cancel()

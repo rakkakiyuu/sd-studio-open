@@ -1,4 +1,4 @@
-SD Studio 1.0.0 - 使用须知
+SD Studio 1.0.1 - 使用须知
 
 【产品简介】
 SD Studio 是在 Windows 电脑上运行的本地出图工作台。浏览器里可以管理模型、LoRA 和提示词，从生成到修补图片，再到图库整理。ComfyUI 在同一台电脑上负责推理，安卓端可配对后操控电脑出图。
@@ -37,7 +37,7 @@ SD Studio 是在 Windows 电脑上运行的本地出图工作台。浏览器里�
 
 【卸载与问题反馈】
 运行本目录中的 Uninstall.exe。本体卸载与数据清理分开，未勾选的数据及安装目录外的下载保留。卸载无需联网，不会中断运行或排队的生图任务。
-在 https://github.com/rakkakiyuu/sd-studio/issues 提交反馈，附版本、Windows 和显卡驱动版本、复现步骤、预期与实际结果及故障时间。安卓问题另附系统和 APK 版本，出图问题可附任务 ID 和底模名。
+在 https://github.com/rakkakiyuu/sd-studio-open/issues 提交反馈，附版本、Windows 和显卡驱动版本、复现步骤、预期与实际结果及故障时间。安卓问题另附系统和 APK 版本，出图问题可附任务 ID 和底模名。
 安装或卸载看 installer/logs，启动看 client/data/logs 下的 startup.log、launcher.log 或 client.err.log，出图看同目录的 comfyui.log、guard.log 或 generation-audit.jsonl。若无日志，附错误原文或截图。
 公开提交前，只摘取故障前后的相关日志，去掉密钥、配对码、个人路径、提示词及其他隐私信息。
 电脑端可在设置里点击「导出日志」下载诊断 ZIP，分享前请检查内容。

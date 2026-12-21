@@ -5,6 +5,15 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.1 (2026-12-22)
+
+- Add a direct bug-report link and English contribution and security guides.
+- Serialize gallery maintenance and isolate simultaneous exports.
+- Keep custom negative presets during model downloads and fix independent LoRA weights.
+- Stop detail refinement on cancellation and align Anima conditioning with the supplied prompt.
+- Refresh mobile pose and ControlNet data, sync pending settings, and retain the WebView during theme changes.
+- Include 7-Zip redistribution notices. Desktop build 1.8.175, Android version code 269.
+
 ## 1.0.0 (2026-12-22)
 
 - Align Android 268 and desktop 1.8.174 on the stable channel.
@@ -28,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0-beta.4] - 2026-11-27
 
 ### Added
-- Gallery details now open **Image enhancement (高清重绘)** in a separate dialog with a `0%–100%` CodeFormer face-restoration blend slider (ZH / JA / EN, desktop & mobile).
+- Gallery details now open **Image enhancement** in a separate dialog with a `0%–100%` CodeFormer face-restoration blend slider (ZH / JA / EN, desktop & mobile).
 - The Windows installer's download selection page shows the disk space required for the selected files and extraction in EN / ZH / JA.
 - Added 140 high-usage canonical Danbooru tags to the prompt library (1,551 items across 39 categories, 100% canonical tags ≥ 300 posts).
 

@@ -771,4 +771,4 @@ if __name__ == "__main__":
     except Exception:                              # noqa: BLE001
         log("启动器异常：\n" + traceback.format_exc())
         message_box(launcher_text("launcher_error", log=LOG))
-        raise SystemExit(9)
+        raise SystemExit(9) from None

@@ -91,18 +91,13 @@ def prompt_lora_tags(prompt: Any) -> list[dict]:
         try:
             positional = [part for part in parts[1:] if "=" not in part]
             item = {"name": parts[0], "weight": float(positional[0]) if positional else 1.0}
-            positional = []
             for part in parts[1:]:
                 if "=" in part:
                     key, value = part.split("=", 1)
                     if key in ("te", "unet"):
                         item[key + "_weight"] = float(value)
-                else:
-                    positional.append(part)
             if len(positional) > 1 and "unet_weight" not in item:
                 item["unet_weight"] = float(positional[1])
-            if item.get("te_weight") is not None and item.get("unet_weight") is None and len(positional) < 2:
-                item["unet_weight"] = item["te_weight"]
             effective_lora_weights(item)
             result.append(item)
         except (ValueError, TypeError):
@@ -309,7 +304,6 @@ def _manual_loras_preserved(expected: list[dict], prompt: str) -> bool:
     got = prompt_lora_tags(prompt)
     for item in expected or []:
         name = str(item.get("name") or "")
-        weight = float(item.get("weight", 1.0))
         if not any(tag["name"].casefold() == name.casefold()
                    and all(abs(a - b) <= 1e-6 for a, b in zip(effective_lora_weights(tag), effective_lora_weights(item)))
                    for tag in got):

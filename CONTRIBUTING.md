@@ -1,0 +1,17 @@
+# Contributing to SD Studio
+
+Use English for public documentation, issue titles and new code comments. Keep existing translations and include UI text in English, Japanese and Simplified Chinese when changing user-facing strings.
+
+1. Search [existing issues](https://github.com/rakkakiyuu/sd-studio-open/issues). Report one reproducible problem per issue. Include platform, versions and minimal steps.
+2. Fork the repository, create a focused branch and add a regression test. Use a disposable profile. Do not commit generated images, credentials, local settings, signing materials or model weights.
+3. From the repository root, run the following checks with Python 3.11+ and Node.js 20+ on Windows.
+
+```powershell
+python -B tests/test_business.py
+python -B installer/pack/test_release.py
+Get-ChildItem client/web/*.js | ForEach-Object { node --check $_.FullName }
+```
+
+See [README](README.md) for packaging. The Android build requires a keystore. A development signature cannot update an official installation. Never share keys or passwords.
+
+Open a pull request against main and explain the change, checks run and untested paths. Contributions must be yours to license under GPL-3.0-only. Report security issues [privately](SECURITY.md).

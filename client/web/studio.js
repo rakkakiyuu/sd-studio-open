@@ -406,6 +406,7 @@
     if (nativeShell && typeof window.SDShell.settingsAction === "function") window.SDShell.settingsAction(1);
     else location.reload();
   });
+  if (!nativeShell) $("settingsFeedback").target = "_blank";
   $("settingsAbout").addEventListener("click", async () => {
     if (nativeShell && typeof window.SDShell.settingsAction === "function") return window.SDShell.settingsAction(4);
     try {

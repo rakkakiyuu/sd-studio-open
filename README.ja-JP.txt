@@ -1,4 +1,4 @@
-SD Studio 1.0.0 - ご利用前に
+SD Studio 1.0.1 - ご利用前に
 
 【SD Studio について】
 SD Studio は Windows 上で動作するローカル画像生成ツールです。ブラウザーでモデル、LoRA、プロンプトを管理し、画像の生成・修正やギャラリーの整理ができます。推論は同じ PC 上の ComfyUI が行い、ペアリングした Android 端末からも操作できます。
@@ -37,7 +37,7 @@ comfyui/ComfyUI_windows_portable/ComfyUI/models 内で、SDXL は checkpoints、
 
 【削除・不具合報告】
 このフォルダーにある Uninstall.exe を実行します。本体とデータは別に選択でき、未選択データとインストール先の外に保存したファイルは残ります。ネット接続は不要で、実行中・待機中の生成処理を中断しません。
-不具合は https://github.com/rakkakiyuu/sd-studio/issues に報告してください。アプリ、OS、GPU ドライバーのバージョン、再現手順、期待した結果と実際の結果、発生時刻を添えてください。Android では OS と APK のバージョン、画像生成では分かる範囲でモデル名とタスク ID も記載してください。
+不具合は https://github.com/rakkakiyuu/sd-studio-open/issues に報告してください。アプリ、OS、GPU ドライバーのバージョン、再現手順、期待した結果と実際の結果、発生時刻を添えてください。Android では OS と APK のバージョン、画像生成では分かる範囲でモデル名とタスク ID も記載してください。
 インストール・削除のログは installer/logs にあります。起動時は client/data/logs 内の startup.log、launcher.log、client.err.log、画像生成時は同じ場所の comfyui.log、guard.log、generation-audit.jsonl を確認してください。ログがなければエラー全文または画面の画像を添えてください。
 公開前に、関連する箇所だけを抜き出し、キー、ペアリングコード、個人用のパス、プロンプトなどの個人情報を除いてください。
 PC 版の設定にある「ログをエクスポート」で診断用 ZIP を保存できます。共有前に内容を確認してください。

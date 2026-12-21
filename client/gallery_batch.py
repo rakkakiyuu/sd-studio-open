@@ -77,10 +77,10 @@ class DeletionJobs:
                         break
                 chunk = list(job['ids'][offset:offset + self.chunk_size])
                 try:
-                    def progress(count):
+                    def progress(count, job=job, offset=offset):
                         with self.lock:
                             job['processed'] = offset + count
-                    def cancelled():
+                    def cancelled(job=job):
                         with self.lock:
                             return job['cancelled']
                     result = self.delete(chunk, progress=progress, cancelled=cancelled)

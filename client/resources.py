@@ -2182,7 +2182,6 @@ def save_cover(name: str, source_image: Path) -> Path:
 
     存副本而不是记「图库 id」——这样以后把那张原图删了，封面也不会变成破图。
     """
-    from PIL import Image
 
     return save_cover_bytes(name, source_image.read_bytes())
 

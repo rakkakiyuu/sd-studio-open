@@ -8,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -134,7 +133,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                 if offset == item['size']:
                     complete = True
                     break
-                headers = {'User-Agent': 'SD-Studio-Setup/1.0.0', 'Accept-Encoding': 'identity'}
+                headers = {'User-Agent': 'SD-Studio-Setup/1.0.1', 'Accept-Encoding': 'identity'}
                 end = min(offset + chunk, item['size']) if chunk else item['size']
                 if chunk:
                     headers['Range'] = f'bytes={offset}-{end - 1}'
@@ -169,7 +168,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                         if progress:progress.report('download',written,0)
                         with partial.open('ab' if offset else 'wb') as output:
                             reader=getattr(source,'read1',source.read)
-                            for block in iter(lambda: reader(64*1024), b''):
+                            while block := reader(64*1024):
                                 check_cancelled(cancel_file)
                                 written += len(block)
                                 if written > end:

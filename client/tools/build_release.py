@@ -26,7 +26,6 @@ import importlib.util
 import json
 import re
 import sys
-import time
 import zipfile
 from datetime import datetime
 from pathlib import Path

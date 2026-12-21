@@ -61,9 +61,10 @@ import javax.net.ssl.SSLSocketFactory;
 public class MainActivity extends Activity {
 
     /** 壳自己的整数版本号，跟电脑上 /app/latest.json 里的 version 比大小。 */
-    static final int SHELL_VERSION = 268;
+    static final int SHELL_VERSION = 269;
+    static final String CLIENT_BUILD = "1.8.175";
     /** 用户看到的版本名；打包脚本会同步写进 APK manifest。 */
-    static final String SHELL_VERSION_NAME = "1.0.0";
+    static final String SHELL_VERSION_NAME = "1.0.1";
     static final int WORKSPACE_BACKGROUND = 0xff151515;
     private volatile String uiLocale;
     private volatile String uiLanguagePreference = "system";
@@ -226,6 +227,15 @@ public class MainActivity extends Activity {
             if (!isDestroyed()) web.evaluateJavascript("window.SDLocalNativeStatus&&window.SDLocalNativeStatus("+state.toString()+");",null);
         }));
         web.loadUrl(OfflineClient.HOME);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        darkUi = resolvedDarkUi(uiThemePreference);
+        if (web != null) {
+            applyWorkspaceBarColors();
+            web.evaluateJavascript("window.dispatchEvent(new Event('sd-system-theme'))", null);
+        }
     }
 
     private boolean localPairingLink(Uri uri) {
@@ -976,24 +986,25 @@ public class MainActivity extends Activity {
     private final class Client extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            Uri uri = request.getUrl();
-            if(localPairingLink(uri)){showComputerConnection();return true;}
-            if ("https".equals(uri.getScheme()) && OfflineClient.HOST.equals(uri.getHost())) {
-                return false;
+            return navigate(request.getUrl(), request.isForMainFrame());
+        }
+
+        @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            return navigate(Uri.parse(url), true);
+        }
+
+        private boolean navigate(Uri uri, boolean mainFrame) {
+            if (localPairingLink(uri)) {
+                if (mainFrame) showComputerConnection();
+                return true;
             }
+            if ("https".equals(uri.getScheme()) && OfflineClient.HOST.equals(uri.getHost())) return false;
+            if (!mainFrame || !("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))) return true;
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
             } catch (Exception ignored) {
                 toast(ui("这个链接打不开", "リンクを開けません", "Cannot open link"));
             }
-            return true;
-        }
-
-        @Override public boolean shouldOverrideUrlLoading(WebView view,String url) {
-            Uri uri=Uri.parse(url);
-            if(localPairingLink(uri)){showComputerConnection();return true;}
-            if("https".equals(uri.getScheme())&&OfflineClient.HOST.equals(uri.getHost()))return false;
-            try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){toast(ui("这个链接打不开", "リンクを開けません", "Cannot open link"));}
             return true;
         }
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from negative_prompts import NEGATIVE_ANIMA, generation_conditioning
+from negative_prompts import generation_conditioning
 
 
 ANIMA_TURBO = "anima-turbo-v1.1.safetensors"
@@ -189,9 +189,6 @@ def _diffuse(
         )
         decoder = workflow.add("VAELoader", vae_name=ANIMA_VAE)
         model, clip, vae = [sampling, 0], [encoder, 0], [decoder, 0]
-        # Literal chat delimiters can appear as lettering. Only guide stock illustrations.
-        if negative == NEGATIVE_ANIMA and prompt.strip():
-            prompt = "single illustration, " + prompt
     elif architecture == "moss_image":
         if not text_encoder or not vae_name:
             raise ValueError("MOSS-Image 需要文本编码器和 VAE")

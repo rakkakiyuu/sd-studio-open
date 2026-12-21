@@ -241,10 +241,11 @@ API_VERSION / SHELL_MIN_VERSION 不在这里 —— 那两个在 paths.py，含�
 # 1.8.172：修复挂载参考图/ControlNet 参考图在跨模型切换、重新选图或复用后因槽位类型/模型失配或上传缓存失效被静默丢弃的问题（前端自动对齐 ControlNet 槽位与参考图 MIME、后端不再静默丢弃缺失参考图、Android 离线网关自动重传失效的远端上传映射）（壳 263）。
 # 1.8.173：修复图片详情「参考图」只看 ControlNet 导致始终显示未使用的问题（拆分为「参考图」与「结构控制」并准确显示图库编号/上传图与强度）；「复用参数」不再暗中清空或挂回参考图与 ControlNet；修复迟到 pageshow 误清用户刚挂载参考图的问题，并统一双端参考图挂载角标同步（壳 264）。
 # 1.8.174：正式版，统一负面词策略，修复在线市场、下载、图库并发与安卓翻页。
-CLIENT_VERSION = "1.8.174"
+# 1.8.175: Fix concurrent gallery work, metadata migration, mobile sync and feedback.
+CLIENT_VERSION = "1.8.175"
 
 # 对外展示的公开版本：只给人看，不参与升级比较（升级只看 CLIENT_VERSION）。
-PUBLIC_VERSION = "1.0.0"
+PUBLIC_VERSION = "1.0.1"
 
 # 发布通道：stable = 正式版。
 RELEASE_CHANNEL = "stable"

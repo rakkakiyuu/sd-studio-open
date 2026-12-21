@@ -1,4 +1,4 @@
-SD Studio 1.0.0 - Important notes
+SD Studio 1.0.1 - Important notes
 
 About SD Studio
 SD Studio is a local image-generation workspace for Windows. Use the browser UI to manage models, LoRAs and prompts, generate or edit images, and organize the gallery. ComfyUI runs inference on the same PC, which can also be controlled from a paired Android device.
@@ -37,7 +37,7 @@ The backend is ComfyUI. Models from a Beta 1 installation remain under backend/m
 
 Remove / troubleshoot
 Run "Uninstall.exe" from this folder. App removal and data cleanup are separate. Unselected data and downloads outside the installation folder are kept. Removal works offline and will not interrupt running or queued generation jobs.
-Report bugs at https://github.com/rakkakiyuu/sd-studio/issues. Include the app version, OS and GPU driver, steps, expected and actual results, and the approximate time. For Android include the OS and APK versions. For generation include the model and task ID if available.
+Report bugs at https://github.com/rakkakiyuu/sd-studio-open/issues. Include the app version, OS and GPU driver, steps, expected and actual results, and the approximate time. For Android include the OS and APK versions. For generation include the model and task ID if available.
 Installation and removal logs are in installer/logs. For startup, check startup.log, launcher.log, or client.err.log in client/data/logs. For generation, check comfyui.log, guard.log, or generation-audit.jsonl in the same directory. If there is no log, include the exact error or a screenshot.
 Share the relevant excerpt after removing keys, pairing codes, private paths, prompts, and other personal information.
 Use Export logs in desktop settings to download a diagnostics ZIP. Review it before sharing.

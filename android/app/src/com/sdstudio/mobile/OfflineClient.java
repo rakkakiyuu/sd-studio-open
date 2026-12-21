@@ -202,7 +202,7 @@ final class OfflineClient {
     private void tick() {
         if (stopped || !paired() || !connected || galleryOperationActive()) return;
         try {
-            syncLoraStackSetting();
+            syncSettings();
             if (System.currentTimeMillis()-lastCatalog > 60000) {
                 for (String path : new String[]{"/api/settings","/api/resources","/api/controlnet","/api/poses"}) {
                     JSONObject data=remoteJson("GET",path,null);
@@ -439,14 +439,13 @@ final class OfflineClient {
                 if (path.equals("/api/settings")) {
                     if (paired() && connected) {
                         try {
-                            syncLoraStackSetting();
-                            syncQualityTagSettings();
+                            syncSettings();
                             gallery.cache(path,remoteJson("GET",path,null));
                         } catch (Exception e) { message=describe(e); }
                     }
                     return Result.json(settings());
                 }
-                if (path.equals("/api/version")) return Result.json(new JSONObject().put("ok",true).put("api",1).put("client","1.8.25").put("local",true));
+                if (path.equals("/api/version")) return Result.json(new JSONObject().put("ok",true).put("api",1).put("client",MainActivity.CLIENT_BUILD).put("public_version",MainActivity.SHELL_VERSION_NAME).put("local",true));
                 if (path.equals("/api/resources")) {
                     if ("1".equals(uri.getQueryParameter("force")) && paired() && connected) {
                         try {
@@ -458,9 +457,9 @@ final class OfflineClient {
                     if (cached==null) cached=new JSONObject("{\"checkpoints\":[],\"loras\":[],\"upscalers\":[],\"samplers\":[\"Euler a\"],\"schedulers\":[\"Automatic\"],\"defaults\":{}}");
                     return Result.json(applyLoraFavoriteOverrides(cached));
                 }
-                if (path.equals("/api/controlnet")) return cachedOr(path,"{\"ok\":true,\"available\":false}");
+                if (path.equals("/api/controlnet")) return remoteOrCached(path,target,"{\"ok\":true,\"available\":false}");
                 if (path.equals("/api/library/custom")) return Result.json(customLibrary.read(paired() && connected));
-                if (path.equals("/api/poses")) return cachedOr(path,"{\"poses\":[]}");
+                if (path.equals("/api/poses")) return remoteOrCached(path,target,"{\"poses\":[]}");
                 // 出图历史只从已连接电脑读取；离线图库和草稿独立保留。
                 if (path.equals("/api/jobs")) {
                     if (paired() && connected) {
@@ -586,62 +585,69 @@ final class OfflineClient {
         if(ids.length()>0)gallery.removeAll(ids);
     }
 
+    private static final String LOCAL_SETTINGS = "/local/settings";
+    private static final String[] SHARED = {"experimental_lora_stack", "quality_tags", "attention_preserve"};
+    private static final String[] PENDING = {"__lora_stack_pending", "__quality_tags_pending", "__attention_pending"};
+
+    private JSONObject pendingSettings() throws Exception {
+        JSONObject local = gallery.cached(LOCAL_SETTINGS);
+        JSONObject patch = new JSONObject();
+        if (local != null) {
+            for (int i = 0; i < SHARED.length; i++) {
+                if (local.optBoolean(PENDING[i]) && local.has(SHARED[i]))
+                    patch.put(SHARED[i], local.get(SHARED[i]));
+            }
+        }
+        return patch;
+    }
+
     private synchronized JSONObject writeSettings(JSONObject input) throws Exception {
-        JSONObject local=gallery.cached("/local/settings"); if (local==null) local=new JSONObject();
-        for (java.util.Iterator<String> keys=input.keys();keys.hasNext();) { String key=keys.next(); local.put(key,input.get(key)); }
-        if (input.has("experimental_lora_stack")) local.put("__lora_stack_pending",true);
-        if (input.has("quality_tags")) local.put("__quality_tags_pending",true);
-        gallery.cache("/local/settings",local);
+        JSONObject local = gallery.cached(LOCAL_SETTINGS);
+        if (local == null) local = new JSONObject();
+        for (int i = 0; i < SHARED.length; i++) {
+            if (input.has(SHARED[i])) {
+                local.put(SHARED[i], input.get(SHARED[i]));
+                local.put(PENDING[i], true);
+            }
+        }
+        gallery.cache(LOCAL_SETTINGS, local);
         if (paired() && connected) {
-            try { syncLoraStackSetting(); syncQualityTagSettings(); } catch (Exception e) { message=describe(e); }
+            try { syncSettings(); } catch (Exception e) { message = describe(e); }
         }
-        local=gallery.cached("/local/settings");
-        return new JSONObject().put("ok",true).put("settings",settings())
-                .put("pending_sync",local!=null && (local.optBoolean("__lora_stack_pending",false)
-                        || local.optBoolean("__quality_tags_pending",false)));
+        return new JSONObject().put("ok", true).put("settings", settings())
+                .put("pending_sync", pendingSettings().length() > 0);
     }
 
-    private synchronized void syncLoraStackSetting() throws Exception {
-        JSONObject local=gallery.cached("/local/settings");
-        if (local==null || !local.has("experimental_lora_stack")) return;
-        if (local.optBoolean("__lora_stack_pending",false)) {
-            JSONObject patch=new JSONObject().put("experimental_lora_stack",local.getBoolean("experimental_lora_stack"));
-            JSONObject result=remoteJson("POST","/api/settings",patch);
-            if (!result.optBoolean("ok") || !result.has("settings")) throw new Exception(UiText.t("LoRA 开关同步失败", "LoRA 設定の同期に失敗しました", "Failed to sync LoRA stack setting"));
-            gallery.cache("/api/settings",result.getJSONObject("settings"));
-        }
-        // 旧版本仅存本地的覆盖值不再遮住电脑上的共享设置。
-        local.remove("experimental_lora_stack");
-        local.remove("__lora_stack_pending");
-        gallery.cache("/local/settings",local);
-    }
-
-    private synchronized void syncQualityTagSettings() throws Exception {
-        JSONObject local=gallery.cached("/local/settings");
-        if (local==null || !local.has("quality_tags")) return;
-        if (local.optBoolean("__quality_tags_pending",false)) {
-            JSONObject patch=new JSONObject().put("quality_tags",local.getJSONArray("quality_tags"));
-            JSONObject result=remoteJson("POST","/api/settings",patch);
-            if (!result.optBoolean("ok") || !result.has("settings")) throw new Exception(UiText.t("品质标签同步失败", "品質タグの同期に失敗しました", "Failed to sync quality tags"));
-            gallery.cache("/api/settings",result.getJSONObject("settings"));
-        }
-        local.remove("quality_tags");
-        local.remove("__quality_tags_pending");
-        gallery.cache("/local/settings",local);
+    private synchronized void syncSettings() throws Exception {
+        JSONObject patch = pendingSettings();
+        if (patch.length() == 0) return;
+        JSONObject result = remoteJson("POST", "/api/settings", patch);
+        if (!result.optBoolean("ok") || result.optJSONObject("settings") == null)
+            throw new Exception(UiText.t("设置同步失败", "設定の同期に失敗しました", "Settings sync failed"));
+        gallery.cache("/api/settings", result.getJSONObject("settings"));
+        gallery.cache(LOCAL_SETTINGS, new JSONObject());
     }
 
     private synchronized JSONObject settings() throws Exception {
-        JSONObject data=gallery.cached("/api/settings"); if (data==null) data=new JSONObject();
-        JSONObject local=gallery.cached("/local/settings");
-        if (local!=null) for (java.util.Iterator<String> keys=local.keys();keys.hasNext();) {String key=keys.next(); data.put(key,local.get(key));}
-        data.remove("__lora_stack_pending");
-        data.remove("__quality_tags_pending");
+        JSONObject data = gallery.cached("/api/settings");
+        if (data == null) data = new JSONObject();
+        JSONObject patch = pendingSettings();
+        for (String key : SHARED) if (patch.has(key)) data.put(key, patch.get(key));
         return data;
     }
-    private Result cachedOr(String path, String fallback) throws Exception {
-        String text=gallery.cachedText(path);
-        return Result.json(new JSONObject(text==null ? fallback : text));
+
+    private Result remoteOrCached(String path, String target, String fallback) throws Exception {
+        if (paired() && connected) {
+            try {
+                JSONObject fresh = remoteJson("GET", target, null);
+                if (fresh.optBoolean("ok", true)) gallery.cache(path, fresh);
+                return Result.json(fresh);
+            } catch (Exception e) { message = describe(e); }
+        }
+        String text = gallery.cachedText(path);
+        return Result.json(new JSONObject(text == null ? fallback : text));
     }
+
     private JSONObject localStatus() throws Exception {
         JSONObject data=gallery.cached("/api/status"); if (data==null) data=new JSONObject();
         JSONObject server=data.optJSONObject("server"); if (server!=null) server.remove("boot");

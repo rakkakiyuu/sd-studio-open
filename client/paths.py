@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 import os
 # 保留旧插件通过 paths 导入常量的接口。
-from negative_prompts import (
+from negative_prompts import (  # noqa: F401 - public compatibility exports
     MODEL_DEFAULTS, NEGATIVE_ANIMA, NEGATIVE_GENERIC, NEGATIVE_MOSS, NEGATIVE_PONY,
     NEGATIVE_SD15, NEGATIVE_SDXL_ANIME, NOOBAI_NEGATIVE, TEXT_ARTIFACTS,
     LEGACY_AUTO_NEGATIVES, STOCK_NEGATIVE_UPGRADES, default_negative_for_model,
@@ -22,7 +22,8 @@ from negative_prompts import (
 )
 
 import detect
-from client_version import (API_VERSION, CLIENT_VERSION, PRODUCT_ID, PUBLIC_VERSION,
+from client_version import (  # noqa: F401 - public compatibility exports
+                            API_VERSION, CLIENT_VERSION, PRODUCT_ID, PUBLIC_VERSION,
                             RELEASE_CHANNEL, SHELL_MIN_VERSION)
 
 CLIENT_DIR = Path(__file__).resolve().parent

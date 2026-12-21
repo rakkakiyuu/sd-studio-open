@@ -42,6 +42,7 @@ import detect
 import engine
 import gallery
 import gallery_batch
+from gallery_operations import GalleryMaintenance, export_images
 import guard
 import jobs
 import generation_request
@@ -61,7 +62,8 @@ from paths import (A1111_CKPT_DIR, A1111_MODELS, API_VERSION, APP_DIST_DIR, BACK
                    MOBILE_PORT, SETTINGS_PATH,
                    IMAGES_DIR, OUT_DIR, POSES_DIR, SHELL_MIN_VERSION, THUMBS_DIR,
                    UPLOADS_DIR, WEB_DIR, ensure_dirs)
-from negative_prompts import default_negative_for_model, upgrade_negative
+import download_metadata
+from negative_prompts import upgrade_negative
 
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -220,9 +222,7 @@ def _write_quit_marker() -> None:
 _settings_lock = threading.RLock()
 WEB_LANGUAGE_PATH = DATA_DIR / "web-ui-language.txt"
 WEB_LANGUAGES = frozenset({"en", "ja", "zh"})
-_prune_state: dict = {}
-_gallery_scan_lock = threading.Lock()
-_import_state: dict = {"running": False, "done": False, "message": "", "result": None}
+_maintenance = GalleryMaintenance(gallery)
 
 # 不给子进程开控制台窗口（这个客户端本身跑在 pythonw 下，弹黑框很难看）
 _CREATE_NO_WINDOW = 0x08000000
@@ -365,27 +365,6 @@ def _inject_web_language(html_text: str, language: str | None = None) -> str:
         html_text,
         count=1,
     )
-
-
-# ---------------------------------------------------------------- 历史导入
-
-def _import_thread() -> None:
-    def on_progress(message: str, i: int, total: int) -> None:
-        _import_state.update({"message": f"{message} ({i}/{total})"})
-
-    try:
-        result = gallery.import_history(on_progress=on_progress)
-        _import_state.update({"running": False, "done": True, "message": "导入完成", "result": result})
-    except Exception as exc:                       # noqa: BLE001
-        _import_state.update({"running": False, "done": True, "message": f"导入失败：{exc}"})
-
-
-def start_import() -> dict:
-    if _import_state["running"]:
-        return {"ok": False, "reason": "正在导入"}
-    _import_state.update({"running": True, "done": False, "message": "准备中", "result": None})
-    threading.Thread(target=_import_thread, daemon=True, name="gallery-import").start()
-    return {"ok": True}
 
 
 # ---------------------------------------------------------------- SD 后端在哪
@@ -894,6 +873,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._mobile_gate(path):
                     return
 
+            # Dispatch only after the mobile authentication gate.
+            if method == "POST" and path in _JSON_ACTIONS:
+                return self._json(_JSON_ACTIONS[path](self._body()))
+
             if path in ("/", "/index.html"):
                 return self._index()
 
@@ -1014,7 +997,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._serve_app(path[len("/app/"):])
 
             if path == "/api/status" and method == "GET":
-                return self._json({**engine.status(), "import": _import_state,
+                return self._json({**engine.status(), "import": _maintenance.status(),
                                    "generation_reference": True,
                                    "comfy_ui": self._is_local() and resources.comfy_compat.enabled(),
                                    "gallery": gallery.stats(),
@@ -1098,23 +1081,11 @@ class Handler(BaseHTTPRequestHandler):
                     data = {**data, "anima": a1111.controlnet_info(family="anima")}
                 return self._json({"ok": True, **data})
 
-            if path == "/api/upload" and method == "POST":
-                return self._json(_handle_upload(self._body()))
-
             # ---- 姿势编辑器：骨架存成一个个 JSON，跟着客户端数据走 ----
             if path == "/api/poses" and method == "GET":
                 return self._json(_handle_pose_list())
 
-            if path == "/api/poses/save" and method == "POST":
-                return self._json(_handle_pose_save(self._body()))
-
-            if path == "/api/poses/delete" and method == "POST":
-                return self._json(_handle_pose_delete(self._body()))
-
             # 读姿势：跑在 A1111 那侧，慢的时候十几秒（前端会转圈等）
-            if path == "/api/pose/detect" and method == "POST":
-                return self._json(_handle_pose_detect(self._body()))
-
             if path.startswith("/uploads/") and method == "GET":
                 name = path[len("/uploads/"):]
                 if not name or ".." in name or "/" in name or "\\" in name:
@@ -1126,15 +1097,6 @@ class Handler(BaseHTTPRequestHandler):
                 download = "dl" in query
                 return self._file(target, download_name=name if download else None,
                                   cache="private, max-age=3600")
-
-            if path == "/api/models/family" and method == "POST":
-                return self._json(_save_model_family(self._body()))
-
-            if path == "/api/models/generation-preset" and method == "POST":
-                return self._json(_save_model_generation_preset(self._body()))
-
-            if path == "/api/models/negative" and method == "POST":
-                return self._json(_save_model_negative(self._body()))
 
             if path == "/api/models/delete" and method == "POST":
                 return self._json(_handle_checkpoint_delete(self._body()))
@@ -1154,9 +1116,6 @@ class Handler(BaseHTTPRequestHandler):
                 resources.invalidate()
                 return self._json({"ok": True, "sync": result,
                                    "resources": resources.snapshot(force=True)})
-
-            if path == "/api/loras/favorite" and method == "POST":
-                return self._json(_handle_lora_favorite(self._body()))
 
 
             if path == "/api/online/cover" and method == "GET":
@@ -1184,24 +1143,6 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/online/downloads" and method == "GET":
                 return self._json(_handle_download_list())
-
-            if path == "/api/online/download/cancel" and method == "POST":
-                return self._json(_handle_download_cancel(self._body()))
-
-            if path == "/api/online/download/reconnect" and method == "POST":
-                return self._json(_handle_download_reconnect(self._body()))
-
-            if path == "/api/online/download/retry" and method == "POST":
-                return self._json(_handle_download_retry(self._body()))
-
-            if path == "/api/online/download/dismiss" and method == "POST":
-                return self._json(_handle_download_dismiss(self._body()))
-
-            if path == "/api/loras/delete" and method == "POST":
-                return self._json(_handle_lora_delete(self._body()))
-
-            if path == "/api/loras/triggers" and method == "POST":
-                return self._json(_handle_lora_triggers(self._body()))
 
             if path == "/api/settings":
                 if method == "GET":
@@ -1295,8 +1236,8 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/import":
                 if method == "POST":
-                    return self._json(start_import())
-                return self._json(_import_state)
+                    return self._json(_maintenance.start_import())
+                return self._json(_maintenance.status())
 
             if path == "/api/prompt/analyze" and method == "POST":
                 body = self._body()
@@ -1306,21 +1247,6 @@ class Handler(BaseHTTPRequestHandler):
                     enabled=_attention_enabled(body, settings),
                     loras=_clean_loras(body.get("loras")),
                 ))
-
-            if path == "/api/generate" and method == "POST":
-                return self._json(_handle_generate(self._body()))
-
-            if path == "/api/img2img" and method == "POST":
-                return self._json(_handle_img2img(self._body()))
-
-            if path == "/api/inpaint" and method == "POST":
-                return self._json(_handle_inpaint(self._body()))
-
-            if path == "/api/hires" and method == "POST":
-                return self._json(_handle_hires(self._body()))
-
-            if path == "/api/loras/import" and method == "POST":
-                return self._json(_handle_lora_import(self._body()))
 
             if path == "/api/lora/cover" and method == "GET":
                 cover_lookup = resources.cover_original_file if query.get("original", [""])[0] == "1" else resources.cover_file
@@ -1334,9 +1260,6 @@ class Handler(BaseHTTPRequestHandler):
                 if target is None:
                     return self._error("这个底模还没有封面", 404)
                 return self._file(target, cache=IMAGE_CACHE)
-
-            if path == "/api/lora/cover" and method == "POST":
-                return self._json(_handle_lora_cover(self._body()))
 
             if path == "/api/jobs" and method == "GET":
                 return self._json({"jobs": jobs.list_jobs(available_only=True), "queue": jobs.safety_status(),
@@ -1379,20 +1302,7 @@ class Handler(BaseHTTPRequestHandler):
                     limit=int(query.get("limit", ["100"])[0])))
 
             if path == "/api/gallery" and method == "GET":
-                if _gallery_scan_lock.acquire(blocking=False):
-                    try:
-                        now = time.monotonic()
-                        if now - _prune_state.get("import", -10) > 2:
-                            gallery.import_comfy_workspace()
-                            _prune_state["import"] = now
-                        if now - _prune_state.get("at", -60) > 30:
-                            _prune_state["at"] = now
-                            try:
-                                gallery.prune_missing()
-                            except Exception:
-                                traceback.print_exc()
-                    finally:
-                        _gallery_scan_lock.release()
+                _maintenance.scan()
                 return self._json(gallery.list_images(
                     query=query.get("query", [""])[0],
                     favorite=query.get("favorite", ["0"])[0] == "1",
@@ -1402,9 +1312,6 @@ class Handler(BaseHTTPRequestHandler):
                     offset=int(query.get("offset", ["0"])[0]),
                     grouped=query.get("grouped", ["0"])[0] == "1",
                 ))
-
-            if path == "/api/gallery/batch" and method == "POST":
-                return self._json(_handle_batch(self._body()))
 
             if path == "/api/gallery/batch/status" and method == "GET":
                 return self._json(_gallery_deletions.status(query.get("id", [""])[0]))
@@ -1428,7 +1335,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(_handle_custom_library(self._body()))
 
             if path == "/api/gallery/export" and method == "POST":
-                return self._json(_handle_export(self._body()))
+                return self._json(export_images(_batch_ids(self._body()), gallery.get_image, EXPORT_DIR))
 
             match_export = re.fullmatch(r"/api/export/([A-Za-z0-9_.\-]+)", path)
             if match_export and method == "GET":
@@ -2894,14 +2801,14 @@ def _verify_weight_file(path: Path, expected_size: int = 0,
     looks_like_text_payload = head.lstrip()[:1] in (b"<", b"{")
     is_safetensors = path.name.lower().endswith((".safetensors", ".safetensors.part"))
     if not is_safetensors and looks_like_text_payload:
-        raise RuntimeError("下到的是网页/JSON（多半是需要登录，或者这个模型不让下载），不是模型文件")
+        raise RuntimeError("下到的是网页/JSON（多半是需要登录，或者这个模型不让下载），不是模型文件") from None
     if is_safetensors:
         (header_len,) = struct.unpack("<Q", head[:8])
         if not 0 < header_len < 100_000_000:
             if looks_like_text_payload:
                 raise RuntimeError(
-                    "下到的是网页/JSON（多半是需要登录，或者这个模型不让下载），不是模型文件")
-            raise RuntimeError("下到的文件不是有效的 safetensors（文件头不对）")
+                    "下到的是网页/JSON（多半是需要登录，或者这个模型不让下载），不是模型文件") from None
+            raise RuntimeError("下到的文件不是有效的 safetensors（文件头不对）") from None
         try:
             with open(path, "rb") as handle:
                 handle.read(8)
@@ -2909,10 +2816,10 @@ def _verify_weight_file(path: Path, expected_size: int = 0,
         except (OSError, ValueError, UnicodeDecodeError):
             if looks_like_text_payload:
                 raise RuntimeError(
-                    "下到的是网页/JSON（多半是需要登录，或者这个模型不让下载），不是模型文件")
-            raise RuntimeError("下到的文件不是有效的 safetensors（头部读不出来）")
+                    "下到的是网页/JSON（多半是需要登录，或者这个模型不让下载），不是模型文件") from None
+            raise RuntimeError("下到的文件不是有效的 safetensors（头部读不出来）") from None
         if not isinstance(header, dict) or not header:
-            raise RuntimeError("下到的文件不是有效的 safetensors（头部是空的）")
+            raise RuntimeError("下到的文件不是有效的 safetensors（头部是空的）") from None
     expected_sha256 = str(expected_sha256 or "").strip().upper()
     if expected_sha256:
         digest = hashlib.sha256()
@@ -3119,54 +3026,9 @@ def _download_worker(task_id: str, url: str, target_dir: Path, base_name: str,
                     path = _reserve_download_locked(state, final_dir / path.name)
                     state["_final_path"] = path
         _install_verified_download(state, tmp, path, actual_size)
-        # 把 Civitai 的元数据存一份在旁边（约定俗成的 <文件>.civitai.info），
-        # 触发词、底模、description、原页面都能从这里读到，不用再去猜训练标注
-        if meta:
-            try:
-                info = dict(meta)
-                info["file"] = path.name
-                info["installed_at"] = datetime.now().isoformat(timespec="seconds")
-                path.with_suffix(path.suffix + ".civitai.info").write_text(
-                    json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
-            except OSError as exc:
-                state["meta_error"] = f"{type(exc).__name__}: {exc}"
-            # 规范分组旁车只属于 LoRA；底模使用 .civitai.info，不生成无意义的分组缓存。
-            if str(meta.get("kind") or "").casefold() in {"lora", "locon", "lycoris"}:
-                try:
-                    payload = resources.write_download_groups(path, meta)
-                    state["groups"] = {
-                        "base_triggers": payload.get("base_triggers") or [],
-                        "outfit_count": len(payload.get("outfits") or []),
-                        "status": payload.get("status") or "",
-                        "label_source": payload.get("label_source") or "",
-                        "sidecar": str(resources.group_sidecar_path(path)),
-                    }
-                    resources.invalidate()
-                except Exception as exc:           # noqa: BLE001 - 不影响权重本身
-                    state["group_error"] = f"{type(exc).__name__}: {exc}"
-            elif str(meta.get("kind") or "").casefold() == "checkpoint":
-                try:
-                    base_model = str(meta.get("baseModel") or "")
-                    title = str(meta.get("name") or "")
-                    family = resources.family_from_base(base_model)
-                    auto_neg = default_negative_for_model(
-                        path.name, family=family, base_model=base_model, title=title,
-                    )
-                    def _seed_negative(data):
-                        prompts = dict(data.get("model_negative_prompts") or {})
-                        current = prompts.get(path.name)
-                        if path.name not in prompts or (isinstance(current, str) and current.strip() in LEGACY_AUTO_NEGATIVES):
-                            prompts[path.name] = auto_neg
-                        return {"model_negative_prompts": prompts}
-                    settings_store.update(SETTINGS_PATH, DEFAULT_SETTINGS, _seed_negative)
-                    resources.invalidate()
-                except Exception:                  # noqa: BLE001 - 不影响底模下载完成
-                    pass
-            # 顺带把来源给的预览图存成本地封面，下完就能在图库里认出它是哪个
-            cover = _save_source_cover(path, meta)
-            if cover:
-                state["cover"] = cover
+        extras = download_metadata.record(path, meta, _save_source_cover) if meta else {}
         with _downloads_lock:
+            state.update(extras)
             state.update({"status": "done", "percent": 100, "done": actual_size,
                           "total": expected_size or total or actual_size,
                            "path": str(path), "finished_at": time.time(),
@@ -3253,7 +3115,6 @@ def _handle_online_download(body: dict) -> dict:
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
     name = _safe_filename(str(body.get("name") or ""), f"model_{version_id}")
-    base_name = name
     try:
         target_dir = _model_download_dir(
             kind, settings, name=name, base_model=str(body.get("base") or ""),
@@ -3966,42 +3827,7 @@ def _handle_batch(body: dict) -> dict:
     return {"ok": False, "error": f"不认识的操作：{action}"}
 
 
-def _handle_export(body: dict) -> dict:
-    """把选中的原图打成一个 zip（放到 data\\exports\\，再让前端去下载）。"""
-    ids = _batch_ids(body)
-    if not ids:
-        return {"ok": False, "error": "没有选中任何图片"}
-    rows = []
-    for image_id in ids:
-        row = gallery.get_image(image_id)
-        if row and Path(row["path"]).exists():
-            rows.append(row)
-    if not rows:
-        return {"ok": False, "error": "选中的图都不在了"}
 
-    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-    # 顺手清掉一天前的旧导出，免得越堆越多
-    cutoff = time.time() - 86400
-    for old in EXPORT_DIR.glob("*.zip"):
-        try:
-            if old.stat().st_mtime < cutoff:
-                old.unlink()
-        except OSError:
-            continue
-
-    name = f"sd-gallery-{datetime.now():%Y%m%d_%H%M%S}.zip"
-    target = EXPORT_DIR / name
-    used: set[str] = set()
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as bundle:
-        for row in rows:
-            source = Path(row["path"])
-            arc = source.name
-            if arc in used:                    # 同名就加上 id，别互相覆盖
-                arc = f"{source.stem}_{row['id']}{source.suffix}"
-            used.add(arc)
-            bundle.write(source, arcname=arc)
-    return {"ok": True, "file": name, "count": len(rows),
-            "size_mb": round(target.stat().st_size / 1024 ** 2, 1)}
 
 
 def _request_negative(body, settings, model):
@@ -4932,6 +4758,32 @@ def _handle_lora_import(body: dict) -> dict:
         "webui_refreshed": refreshed,
         "resources": resources.snapshot(force=True),
     }
+
+
+# Only simple JSON actions belong here. Keep endpoint-specific checks inline.
+_JSON_ACTIONS = {
+    "/api/gallery/batch": _handle_batch,
+    "/api/generate": _handle_generate,
+    "/api/hires": _handle_hires,
+    "/api/img2img": _handle_img2img,
+    "/api/inpaint": _handle_inpaint,
+    "/api/lora/cover": _handle_lora_cover,
+    "/api/loras/delete": _handle_lora_delete,
+    "/api/loras/favorite": _handle_lora_favorite,
+    "/api/loras/import": _handle_lora_import,
+    "/api/loras/triggers": _handle_lora_triggers,
+    "/api/models/family": _save_model_family,
+    "/api/models/generation-preset": _save_model_generation_preset,
+    "/api/models/negative": _save_model_negative,
+    "/api/online/download/cancel": _handle_download_cancel,
+    "/api/online/download/dismiss": _handle_download_dismiss,
+    "/api/online/download/reconnect": _handle_download_reconnect,
+    "/api/online/download/retry": _handle_download_retry,
+    "/api/pose/detect": _handle_pose_detect,
+    "/api/poses/delete": _handle_pose_delete,
+    "/api/poses/save": _handle_pose_save,
+    "/api/upload": _handle_upload,
+}
 
 
 class Server(ThreadingHTTPServer):
