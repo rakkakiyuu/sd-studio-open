@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 1.0.4 (2026-12-23)
 
+- Filter reference images by favorites, reuse gallery thumbnails and avoid redrawing unchanged queues.
+- Guard against accidental repeat submissions and align the feedback link with other settings rows.
 - Improve Japanese labels and simplify mobile section dividers without changing English tags or insertion order.
 - Improve contrast for selected tabs in light mode and remove internal review counters from the library.
 - Restore optional model downloads and switch both Windows extraction stages to the public-domain LZMA SDK.

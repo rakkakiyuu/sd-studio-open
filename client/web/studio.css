@@ -559,7 +559,9 @@ html.mobile .modal-side { background: #fff; }
 .reference-picker-body { position: relative; width: min(1080px, calc(100vw - 48px));
   height: min(820px, calc(100dvh - 48px)); background: var(--panel); color: var(--text); border-radius: 12px;
   display: flex; flex-direction: column; padding: 20px; gap: 16px; overflow: hidden; }
-.reference-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reference-picker-head .reference-favorites { margin-inline-start: auto; }
+.reference-picker-head .reference-favorites[aria-pressed="true"] { background: #6941af; color: white; }
+.reference-picker-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .reference-picker-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .reference-picker .i2i-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   grid-auto-rows: max-content; align-content: start; gap: 10px; flex: 1 1 auto; min-height: 0;
@@ -707,6 +709,7 @@ html.mobile[data-workspace="functions"][data-editor] main > .editor-breadcrumb {
   width: 100%; min-height: 56px; padding: 14px 16px; margin: 0; background: transparent; border: 0;
   border-top: 1px solid #efecf3; border-radius: 0; text-align: left; color: var(--text);
   font-size: 14px; font-weight: 450; line-height: 1.45; overflow-wrap: anywhere; box-shadow: none; }
+.settings-list a.settings-row:any-link { text-decoration: none; }
 .settings-list .settings-row:first-child { border-top: 0; }
 .settings-list .settings-row > * { min-width: 0; }
 .settings-list button.settings-row { white-space: normal; }

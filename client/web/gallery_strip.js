@@ -11,6 +11,7 @@
     if (!strip || !more) return null;
 
     const state = {
+      favorites: false,
       items: [],
       byId: new Map(),
       offset: 0,
@@ -20,8 +21,8 @@
       selectedId: null,
       generation: 0,
     };
-    const fetchPage = opts.fetchPage || ((offset) =>
-      api(`/api/gallery?limit=${PAGE}&offset=${offset}`));
+    const fetchPage = opts.fetchPage || ((offset, limit, favorites) =>
+      api(`/api/gallery?limit=${limit}&offset=${offset}&favorite=${favorites ? 1 : 0}`));
     const esc = opts.escape || ((text) => escapeHtml(text));
     const pageSize = Math.max(1, Number(opts.pageSize) || PAGE);
     let picker = null;
@@ -47,7 +48,17 @@
       const back = document.createElement("button"); back.type = "button";
       back.setAttribute("data-reference-picker-close", "");
       back.textContent = "返回编辑"; back.addEventListener("click", closePicker);
-      head.append(title, back);
+      const filter = document.createElement("button");
+      filter.type = "button";
+      filter.className = "reference-favorites";
+      filter.textContent = "只看收藏";
+      filter.setAttribute("aria-pressed", "false");
+      filter.addEventListener("click", () => {
+        state.favorites = !state.favorites;
+        filter.setAttribute("aria-pressed", String(state.favorites));
+        refresh();
+      });
+      head.append(title, filter, back);
       const foot = more.closest(".strip-foot");
       body.append(head, strip);
       strip.hidden = false;
@@ -62,24 +73,28 @@
       return state.selectedId == null ? null : state.byId.get(state.selectedId) || null;
     }
 
-    function render() {
-      strip.innerHTML = state.items.map((item) =>
+    function appendPage(items) {
+      if (!items.length) return;
+      strip.insertAdjacentHTML("beforeend", items.map((item) =>
         `<button type="button" class="i2i-thumb${Number(item.id) === Number(state.selectedId) ? " on" : ""}" `
         + `data-id="${Number(item.id)}" title="#${Number(item.id)}">`
-        + `<img src="/api/thumb/${Number(item.id)}" loading="lazy" alt="" `
-        + `onerror="this.closest('button').remove()"></button>`).join("");
-      strip.querySelectorAll(".i2i-thumb").forEach((button) => {
-        button.addEventListener("click", () => {
-          const id = Number(button.dataset.id);
-          state.selectedId = id;
-          render();
-          const item = state.byId.get(id);
-          if (item && typeof opts.onPick === "function") {
-            opts.onPick(item);
-            closePicker();
-          }
-        });
-      });
+        + `<img src="/api/thumb/${Number(item.id)}" loading="lazy" decoding="async" alt="" `
+        + `onerror="this.closest('button').remove()"></button>`).join(""));
+    }
+
+    strip.addEventListener("click", (event) => {
+      const button = event.target.closest(".i2i-thumb");
+      if (!button) return;
+      const item = state.byId.get(Number(button.dataset.id));
+      if (!item) return;
+      setSelected(item.id);
+      if (typeof opts.onPick === "function") {
+        opts.onPick(item);
+        closePicker();
+      }
+    });
+
+    function render() {
       const loaded = state.items.length;
       const total = state.total == null ? null : Number(state.total);
       if (status) {
@@ -108,20 +123,22 @@
       state.error = "";
       render();
       try {
-        const data = await fetchPage(state.offset, pageSize);
+        const data = await fetchPage(state.offset, pageSize, state.favorites);
         if (generation !== state.generation) return;
         const incoming = (Array.isArray(data?.items) ? data.items : [])
           .filter((item) => item && Number.isFinite(Number(item.id)));
         // Advance offset by the actual number of items returned by the server, even when all are duplicates, to avoid an infinite loop.
         state.offset += incoming.length;
         if (data && Number.isFinite(Number(data.total))) state.total = Number(data.total);
+        const start = state.items.length;
         incoming.forEach((item) => {
           const id = Number(item.id);
           if (!state.byId.has(id)) {
             state.byId.set(id, { ...item, id });
-            state.items.push({ ...item, id });
+            state.items.push(state.byId.get(id));
           }
         });
+        appendPage(state.items.slice(start));
         if (!incoming.length && state.total != null && state.items.length < state.total) {
           state.error = "服务端没有返回新图片，请重试";
         }
@@ -138,31 +155,19 @@
     }
 
     function reset() {
-      state.generation += 1;
-      state.items = [];
-      state.byId.clear();
-      state.offset = 0;
-      state.total = null;
-      state.loading = false;
-      state.error = "";
       state.selectedId = null;
-      strip.scrollTop = 0;
-      render();
-      return loadMore();
+      return refresh();
     }
 
     function refresh() {
-      const keepSelected = state.selectedId;
       state.generation += 1;
       state.items = [];
       state.byId.clear();
       state.offset = 0;
       state.total = null;
       state.loading = false;
-      state.error = "";
-      state.selectedId = keepSelected;
+      strip.replaceChildren();
       strip.scrollTop = 0;
-      render();
       return loadMore();
     }
 
@@ -173,7 +178,8 @@
 
     function setSelected(id) {
       state.selectedId = id == null ? null : Number(id);
-      render();
+      strip.querySelector(".on")?.classList.remove("on");
+      if (state.selectedId != null) strip.querySelector(`[data-id="${state.selectedId}"]`)?.classList.add("on");
     }
 
     more.addEventListener("click", () => loadMore());

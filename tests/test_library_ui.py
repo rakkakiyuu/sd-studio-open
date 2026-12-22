@@ -22,7 +22,7 @@ def main():
     modal = modal.replace('id="libModal" hidden', 'id="libModal"')
     files = re.findall('src="/static/([^"]+.js)"', index)
     scripts = []
-    for name in files[files.index("library_labels.js"):files.index("app.js")+1]:
+    for name in files[files.index("library_labels.js"):files.index("app.js")+1] + ["gallery_strip.js"]:
         content = (WEB / name).read_text("utf-8")
         if name == "app.js":
             content = content.rstrip().removesuffix("init();")
@@ -196,6 +196,43 @@ CHECKS = r"""
   picked.innerHTML='<div class="lib-picked-row custom-group"><span class="lp-en">tag</span><span class="lp-jp">meaning</span><span class="lp-cat">Custom combination 123456/123456</span><span class="lp-actions"><button>x</button></span></div>';
   check(picked.scrollWidth<=picked.clientWidth+1,'picked overflow');
   check(picked.querySelector('.lp-en').clientWidth>30,'picked text squeezed');
+  document.body.insertAdjacentHTML("beforeend", '<div class="settings-list"><a href="#" class="settings-row">Feedback</a></div><div id="strip" class="i2i-strip"></div><button id="more"></button>');
+  check(getComputedStyle(document.querySelector("a.settings-row")).textDecorationLine === "none", "feedback underline");
+  let stale, pickedId;
+  const gallery = SDGalleryStrip.create({stripId:"strip",moreId:"more",pickerTitle:"Choose a reference image",
+    onPick:item=>pickedId=item.id, fetchPage:(offset,limit,fav)=>fav
+      ? {items:[{id:offset+8}],total:2} : new Promise(resolve=>stale=resolve)});
+  const pending = gallery.open();
+  const filter = document.querySelector(".reference-favorites");
+  filter.click();
+  await Promise.resolve();
+  const first = $("strip").firstElementChild;
+  stale({items:[{id:1}],total:1});
+  await pending;
+  await gallery.loadMore();
+  check(filter.getAttribute("aria-pressed")==="true" && gallery.state.items.map(i=>i.id).join()==="8,9","favorite pages");
+  check(first && first === $("strip").firstElementChild, "thumbnail replaced");
+  check(filter.parentNode.scrollWidth<=filter.parentNode.clientWidth+1, "picker overflow");
+  first.click();
+  check(pickedId===8,"pick favorite");
+  for (const id of ["model","btnGenerate","seed"]) if (!$(id)) {
+    const el=document.createElement("input"); el.id=id; document.body.append(el);
+  }
+  $("btnGenerate").disabled=false;
+  $("prompt").value="hoodie";
+  S.status={webui:{api_alive:true}};
+  mobileLorasReady=()=>true;
+  flushModelGenerationPreset=async()=>{};
+  generationSnapshot=()=>({prompt:"hoodie"});
+  trackGenerationJob=refreshJobs=toast=()=>{};
+  let posts=0;
+  api=async()=>({ok:true,job:{id:++posts,title:"test"}});
+  await Promise.all([generate(),generate()]);
+  await generate();
+  check(posts===1,"duplicate generation");
+  S.nextGenerationAt=0;
+  await generate();
+  check(posts===2,"later generation blocked");
   parent.postMessage({width:innerWidth,lang,ms,counts,signature,signatureCount,ok:!errors.length,errors:[...new Set(errors)],value},'*');
 })().catch(e=>parent.postMessage({error:String(e),trace:e.stack.slice(0,240)},'*'));
 """

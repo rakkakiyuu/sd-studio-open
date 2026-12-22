@@ -8,6 +8,8 @@
 
 ## Download and support
 
+Version 1.0.4 adds a **Favorites only** filter to both reference image pickers and guards against rapid repeat submissions. See the [changelog](CHANGELOG.md) for library and interface updates.
+
 [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md) · [Third-party materials](Licenses/THIRD-PARTY.md) · [Release procedure](RELEASING.md)
 
 Windows Setup is unsigned. Download only from the official release page.

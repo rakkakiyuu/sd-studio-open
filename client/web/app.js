@@ -4203,7 +4203,7 @@ function onModelChange(event) {
 /* Generation. */
 
 async function generate() {
-  if (S.generationSubmitting || $("btnGenerate").disabled) return;
+  if (performance.now() < S.nextGenerationAt || S.generationSubmitting || $("btnGenerate").disabled) return;
   if (!mobileLorasReady()) return;
   const prompt = $("prompt").value.trim();
   if (!prompt) return toast("先写提示词", "err");
@@ -4226,6 +4226,7 @@ async function generate() {
     }
     const res = await api("/api/generate", { method: "POST", body: JSON.stringify(body) });
     if (!res.ok) return toast(uiError(res), "err");
+    S.nextGenerationAt = performance.now() + 650;
     trackGenerationJob(res.job?.mode || (body.reference_image ? "img2img" : "txt2img"), res.job?.id);
     toast(`已排队：${res.job.title}`, "ok");
     $("seed").value = -1;              // Reset the random seed after use to avoid regenerating the same image next time.
@@ -4390,6 +4391,7 @@ async function refreshJobs() {
   }
 }
 
+let lastJobsMarkup;
 function renderJobs() {
   const guard = $("queueGuard");
   if (guard) {
@@ -4401,7 +4403,7 @@ function renderJobs() {
   const activeJobs = S.jobs
     .filter(job => job.status === "queued" || job.status === "running")
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  $("jobs").innerHTML = activeJobs.map((j) => `
+  const markup = activeJobs.map((j) => `
     <div class="job ${j.status}">
       <span class="tag">${escapeHtml(uiText(label[j.status] || j.status))}</span>
       <span class="title">${escapeHtml(j.title)}</span>
@@ -4410,6 +4412,9 @@ function renderJobs() {
       ${["queued", "running"].includes(j.status)
         ? `<button class="ghost small" data-cancel="${j.id}">取消</button>` : ""}
     </div>`).join("");
+  if (markup === lastJobsMarkup) return;
+  $("jobs").innerHTML = markup;
+  lastJobsMarkup = markup;
   $("jobs").querySelectorAll("[data-cancel]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const res = await api(`/api/jobs/${btn.dataset.cancel}/cancel`, { method: "POST" });
@@ -7795,7 +7800,10 @@ function bindEvents() {
   $("btnDelete").addEventListener("click", deleteCurrentImage);
 
   $("prompt").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) generate();
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (!e.repeat && !e.isComposing) generate();
+    }
   });
   [["i2iAttention", "i2iAttentionDetail"], ["rpAttention", "rpAttentionDetail"]]
     .forEach(([summaryId, detailId]) => {

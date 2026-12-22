@@ -56,6 +56,8 @@ if ($draft -notmatch '^[0-9]+$') { throw 'Check draft ID' }
 gh workflow run studio.yml -R $repo --ref main -f "draft_id=$draft"
 ```
 
+Only the isolated fetch and stage jobs have write permission, required for draft access. Neither checks out source. The Windows build retains read access.
+
 The manual run checks the release certificate and compares every APK payload
 entry against a fresh build. It verifies Setup, guides and ZIP contents. A
 separate job without source checkout can add the ZIP to the draft. No workflow

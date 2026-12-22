@@ -753,13 +753,14 @@
 
   let modelReady = false;
   let submitting = false;
+  let nextSubmitAt = 0;
   function refreshAvailability(ready = modelReady) {
     modelReady = ready;
     if (el("rpGo")) el("rpGo").disabled = !modelReady || submitting;
   }
 
   async function submit() {
-    if (el("rpGo")?.disabled) return;
+    if (performance.now() < nextSubmitAt || el("rpGo")?.disabled) return;
     if (typeof mobileLorasReady === "function" && !mobileLorasReady()) return;
     if (!state.image || !state.source) return say("先选一张底图", "err");
     const source = state.source;
@@ -825,6 +826,7 @@
         if (result.error_params) err.params = result.error_params;
         throw err;
       }
+      nextSubmitAt = performance.now() + 650;
       if (typeof trackGenerationJob === "function") trackGenerationJob("inpaint", result.job?.id);
       if (typeof refreshJobs === "function") refreshJobs().catch(() => {});
       say("已排进队列，完成后会出现在图库里", "ok");
