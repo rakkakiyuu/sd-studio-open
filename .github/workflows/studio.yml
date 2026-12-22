@@ -27,9 +27,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'
+      - name: Install image test dependency
+        shell: pwsh
+        run: |
+          'Pillow==13.0.0 --hash=sha256:9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42' | Set-Content "$env:RUNNER_TEMP/test.txt"
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r "$env:RUNNER_TEMP/test.txt"
       - name: Select Android SDK 34
         shell: pwsh
         run: |
