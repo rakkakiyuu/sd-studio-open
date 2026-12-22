@@ -6,7 +6,7 @@
 
 ## Download and support
 
-Download the **SD-Studio-1.0.1.zip** asset from [Releases](https://github.com/rakkakiyuu/sd-studio-open/releases/latest).
+Download [SD-Studio-1.0.2.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.2/SD-Studio-1.0.2.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
 The GitHub-generated source archives do not contain the installer or APK.
 
 - Windows: run Setup to install or update the existing installation. Setup downloads the portable backend and any models you select. Back up your personal data before upgrading. The installer does not have an Authenticode signature.
@@ -15,6 +15,10 @@ The GitHub-generated source archives do not contain the installer or APK.
 - [Feature requests](https://github.com/rakkakiyuu/sd-studio-open/issues/new?template=feature_request.yml) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 Public source history starts at v1.0.0. Earlier development notes in the changelog are retained for context.
+
+## Combining clothing tags
+
+Choose **Combine** next to a clothing tag in the prompt library, select modifiers and review the preview. Scroll long previews to see the full tag. **Insert combination** adds a single tag to the current prompt. Cancel discards the draft. Selecting a normal entry still inserts that entry directly.
 
 ## Features
 
@@ -62,7 +66,7 @@ sd-studio/
    wscript.exe "Launch SD Studio.vbs"
    ```
 
-## Build 1.0.1
+## Build 1.0.2
 
 Build Android first with JDK 17, Android SDK and a private signing keystore (use your own for development).
 Set SD_STUDIO_SIGNING_PASS in the build environment. The Windows online installer
@@ -71,7 +75,7 @@ uses .NET Framework C# and 7-Zip 26.02 (7z.exe and 7z.dll). ComfyUI downloads at
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.1-Setup.exe" --zip-out "<output>/SD-Studio-1.0.1.zip"
+python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.2-Setup.exe" --zip-out "<output>/SD-Studio-1.0.2.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition

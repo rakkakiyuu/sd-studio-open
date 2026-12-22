@@ -1,0 +1,181 @@
+"""Run with Python and Chrome. Use a disposable directory, never a live profile."""
+import argparse
+import json
+from pathlib import Path
+import re
+import os
+import subprocess
+import tempfile
+
+WEB = Path(__file__).resolve().parents[1] / "client/web"
+CASES = [(320, "en"), (360, "ja"), (390, "zh"), (600, "en"), (900, "zh"), (1366, "en")]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--chrome", default=os.environ.get("CHROME_PATH", r"C:\Program Files\Google\Chrome\Application\chrome.exe"))
+    args = parser.parse_args()
+    work = Path(tempfile.mkdtemp(dir=args.work)).resolve()
+    index = (WEB / "index.html").read_text("utf-8")
+    modal = index[index.index('<div class="modal" id="libModal"'):].split("<!--")[0]
+    modal = modal.replace('id="libModal" hidden', 'id="libModal"')
+    files = re.findall('src="/static/([^"]+.js)"', index)
+    scripts = []
+    for name in files[files.index("library_labels.js"):files.index("app.js")+1]:
+        content = (WEB / name).read_text("utf-8")
+        if name == "app.js":
+            content = content.rstrip().removesuffix("init();")
+        (work / name).write_text(content, "utf-8")
+        scripts.append(f'<script src="{name}"></script>')
+    data = {name: json.loads((WEB / name).read_text("utf-8")) for name in
+            ["prompt_library.json", "prompt_library_extra.json", "prompt_modifiers.json",
+             "library_community_labels.json"]}
+    (work / "fixtures.js").write_text("const fixtures=" + json.dumps(data) +
+        ";\nwindow.fetch=async url=>({ok:true,json:()=>fixtures[url.split('/').pop()]});", "utf-8")
+    css = "\n".join((WEB / name).read_text("utf-8") for name in ("style.css", "studio.css"))
+    child = ('<!DOCTYPE html><meta charset="utf-8"><style>' + css +
+             '*{animation:none!important;transition:none!important}</style><div id="toasts"></div><textarea id="prompt"></textarea>' +
+             modal + '<script src="fixtures.js"></script>' + ''.join(scripts) +
+             '<script src="checks.js"></script>')
+    (work / "child.html").write_text(child, "utf-8")
+    (work / "checks.js").write_text(CHECKS, "utf-8")
+    page = """<!DOCTYPE html><pre id="results"></pre><script>
+    addEventListener('message',e=>document.querySelector('pre').textContent+=JSON.stringify(e.data)+'\\n');
+    </script>""" + "".join(f'<iframe width="{w}" height="800" src="child.html?{lang}"></iframe>'
+                           for w, lang in CASES)
+    (work / "test.html").write_text(page, "utf-8")
+    result = subprocess.run([args.chrome, "--headless", "--disable-gpu", "--no-first-run",
+        "--disable-background-networking", "--disable-extensions", "--no-default-browser-check",
+        f"--user-data-dir={work / 'profile'}", "--virtual-time-budget=6000", "--dump-dom",
+        (work / "test.html").as_uri()], capture_output=True, timeout=60, check=True)
+    text = result.stdout.decode("utf-8")
+    lines = text.split('<pre id="results">')[1].split('</pre>')[0].splitlines()
+    for line in lines:
+        print(line)
+    values = [json.loads(line) for line in lines]
+    if sorted((v.get("width", 0), v.get("lang", "")) for v in values) != sorted(CASES) or not all(v.get("ok") for v in values):
+        raise SystemExit(1)
+
+
+CHECKS = r"""
+(async () => {
+  const lang = location.search.slice(1);
+  const errors = [];
+  const check = (ok, msg) => { if (!ok) errors.push(msg); };
+  const mobile = innerWidth < 768;
+  document.documentElement.className = mobile ? 'mobile local-shell theme-light' : '';
+  const labels = {
+    en: ['Compound tag','Insert combination','Cancel combination','Collapse'],
+    ja: ['複合タグ','組み合わせを追加','組み合わせを解除','折りたたむ']
+  }[lang];
+  await loadLibraryData();
+  S.libraryTarget = 'prompt';
+  S.libPage = 1;
+  S.libSel[1] = '';
+  S.libQuery = 'hoodie';
+  bindLibraryNavigation();
+  renderLibrary();
+  const row = Array.from(document.querySelectorAll('.lib-row')).find(r=>r.dataset.en==='hoodie');
+  row.querySelector('[data-combine]').click();
+  const box = $('libModsBody');
+  const chip = en => box.querySelector('[data-mod="'+en+'"]');
+  const head = document.querySelector('.lib-mods-head');
+  const buttons = [...head.querySelectorAll('button')];
+  function translate() {
+    if (labels) [head.querySelector('b'), ...buttons].forEach((el,i)=>el.textContent=labels[i]);
+  }
+  function geometry() {
+    const rect = head.getBoundingClientRect();
+    return buttons.map(b=>{
+      const r=b.getBoundingClientRect();
+      check(r.left >= rect.left-1 && r.right <= rect.right+1 && b.scrollWidth<=b.clientWidth+1,'clipped');
+      return [r.x, r.y-rect.y, r.width, r.height].map(Math.round);
+    });
+  }
+  translate();
+  const before=JSON.stringify(geometry());
+  const initial = [...box.querySelectorAll('[data-mod]')];
+  const layout = () => [...box.querySelectorAll('[data-mod]')].map(b=>[b.offsetLeft,b.offsetTop,b.offsetWidth]);
+  const grid = JSON.stringify(layout());
+  const picks=['white','floral print','silk','pleated','lace-trimmed'];
+  for (const en of picks) {
+    chip(en).click();
+    translate();
+    check(before===JSON.stringify(geometry()),'actions moved');
+    check(grid===JSON.stringify(layout()),'chips moved');
+    check(chip(en).classList.contains('active'),'selection lost');
+  }
+  check(initial.every(b=>b.isConnected),'rebuilt');
+  check(!$('btnComboInsert').disabled && !$('prompt').value,'draft');
+  const value=comboText('hoodie');
+  check($('libModsNow').textContent.includes(value),'preview');
+  check(head.scrollWidth<=head.clientWidth+1,'overflow');
+  check(value === 'pleated lace-trimmed white floral print silk hoodie', 'modifier order');
+  const expanded = $('libModsNow');
+  check(expanded.scrollWidth <= expanded.clientWidth + 1,'preview overflow');
+  const active = chip('white');
+  active.focus({preventScroll:true});
+  active.click();
+  check(!active.classList.contains('active') && document.activeElement === active, 'deselect/focus');
+  changeTarget();
+  function changeTarget() {
+    S.libraryTarget = 'rpPrompt';
+    insertCombo();
+    check(!S.modBase && !$('prompt').value,'wrong target');
+    S.libraryTarget = 'prompt';
+  }
+  resetLibraryDrafts();
+  startCombo("hoodie");
+  chip("white").click();
+  insertCombo();
+  check($("prompt").value.trim() === "white hoodie", "combined tag");
+  renderPickedTerms();
+  $("libPickedList").querySelector("[data-rmterm]").click();
+  check(!$("prompt").value.trim(), "remove tag");
+  const category = document.querySelector('.lib-cat');
+  const searches = ['h','ho','hoo','hood','hoodie','白','lace','missing_xyz',''];
+  const counts = [];
+  const selections = [];
+  const start = performance.now();
+  for (const term of searches) {
+    S.libQuery = term;
+    renderLibrary();
+    const found = Array.from(document.querySelectorAll('#libList .lib-row'));
+    counts.push(found.length);
+    selections.push([$('libCount').textContent, found.map(r=>[r.dataset.en,r.dataset.cat,r.textContent])]);
+  }
+  const ms = Math.round(performance.now()-start);
+  check(category.isConnected,'replaced category buttons');
+  for (const [page,def] of LIB_PAGES.entries()) {
+    S.libPage = page;
+    for (const cat of ['__page', ...def.categories]) {
+      S.libSel[page] = cat;
+      renderLibrary();
+      selections.push([$("libCount").textContent, Array.from(document.querySelectorAll("#libList .lib-row"),
+          r=>[r.dataset.en,r.dataset.cat,r.textContent])]);
+    }
+  }
+  S.libPage = 1;
+  const signature = JSON.stringify(selections).split('').reduce((acc,c)=>Math.imul(acc^c.charCodeAt(0),16777619),2166136261);
+  const signatureCount = selections.length;
+  check(counts[0] > counts[4] && counts[4] > 0 && counts[7] === 0 && counts.at(-1) === 600,'search results');
+  S.custom = [{id:'custom', text:'a'.repeat(180),name:'b'.repeat(170)}];
+  S.libSel[1]='__custom';
+  renderLibrary();
+  $("libList").querySelector("[data-edit]").click();
+  check($("customName").value === S.custom[0].name, "edit");
+  const custom = document.querySelector('#libList .lib-row');
+  check(custom.scrollWidth<=custom.clientWidth+1,'custom overflow');
+  const text=custom.querySelector('.lib-jp');
+  check(text.getBoundingClientRect().right <= custom.querySelector('.custom-actions').getBoundingClientRect().left+1,'custom overlap');
+  const picked = $('libPickedList');
+  picked.innerHTML='<div class="lib-picked-row custom-group"><span class="lp-en">tag</span><span class="lp-jp">meaning</span><span class="lp-cat">Custom combination 123456/123456</span><span class="lp-actions"><button>x</button></span></div>';
+  check(picked.scrollWidth<=picked.clientWidth+1,'picked overflow');
+  check(picked.querySelector('.lp-en').clientWidth>30,'picked text squeezed');
+  parent.postMessage({width:innerWidth,lang,ms,counts,signature,signatureCount,ok:!errors.length,errors:[...new Set(errors)],value},'*');
+})().catch(e=>parent.postMessage({error:String(e),trace:e.stack.slice(0,240)},'*'));
+"""
+
+if __name__ == "__main__":
+    main()

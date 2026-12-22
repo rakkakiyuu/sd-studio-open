@@ -9,6 +9,8 @@ Use English for public documentation, issue titles and new code comments. Keep e
 ```powershell
 python -B tests/test_business.py
 python -B installer/pack/test_release.py
+# Requires Chrome and a writable scratch folder for the isolated test profiles.
+python -B tests/test_library_ui.py --work $env:TEMP
 Get-ChildItem client/web/*.js | ForEach-Object { node --check $_.FullName }
 ```
 

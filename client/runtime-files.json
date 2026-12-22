@@ -58,6 +58,7 @@
   "web/library_community_labels.json",
   "web/library_labels.js",
   "web/library_order.js",
+  "web/library_panel.js",
   "web/lora_cache.js",
   "web/manifest.webmanifest",
   "web/mobile_keyboard.js",

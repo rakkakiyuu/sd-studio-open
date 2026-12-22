@@ -61,10 +61,10 @@ import javax.net.ssl.SSLSocketFactory;
 public class MainActivity extends Activity {
 
     /** 壳自己的整数版本号，跟电脑上 /app/latest.json 里的 version 比大小。 */
-    static final int SHELL_VERSION = 269;
-    static final String CLIENT_BUILD = "1.8.175";
+    static final int SHELL_VERSION = 270;
+    static final String CLIENT_BUILD = "1.8.176";
     /** 用户看到的版本名；打包脚本会同步写进 APK manifest。 */
-    static final String SHELL_VERSION_NAME = "1.0.1";
+    static final String SHELL_VERSION_NAME = "1.0.2";
     static final int WORKSPACE_BACKGROUND = 0xff151515;
     private volatile String uiLocale;
     private volatile String uiLanguagePreference = "system";

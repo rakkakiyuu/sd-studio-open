@@ -1083,12 +1083,15 @@
       </div>
       <div class="lib-mods" id="libMods">
         <div class="lib-mods-head">
-          <b>复合词</b>
-          <span class="hint" id="libModsNow"></span>
-          <span class="spacer"></span>
-          <button class="accent small" id="btnComboInsert" disabled>插入组合</button>
-          <button class="ghost small" id="btnComboCancel" disabled>取消组合</button>
-          <button class="ghost small" id="btnModsToggle">收起</button>
+          <div class="lib-mods-info">
+            <b>复合词</b>
+            <span class="hint" id="libModsNow" aria-live="polite" tabindex="0"></span>
+          </div>
+          <div class="lib-mods-actions">
+            <button class="accent small" id="btnComboInsert" disabled>插入组合</button>
+            <button class="ghost small" id="btnComboCancel" disabled>取消组合</button>
+            <button class="ghost small" id="btnModsToggle">收起</button>
+          </div>
         </div>
         <div class="lib-mods-body" id="libModsBody"></div>
       </div>
@@ -1140,6 +1143,7 @@
 <script src="/static/library_labels.js"></script>
 <script src="/static/library_order.js"></script>
 <script src="/static/library_catalog_order.js"></script>
+<script src="/static/library_panel.js"></script>
 <script src="/static/clothing_modifiers.js"></script>
 <script src="/static/lora_cache.js"></script>
 <script src="/static/online_covers.js"></script>

@@ -686,7 +686,25 @@ html.rp-open .modal { z-index: 90; }
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   padding: 7px 9px; margin-bottom: 8px; flex: none; overflow: hidden;
 }
-.lib-mods-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 5px; }
+/* Reserve space for actions independently of the draft and its translation. */
+.lib-mods-head, .lib-mods-info, .lib-mods-actions {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.lib-mods-head { font-size: 12px; margin-bottom: 5px; }
+.lib-mods-info { flex: 1 1 0; }
+.lib-mods-info b, .lib-mods-actions { flex: none; white-space: nowrap; }
+#libModsNow {
+  flex: 1; min-width: 0; margin: 0; height: 3em; line-height: 1.5;
+  overflow-y: auto; overflow-wrap: anywhere;
+}
+html.mobile .lib-mods-head { display: grid; grid-template-columns: minmax(0, 1fr); }
+html.mobile .lib-mods-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, .72fr);
+  align-items: stretch;
+}
+html.mobile .lib-mods-actions button.small {
+  padding-inline: 4px; white-space: normal; overflow-wrap: anywhere; min-width: 0;
+}
 .lib-row-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .lib-mods-head b { font-weight: 600; }
 .lib-mods-body { max-height: 132px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
@@ -696,12 +714,13 @@ html.rp-open .modal { z-index: 90; }
 }
 .mod-chips { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .mod-chip {
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal;
   padding: 2px 7px; border-radius: 999px; cursor: pointer;
   background: transparent; border: 1px solid var(--line); color: var(--text);
   font-size: 11px; line-height: 17px;
 }
 .mod-chip:hover { background: #f5f0ff; }
-.mod-chip.active { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.mod-chip.active { background: var(--accent); border-color: transparent; color: #fff; }
 
 /* 分组小标题（「其它」这类兜底分组用） */
 .lib-group {
@@ -722,6 +741,9 @@ html.rp-open .modal { z-index: 90; }
 }
 .lib-picked-head { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 5px; }
 .lib-picked-head b { font-weight: 600; }
+.lib-picked-head button, .lib-head button { flex: none; }
+.lib-picked-head .hint, .lib-head :is(h3, .hint) { min-width: 0; overflow-wrap: anywhere; }
+.lib-picked-head .hint { margin-top: 0; }
 .lib-picked-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
 .lib-picked-row {
   display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto auto;
@@ -729,7 +751,7 @@ html.rp-open .modal { z-index: 90; }
 }
 .lib-picked-row .lp-en { color: var(--text); word-break: break-all; }
 .lib-picked-row .lp-jp { color: var(--muted); word-break: break-all; }
-.lib-picked-row .lp-cat { color: var(--accent-2); font-size: 10.5px; white-space: nowrap; }
+.lib-picked-row .lp-cat { color: var(--accent-2); font-size: 10.5px; max-width: 28vw; overflow-wrap: anywhere; }
 .lib-picked-row .lp-actions { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .lib-picked-row button { padding: 0 6px; font-size: 11px; line-height: 16px; }
 .lib-picked-row.custom-group {
@@ -764,6 +786,8 @@ html.rp-open .modal { z-index: 90; }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
   align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer;
 }
+.lib-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.lib-row .custom-actions { flex-wrap: wrap; max-width: 40vw; justify-content: flex-end; }
 .lib-row:last-child { border-bottom: none; }
 .lib-row:hover { background: var(--panel-2); }
 .custom-new {
@@ -1357,7 +1381,7 @@ html.mobile .lib-row-actions .lib-category-label {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-html.mobile .lib-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+
 .cn-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
 .cn-row img {
   width: 96px; height: 96px; object-fit: cover; border-radius: 8px;

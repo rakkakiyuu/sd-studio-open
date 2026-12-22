@@ -242,10 +242,11 @@ API_VERSION / SHELL_MIN_VERSION 不在这里 —— 那两个在 paths.py，含�
 # 1.8.173：修复图片详情「参考图」只看 ControlNet 导致始终显示未使用的问题（拆分为「参考图」与「结构控制」并准确显示图库编号/上传图与强度）；「复用参数」不再暗中清空或挂回参考图与 ControlNet；修复迟到 pageshow 误清用户刚挂载参考图的问题，并统一双端参考图挂载角标同步（壳 264）。
 # 1.8.174：正式版，统一负面词策略，修复在线市场、下载、图库并发与安卓翻页。
 # 1.8.175: Fix concurrent gallery work, metadata migration, mobile sync and feedback.
-CLIENT_VERSION = "1.8.175"
+# 1.8.176: Keep tag actions stable and reuse library search indexes.
+CLIENT_VERSION = "1.8.176"
 
 # 对外展示的公开版本：只给人看，不参与升级比较（升级只看 CLIENT_VERSION）。
-PUBLIC_VERSION = "1.0.1"
+PUBLIC_VERSION = "1.0.2"
 
 # 发布通道：stable = 正式版。
 RELEASE_CHANNEL = "stable"

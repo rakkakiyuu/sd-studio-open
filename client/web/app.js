@@ -6335,7 +6335,6 @@ async function openLibrary(target) {
   sortPromptTerms();             // 打开词库时把已有词条也排一遍（旧顺序自动理顺）
   renderLibrary();
   renderPickedTerms();
-  renderMods();                  // 修饰语面板（颜色・花纹・材质）
   resetCategoryStripScroll();
   resetTermListScroll();
   if (!document.documentElement.classList.contains("mobile")) $("libSearch").focus({preventScroll: true});
@@ -6569,12 +6568,6 @@ function renderPickedTerms() {
         </span>
       </div>`).join("")
     : `<p class="hint" style="margin:2px 0">提示词里还没有内容。点下面的条目就会加进提示词；自定义多 tag 组合会作为一组显示和撤回。</p>`;
-  box.querySelectorAll("[data-rmterm]").forEach((btn) => {
-    btn.addEventListener("click", () => removeTerm(btn.dataset.rmterm));
-  });
-  box.querySelectorAll("[data-rmgroup]").forEach((btn) => {
-    btn.addEventListener("click", () => removeCustomGroup(btn.dataset.rmgroup));
-  });
   if (list && keep > 0) {
     list.scrollTop = keep;
   }
@@ -6808,146 +6801,8 @@ function selectLibraryPage(nextPage) {
   animateLibraryPage(next < previous ? -1 : 1, render);
 }
 
-function bindLibraryNavigation() {
-  const onCategory = (event) => {
-    const button = event.target?.closest?.(".lib-cat");
-    if (!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    selectLibraryCategory(button.dataset.cat || "");
-  };
-  $("libCats").onclick = onCategory;
-  $("libQuick").onclick = onCategory;
-  $("libTabs").onclick = (event) => {
-    const button = event.target?.closest?.(".lib-tab");
-    if (!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    selectLibraryPage(button.dataset.page);
-  };
-}
-
-function renderLibrary() {
-  const cats = S.library?.categories || [];
-  if (!cats.length) {
-    $("libList").innerHTML = `<p class="hint" style="padding:12px">词库是空的</p>`;
-    return;
-  }
-  const total = cats.reduce((sum, c) => sum + c.items.length, 0);
-  const sel = S.libSel[S.libPage] ?? "";
-  const chip = (key, label, count) =>
-    `<button class="lib-cat ${sel === key ? "active" : ""}" data-cat="${escapeHtml(key)}">` +
-    `${escapeHtml(label)}<span class="n">${count}</span></button>`;
-  const byName = new Map(cats.map((c) => [c.zh, c]));
-  const known = new Set(CATEGORY_ORDER);
-
-  // 「全部 / 自定义」是跨页的，固定放在页签上面，永远点得到
-  $("libQuick").innerHTML = chip("", "全部", total + (S.custom?.length || 0)) +
-                            chip("__custom", "自定义", S.custom?.length || 0);
-
-  // 页签显示本页词条数，当前页高亮。
-  $("libTabs").innerHTML = LIB_PAGES.map((page, i) => {
-    const n = page.categories.map((name) => byName.get(name)).filter(Boolean)
-      .reduce((sum, c) => sum + c.items.length, 0);
-    // 页签代表「这一页全部」：点了它要亮；选「全部 / 自定义」（跨页）时不亮，
-    // 免得看起来像还停在某一页
-    const on = i === S.libPage && !!sel && sel !== "__custom";
-    return `<button class="lib-tab ${on ? "active" : ""}" data-page="${i}">` +
-           `${escapeHtml(page.name)}<span class="n">${n}</span></button>`;
-  }).join("");
-  renderMods();                    // 修饰语的勾选状态跟着一起刷新
-
-  // 分类栏只画当前这一页；「其它」固定跟着最后一页
-  const blocks = [];
-  const page = LIB_PAGES[S.libPage] || LIB_PAGES[0];
-  page.categories.map((name) => byName.get(name)).filter(Boolean)
-    .forEach((c) => blocks.push(chip(c.zh, c.zh, c.items.length)));
-  if (S.libPage === LIB_PAGES.length - 1) {
-    const others = cats.filter((c) => !known.has(c.zh));
-    if (others.length) {
-      blocks.push(`<div class="lib-group">其它</div>`);
-      blocks.push(others.map((c) => chip(c.zh, c.zh, c.items.length)).join(""));
-    }
-  }
-  // 重画会丢掉滚动位置（innerHTML 一换就归零），先把现在的位置读出来、写完再写回去 ——
-  // 只有切换大分类才清空偏移，重画同页分类时保留当前位置。
-  const catsEl = $("libCats");
-  const keepCatsScroll = catsEl.scrollTop;
-  const keepCatsLeft = catsEl.scrollLeft;   // 手机上分类栏是横滑的，别把横向位置顶回开头
-  catsEl.innerHTML = blocks.join("");
-  catsEl.scrollTop = keepCatsScroll;
-  catsEl.scrollLeft = keepCatsLeft;
-
-  if (sel === "__custom") {
-    renderCustomLibrary();
-    return;
-  }
-
-  const q = S.libQuery.trim().toLowerCase();
-  const rows = [];
-  const pageCats = new Set((LIB_PAGES[S.libPage] || LIB_PAGES[0]).categories);
-  cats.forEach((c) => {
-    if (sel === "__page") {
-      if (!pageCats.has(c.zh)) return;          // 「这一页全部」：只收本页的分类
-    } else if (sel && c.zh !== sel) {
-      return;
-    }
-    const catalogItems = window.SDLibraryCatalogOrder
-      ? window.SDLibraryCatalogOrder.sortItems(c.items, c.zh)
-      : c.items;
-    catalogItems.forEach((it) => {
-      if (q) {
-        const hay = `${it.en} ${it.jp} ${it.jp_display || ""} ${(it.aliases || []).join(" ")} ${c.zh} ${c.jp}`.toLowerCase();
-        if (!hay.includes(q)) return;
-      }
-      rows.push({ en: it.en, jp: it.jp_display || it.jp, cat: c.zh });
-    });
-  });
-  if (!sel) {                            // 「全部」里也带上自定义的
-    (S.custom || []).forEach((it) => {
-      if (q && !`${it.name} ${it.text} 自定义`.toLowerCase().includes(q)) return;
-      rows.push({ en: it.text, jp: it.name, cat: "自定义", custom: it });
-    });
-  }
-
-  const pageName = (LIB_PAGES[S.libPage] || LIB_PAGES[0]).name;
-  $("libTitle").textContent = sel === "__page" ? `提示词库（${pageName}）`
-    : (sel || "提示词库（全部）");
-  $("libCount").textContent = `${rows.length} 条${q ? "（搜索结果）" : ""}`;
-  if ($("libJpHint")) {
-    const stats = S.libDuplicateStats;
-    $("libJpHint").textContent = stats && stats.duplicate_groups
-      ? `已采用社区标签 ${stats.community_labels || 0} 条；仍有 ${stats.duplicate_groups} 组同名待核实`
-      : (stats?.community_labels ? `已采用社区标签 ${stats.community_labels} 条` : "");
-  }
-  const pickedSet = new Set(pickedTerms().map((p) => promptTermKey(p.text)));
-  $("libList").innerHTML = rows.length
-    ? rows.slice(0, 600).map((r) => `
-      <div class="lib-row ${pickedSet.has(String(r.en).toLowerCase()) ? "picked" : ""}" data-en="${escapeHtml(r.en)}" data-cat="${escapeHtml(r.cat)}">
-        <span><span class="lib-en">${escapeHtml(r.en)}</span>${r.jp ? `<span class="lib-jp">${escapeHtml(r.jp)}</span>` : ""}</span>
-        <span class="lib-row-actions"><span class="lib-category-label">${escapeHtml(r.cat)}</span>${CLOTHING_CATS.has(r.cat) && !String(r.en).includes(",") ? '<button class="ghost small" data-combine>组合</button>' : ""}</span>
-      </div>`).join("")
-    : searchEmptyHtml();
-
-  $("libList").querySelectorAll(".lib-row").forEach((row) => {
-    row.addEventListener("click", (e) => {
-      if (e.target.dataset.del !== undefined) return;
-      if (!row.dataset.en) return;             // 翻译保护词那些行不带提示词，点了不该插词
-      if (e.target.closest("[data-combine]")) {
-        startCombo(row.dataset.en);
-        return;
-      }
-      const custom = (S.custom || []).find((item) => item.text === row.dataset.en);
-      if (custom) pickCustomTerm(custom);
-      else pickTerm(row.dataset.en, row.dataset.cat);
-      row.classList.add("picked");             // 立刻打勾，不用重画整个列表
-    });
-  });
-  bindCustomDelete();
-}
-
-// 自定义板块：上面是新建表单，下面是可以直接点进提示词的条目
 function renderCustomLibrary() {
+  $("libJpHint").textContent = "";
   const items = S.custom || [];
   const editing = items.find((item) => item.id === S.customEditId);
   $("libTitle").textContent = "自定义提示词";
@@ -6997,36 +6852,19 @@ function renderCustomLibrary() {
     S.customEditId = "";
     renderCustomLibrary();
   });
-  $("libList").querySelectorAll(".lib-row").forEach((row) => {
-    row.addEventListener("click", (e) => {
-      if (e.target.dataset.del !== undefined) return;
-      if (e.target.dataset.edit !== undefined) {
-        S.customEditId = e.target.dataset.edit;
-        renderCustomLibrary();
-        $("customName").focus();
-        return;
-      }
-      pickCustomTerm(items.find((item) => item.text === row.dataset.en));
-    });
-  });
-  bindCustomDelete();
 }
 
-function bindCustomDelete() {
-  $("libList").querySelectorAll("[data-del]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      if (!await uiConfirm("删除这条自定义提示词？")) return;
-      try {
-        const res = await api("/api/library/custom",
-          { method: "POST", body: JSON.stringify({ action: "delete", id: btn.dataset.del }) });
-        if (!res.ok) throw new Error(res.error || "删除失败");
-        S.custom = res.items || [];
-        if (S.customEditId === btn.dataset.del) S.customEditId = "";
-        renderLibrary();
-        toast("已删除");
-      } catch (err) { toast(uiError(err), "err"); }
-    });
-  });
+async function deleteCustomTerm(id) {
+  if (!await uiConfirm("删除这条自定义提示词？")) return;
+  try {
+    const res = await api("/api/library/custom",
+      { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+    if (!res.ok) throw new Error(res.error || "删除失败");
+    S.custom = res.items || [];
+    if (S.customEditId === id) S.customEditId = "";
+    renderLibrary();
+    toast("已删除");
+  } catch (err) { toast(uiError(err), "err"); }
 }
 
 // 词库只往正向提示词里加词（加到哪个框由 S.libraryTarget 决定）
@@ -7132,49 +6970,6 @@ function insertCombo() {
   resetComboDraft();
   S.modsOpen = false;
   renderMods();
-}
-
-function renderMods() {
-  const selected = S.libSel[S.libPage] ?? "";
-  const shouldHide = selected === "__custom" ||
-    (selected === "__page" ? LIB_PAGES[S.libPage]?.name !== "衣着" : !!selected && !CLOTHING_CATS.has(selected));
-  if (shouldHide && (S.modBase || S.modPick.length || S.modsOpen)) {
-    resetLibraryDrafts();
-  }
-  if ($("libMods")) $("libMods").hidden = shouldHide;
-  const box = $("libModsBody");
-  if (!box) return;
-  const picked = new Set(S.modPick.map((m) => m.toLowerCase()));
-  box.innerHTML = MOD_GROUPS.map(([key, label]) => {
-    const candidates = S.mods?.[key] || [];
-    if (!candidates.length) return "";
-    // 按钮上显示的是日文原词（用户要求别直接上英文），英文词放进 tooltip；
-    // 点下去插进提示词的仍然是英文（SD 认的是英文标签）
-    return `<div class="mod-row"><span class="mod-label">${label}</span><div class="mod-chips">` +
-      candidates.map((m) => {
-        return `<button class="mod-chip ${picked.has(String(m.en).toLowerCase()) ? "active" : ""}" ` +
-          `data-mod="${escapeHtml(m.en)}" ${S.modBase ? "" : "disabled"} title="${escapeHtml(m.en)}">${escapeHtml(m.jp || m.en)}</button>`;
-      }).join("") +
-      `</div></div>`;
-  }).join("");
-  box.querySelectorAll("[data-mod]").forEach((btn) => {
-    btn.addEventListener("click", () => toggleMod(btn.dataset.mod));
-  });
-  const now = $("libModsNow");
-  if (now) {
-    const jpOf = (en) => S.modIndex?.get(String(en).toLowerCase())?.jp || en;
-    const on = S.modPick.map(jpOf).join("・");
-    const baseJp = S.modBase
-      ? (libraryIndex().get(S.modBase.toLowerCase())?.jp || S.modBase) : "";
-    now.textContent = S.modBase
-      ? `本次：${baseJp}${on ? ` + ${on}` : "（请选择修饰语）"} → ${comboText(S.modBase)}`
-      : "点词条旁的「组合」，选择修饰语后插入。";
-  }
-  if ($("btnComboInsert")) $("btnComboInsert").disabled = !S.modBase || !S.modPick.length;
-  if ($("btnComboCancel")) $("btnComboCancel").disabled = !S.modBase;
-  if ($("libModsBody")) $("libModsBody").hidden = !S.modsOpen;
-  const btn = $("btnModsToggle");
-  if (btn) btn.textContent = S.modsOpen ? "收起" : "展开";
 }
 
 /* ---------------------------------------------------------------- 组合预输入 */

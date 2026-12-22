@@ -5,6 +5,13 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.2 (2026-12-22)
+
+- Keep the compound tag preview and its controls separate on desktop and mobile.
+- Preserve modifier focus and scroll position. Wrap long custom terms before the edit and delete controls.
+- Cache ordered category rows, reuse search text and delegate row clicks to the list.
+- Desktop build 1.8.176, Android version code 270.
+
 ## 1.0.1 (2026-12-22)
 
 - Add a direct bug-report link and English contribution and security guides.

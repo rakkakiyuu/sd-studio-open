@@ -1,4 +1,6 @@
-SD Studio 1.0.1 - Important notes
+SD Studio 1.0.2 - Important notes
+
+In the prompt library, choose Combine next to a clothing tag, select modifiers, then insert the combination. The draft stays separate from the text box until insertion. Scroll long previews to read the full tag.
 
 About SD Studio
 SD Studio is a local image-generation workspace for Windows. Use the browser UI to manage models, LoRAs and prompts, generate or edit images, and organize the gallery. ComfyUI runs inference on the same PC, which can also be controlled from a paired Android device.
