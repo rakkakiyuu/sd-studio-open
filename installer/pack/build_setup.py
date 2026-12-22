@@ -31,9 +31,10 @@ sys.path.insert(0, str(REPO_ROOT / "client"))
 import release_files
 import client_version
 
+ZIP_LICENSES = ("7-Zip-License.txt", "7-Zip-Source.txt", "LGPL-2.1.txt", "THIRD-PARTY.md")
+
 LICENSE_FILES = (
-    "7-Zip-License.txt",
-    "7-Zip-Source.txt",
+    *ZIP_LICENSES,
     "anima-model-card.txt",
     "anima-model-license.txt",
     "codeformer-model-license.txt",
@@ -144,6 +145,13 @@ def compile_wizard(sevenzip_dir: Path, output: Path) -> None:
 def compile_core_stub(sevenzip_dir: Path, out_stub: Path) -> None:
     framework = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
     csc = framework / "csc.exe"
+    version_file = out_stub.parent / "Version.cs"
+    version_file.write_text(
+        'using System.Reflection; [assembly: AssemblyProduct("SD Studio")] '
+        f'[assembly: AssemblyFileVersion("{client_version.PUBLIC_VERSION}.0")] '
+        f'[assembly: AssemblyInformationalVersion("{client_version.PUBLIC_VERSION}.0")]',
+        encoding="utf-8",
+    )
     r = subprocess.run(
         [
             str(csc),
@@ -156,6 +164,7 @@ def compile_core_stub(sevenzip_dir: Path, out_stub: Path) -> None:
             f"/resource:{sevenzip_dir / '7z.exe'},7z.exe",
             f"/resource:{sevenzip_dir / '7z.dll'},7z.dll",
             str(PACK_DIR / "CoreStub.cs"),
+            str(version_file),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -195,6 +204,8 @@ def write_package(destination: Path, wizard: Path, core: Path | None, metadata: 
             "core_sha256": core_digest.hexdigest(),
         }
         descriptor = json.dumps(package, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        # Keep the footer adjacent to a future aligned Authenticode table.
+        descriptor += b" " * (-(footer_offset + len(descriptor)) % 8)
         footer = struct.pack("<8sqi60x", b"SDSTUD01", footer_offset, len(descriptor))
         out.write(descriptor)
         full_digest.update(descriptor)
@@ -324,7 +335,7 @@ def main() -> int:
         tmp_zip = zip_path.with_suffix(".zip.tmp")
         with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
             zf.write(out_setup, out_setup.name)
-            for name in ("7-Zip-License.txt", "7-Zip-Source.txt"):
+            for name in ZIP_LICENSES:
                 zf.write(REPO_ROOT / "Licenses" / name, "Licenses/" + name)
             zf.write(apk, f"SD-Studio-Android-{identity['public_version']}.apk")
             for readme_name in ZIP_README_FILES:

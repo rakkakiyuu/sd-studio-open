@@ -4,7 +4,18 @@
 >
 > **Product Positioning**: SD Studio is designed with lower- to mid-spec personal PCs in mind (e.g., 8 GB VRAM / 16 GB RAM laptops and desktops). Setup's preset downloads therefore prioritize quantized, low-VRAM-friendly weights (such as MOSS-Image SFT INT8 + W4A8 text encoder) that retain near-full visual fidelity without OOMs or heavy disk paging. Users with high-end GPUs (24 GB+ VRAM / 32 GB+ RAM) may optionally download full-precision BF16 weights manually.
 
+[![Build verification](https://github.com/rakkakiyuu/sd-studio-open/actions/workflows/studio.yml/badge.svg?branch=main)](https://github.com/rakkakiyuu/sd-studio-open/actions/workflows/studio.yml)
+
 ## Download and support
+
+[Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md) · [Third-party materials](Licenses/THIRD-PARTY.md) · [Release procedure](RELEASING.md)
+
+Windows Setup is unsigned. Download only from the official release page.
+The Android companion is signed. CI artifacts are for maintainers only.
+
+**1.0.3 installation note:** The optional detailer and upscaler groups can fail
+on a fresh install because three weights were incorrectly marked as bundled.
+Leave these groups unchecked if affected. The source fix applies to future builds.
 
 Download [SD-Studio-1.0.3.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.3/SD-Studio-1.0.3.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
 The GitHub-generated source archives do not contain the installer or APK.
@@ -68,7 +79,7 @@ sd-studio/
    wscript.exe "Launch SD Studio.vbs"
    ```
 
-## Build 1.0.3
+## Build from source
 
 Build Android first with JDK 17, Android SDK and a private signing keystore (use your own for development).
 Set SD_STUDIO_SIGNING_PASS in the build environment. The Windows online installer

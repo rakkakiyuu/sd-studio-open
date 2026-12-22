@@ -746,10 +746,38 @@ void RequestClose(){
     void Report(string key,string text,double percent){networkActive=false;Log(key+" "+text);UI(delegate{status.Text=uninstall?"":T(key);detail.Text=text;progress.Style=percent<0?ProgressBarStyle.Marquee:ProgressBarStyle.Continuous;if(percent>=0)progress.Value=(int)Math.Max(0,Math.Min(100,percent));if(!uninstall)AppendStatus(T(key)+" "+text);});}
     void Log(string text){if(logPath==null)return;lock(logLock){Directory.CreateDirectory(Path.GetDirectoryName(logPath));File.AppendAllText(logPath,DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine,new UTF8Encoding(false));}}
     static string Quote(string s){if(s.Contains("\"")||s.Contains("\r")||s.Contains("\n"))throw new ArgumentException("Invalid path");return "\""+s.TrimEnd('\\')+"\"";}
+    // PE32+ certificate directory points to a file offset, not an RVA.
+    // Locate the package only. Authenticode trust is checked independently.
+    static long PackageEnd(BinaryReader reader) {
+        var f = reader.BaseStream;
+        if (f.Length < 256) throw new InvalidDataException("Incomplete installer");
+        f.Position = 60;
+        long pe = reader.ReadUInt32();
+        if (pe < 64 || pe > f.Length - 168) throw new InvalidDataException("Invalid PE header");
+        f.Position = pe;
+        if (reader.ReadUInt32() != 0x4550) throw new InvalidDataException("Invalid PE signature");
+        f.Position = pe + 24;
+        if (reader.ReadUInt16() != 0x20b) throw new InvalidDataException("Expected PE32+");
+        f.Position = pe + 24 + 112 + 4 * 8;
+        long offset = reader.ReadUInt32(), size = reader.ReadUInt32();
+        if (offset == 0 && size == 0) return f.Length;
+        if (offset < 1024 || offset % 8 != 0 || size < 8 || offset + size != f.Length)
+            throw new InvalidDataException("Invalid certificate table");
+        return offset;
+    }
+
     static Package ReadPackageFile(string file){
         using(var f=File.OpenRead(file))using(var reader=new BinaryReader(f)){
-            if(f.Length<80)throw new InvalidDataException("Incomplete installer");f.Position=f.Length-80;var magic=Encoding.ASCII.GetString(reader.ReadBytes(8));if(magic!="SDSTUD01")throw new InvalidDataException("Incomplete installer footer");
-            long offset=reader.ReadInt64();int length=reader.ReadInt32();if(length<2||length>1048576||offset<0||offset+length!=f.Length-80)throw new InvalidDataException("Invalid installer manifest");f.Position=offset;var p=new JavaScriptSerializer().Deserialize<Package>(Encoding.UTF8.GetString(reader.ReadBytes(length)));
+            long footer = PackageEnd(reader) - 80;
+            f.Position = footer;
+            if (Encoding.ASCII.GetString(reader.ReadBytes(8)) != "SDSTUD01")
+                throw new InvalidDataException("Incomplete installer footer");
+            long offset = reader.ReadInt64();
+            int length = reader.ReadInt32();
+            if (length < 2 || length > 1048576 || offset < 0 || offset != footer - length)
+                throw new InvalidDataException("Invalid installer manifest");
+            f.Position = offset;
+            var p = new JavaScriptSerializer().Deserialize<Package>(Encoding.UTF8.GetString(reader.ReadBytes(length)));
             if(p.core_offset<1024||p.core_length<=0||p.core_offset+p.core_length!=offset||p.core_sha256.Length!=64)throw new InvalidDataException("Invalid installer payload");return p;
         }
     }
