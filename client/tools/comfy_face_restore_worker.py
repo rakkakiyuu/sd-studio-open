@@ -1,4 +1,4 @@
-"""在 CPU 上执行 CodeFormer 修复，保持输入图尺寸。"""
+"""Run CodeFormer restoration on CPU while preserving input image dimensions."""
 
 import argparse
 from io import BytesIO

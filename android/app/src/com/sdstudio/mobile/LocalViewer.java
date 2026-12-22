@@ -34,7 +34,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** 相册式原生大图：三页预读、有限解码内存，放大区域从本地原图解码。 */
+/* Album-style native full-screen viewer: three-page prefetch, bounded decode memory, and zoomed regions decoded from the local original. */
 final class LocalViewer extends Dialog {
     interface Actions {void details(int id, List<Integer> ids); void save(int id);}
     private final LocalGallery gallery;
@@ -46,10 +46,7 @@ final class LocalViewer extends Dialog {
     private TextView detailsButton;
     private Runnable detailsFallback;
     private boolean detailsOpen;
-    /**
-     * 已经请网页打开详情、但网页那层还没画出来。这期间原生看图器继续盖在上面，
-     * 否则网页详情还没上屏时先露出下面的图库，就会闪一下（用户报的「闪回图库」）。
-     */
+    /* While the web detail page is opening but not yet drawn, keep the native image viewer on top to avoid flashing the gallery underneath, a reported flash-back issue. */
     private boolean detailsPending;
     private boolean released;
     private String language = "zh";
@@ -70,8 +67,7 @@ final class LocalViewer extends Dialog {
         Window window=getWindow();
         if (window!=null) {
             window.setWindowAnimations(0);
-            // 看图器是纯黑全屏：窗口底色、系统栏、内容都铺到屏幕边上。
-            // 之前只改系统栏颜色、内容仍被系统栏顶开，浅色主题下黑图周围会留一圈白边。
+            // The viewer is fully black edge to edge across window background, system bars, and content; previously only the system bar color changed while content was pushed away, leaving a white border around dark images in light themes.
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             window.setBackgroundDrawable(new ColorDrawable(Color.BLACK));
             window.setStatusBarColor(Color.BLACK);
@@ -88,7 +84,7 @@ final class LocalViewer extends Dialog {
         TextView back=text("返回"); back.setOnClickListener(v->dismiss()); bar.addView(back);
         counter=text(""); counter.setGravity(Gravity.CENTER);
         bar.addView(counter,new LinearLayout.LayoutParams(0,dp(42),1));
-        // 详情在网页里打开；这里先按住原生层，等网页详情画好再收起（见 openDetails）。
+        // Details open in the web page; keep the native layer until web details render, then hide it (see openDetails).
         detailsButton=text("详情"); detailsButton.setOnClickListener(v->openDetails()); bar.addView(detailsButton);
         root.addView(bar,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
         root.setOnApplyWindowInsetsListener((view,insets)->{
@@ -108,7 +104,7 @@ final class LocalViewer extends Dialog {
         if(window!=null)window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
     }
 
-    /** 用户点了「详情」：网页先在后层打开详情，画好之后回调 detailsShown() 再收起原生层。 */
+    /* On Details the web layer opens details behind the native layer and calls detailsShown() to hide it once rendered. */
     private void openDetails() {
         if(detailsPending||released||ids.isEmpty())return;
         detailsOpen=true; detailsPending=true;
@@ -120,7 +116,7 @@ final class LocalViewer extends Dialog {
             decor.postDelayed(detailsFallback,6000);
         }
     }
-    /** 网页详情已上屏（或网页已经把看图器叫回来了），这时才真正切过去。 */
+    /* Switch only after the web detail is on screen or the web page has called the viewer back. */
     boolean isWaitingForDetails() { return detailsPending; }
     void detailsShown() {
         if(released||!detailsPending)return;
@@ -128,7 +124,7 @@ final class LocalViewer extends Dialog {
         clearDetailsTimer();
         hide();
     }
-    /** 网页迟迟没回应：把按钮恢复，仍停留在看图器，不硬切到一个还没画好的页面。 */
+    /* When the page does not respond in time, re-enable the button and stay in the viewer instead of switching to an unready page. */
     private void detailsTimedOut() {
         if(!detailsPending)return;
         resetDetails();
@@ -151,7 +147,7 @@ final class LocalViewer extends Dialog {
     void resumeImage(int selected) {
         if(released||ids.isEmpty())return;
         resetDetails();
-        // 详情期间可删除或翻页，恢复前剔除已不存在的原图。
+        // Deletion and paging are allowed while details are open, and missing original images are removed before restoring.
         int current=ids.get(index),previousSize=ids.size();
         ids.removeIf(id->gallery.original(id)==null);
         if(ids.isEmpty()){dismiss();return;}

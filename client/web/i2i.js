@@ -1,4 +1,4 @@
-/* 生成页的参考图选择。普通生成继续使用同一份提示词和参数。 */
+/* Reference image selection on the generation page; normal generation keeps the same prompt and parameters. */
 (function () {
   "use strict";
 

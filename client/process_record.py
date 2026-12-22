@@ -1,4 +1,4 @@
-"""安装器使用的进程记录；正常退出只删除本进程仍持有的记录。"""
+"""Track process records for the installer, deleting only records still owned by the current process on normal exit."""
 from contextlib import contextmanager
 import os
 from pathlib import Path

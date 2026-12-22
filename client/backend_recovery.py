@@ -1,9 +1,4 @@
-"""提交量/显存压力持续时的有界恢复。
-
-顺序固定为：GPU 互斥 → 本客户端空闲 → 后端 job_count=0 → 轻量缓存回收
-→ 复测 → 仍超标才做一次空闲重启兜底。15 分钟内最多尝试一次，失败也节流；
-远端后端不自动重启；不在每张图结束后无条件重启。
-"""
+"""Bounded recovery under sustained commit or VRAM pressure follows a fixed order of GPU lock, local client idle, backend job_count=0, lightweight cache reclaim, recheck, and one idle restart only if still over limit; attempts at most once per 15 minutes, throttles failures too, never restarts remote backends, and does not restart after every image."""
 from __future__ import annotations
 
 import gc
@@ -26,7 +21,7 @@ def _local_backend() -> bool:
 
 
 def light_cleanup_idle(reason: str, *, log=None) -> dict:
-    """偏高提醒阶段提前清缓存；一分钟最多一次，绝不在此路径重启。"""
+    """Clear the cache early during high-temperature alerts at most once per minute and never restart on this path."""
     global _last_light_attempt
     if not _local_backend():
         return {"ok": False, "attempted": False}
@@ -44,8 +39,8 @@ def light_cleanup_idle(reason: str, *, log=None) -> dict:
                 result = dict(a1111.maintenance_reclaim() or {})
                 if result.get("busy"):
                     _last_light_attempt = previous
-                log(f"内存偏高，提前清理闲置缓存（{reason}）："
-                    f"{'调用完成，复测资源' if result.get('ok') else '未执行'}")
+                log(f"Memory is high; clearing idle cache early ({reason}）："
+                    f"{'Call completed; rechecking resources' if result.get('ok') else 'Not executed'}")
                 return {**result, "attempted": not bool(result.get("busy"))}
             except a1111.ApiError as exc:
                 if exc.status == 409:
@@ -56,12 +51,7 @@ def light_cleanup_idle(reason: str, *, log=None) -> dict:
 
 def reclaim_idle_backend(reason: str, *, log=None, pressure=None,
                          metrics=None, allow_restart: bool = True) -> dict:
-    """轻量回收优先；只有仍然超内存线且本机空闲时才允许重启。
-
-    ``pressure`` 是零参数回调，回收后返回 True 表示仍超内存线；没有这个回调时
-    不自动重启（无法证明“仍超标”就不做不可逆动作）。``metrics`` 返回可比较的
-    内存数字，调用方负责保证它不包含用户提示词。
-    """
+    """Prefer lightweight reclamation and restart only if memory is still over the limit and the machine is idle, with pressure as a zero-argument callback returning True when still over limit, no automatic restart without it, and metrics returning comparable memory numbers kept free of user prompts by callers."""
     global _last_attempt
     log = log or (lambda message: None)
     if not _local_backend():
@@ -93,24 +83,24 @@ def reclaim_idle_backend(reason: str, *, log=None, pressure=None,
                         "busy": True, "before": before,
                         "reason": f"无法确认后端空闲：{exc}"}
 
-            # 忙/未知不算一次恢复尝试；实际清理开始后，无论成败都节流。
+            # Busy or unknown does not count as a recovery attempt; once actual cleanup starts, throttle regardless of success or failure.
             previous_attempt = _last_attempt
             _last_attempt = time.monotonic()
-            log(f"提交内存仍超标，先尝试轻量缓存回收：{reason}")
+            log(f"Committed memory is still over the limit; trying lightweight cache cleanup first: {reason}")
             light: dict = {"available": False, "ok": False, "reason": "未调用"}
             try:
                 light = dict(a1111.maintenance_reclaim() or {})
                 light["available"] = True
             except a1111.ApiError as exc:
-                # 404 = 维护扩展尚未安装；这不是“回收成功”，继续按压力判断兜底。
+                # A 404 means the maintenance extension is not installed, not reclaim success; fall back to pressure-based decisions.
                 available = exc.status != 404
                 light = {"available": available, "ok": False, "busy": exc.status == 409,
                          "reason": str(exc)}
-                log("维护扩展不可用，跳过轻量回收" if not available
-                    else f"轻量回收接口失败：{exc}")
-            except Exception as exc:        # noqa: BLE001 - 恢复失败不能掩盖原保护
+                log("Maintenance extension unavailable; skipping lightweight cleanup" if not available
+                    else f"Lightweight cleanup API failed: {exc}")
+            except Exception as exc:        # Lint suppression BLE001 keeps restore failures from hiding the original protection error.
                 light = {"available": True, "ok": False, "reason": str(exc)}
-                log(f"轻量回收异常：{exc}")
+                log(f"Lightweight cleanup error: {exc}")
 
             if light.get("busy"):
                 _last_attempt = previous_attempt
@@ -122,24 +112,24 @@ def reclaim_idle_backend(reason: str, *, log=None, pressure=None,
             if pressure is not None:
                 try:
                     still_high = bool(pressure())
-                except Exception as exc:    # noqa: BLE001 - 指标未知时不重启
+                except Exception as exc:    # Ignore broad exception warnings here; do not restart when the metric is unknown.
                     still_high = None
-                    log(f"回收后复测失败，不做自动重启：{exc}")
+                    log(f"Recheck failed after cleanup; not auto-restarting: {exc}")
             after = metrics() if metrics else None
             if light.get("ok") and still_high is False:
-                log("轻量回收后已低于内存线，不重启后端")
+                log("Below memory threshold after lightweight cleanup; not restarting backend")
                 return {"attempted": True, "ok": True, "restarted": False,
                         "light": light, "light_ok": True, "before": before,
                         "after": after, "reason": "轻量回收生效"}
 
             if not allow_restart or still_high is not True:
-                log("轻量回收后仍无法确认可重启条件，保留保护拦截")
+                log("Still cannot confirm restart conditions after lightweight cleanup; keeping protective block")
                 return {"attempted": True, "ok": False, "restarted": False,
                         "light": light, "light_ok": bool(light.get("ok")),
                         "before": before, "after": after,
                         "reason": "轻量回收未生效，且不满足有界重启条件"}
 
-            # 轻量回收结束后，第三方调用可能已开始；重启前再复核一次。
+            # Third-party calls may already have started after lightweight reclamation, so recheck once before restarting.
             try:
                 state = a1111.progress(skip_current_image=True).get("state") or {}
                 if "job_count" not in state or state.get("job_count") != 0:
@@ -149,7 +139,7 @@ def reclaim_idle_backend(reason: str, *, log=None, pressure=None,
             except Exception as exc:
                 return {"attempted": True, "ok": False, "restarted": False,
                         "light": light, "reason": f"重启前空闲复核失败：{exc}"}
-            log(f"轻量回收后仍超标，开始空闲重启兜底：{reason}")
+            log(f"Still over the limit after lightweight cleanup; starting idle restart fallback: {reason}")
             result = engine.restart_webui(
                 note=lambda phase, message: log(message))
             ok = bool(result.get("ok"))
@@ -164,5 +154,5 @@ def reclaim_idle_backend(reason: str, *, log=None, pressure=None,
                 "mode": result.get("mode"),
                 "reason": result.get("reason") or ("空闲重启完成" if ok else "空闲重启失败"),
             }
-            log("内存兜底重启已就绪" if ok else "内存兜底重启未成功，保留保护拦截")
+            log("Memory fallback restart is ready" if ok else "Memory fallback restart did not succeed; keeping protective block")
             return restart

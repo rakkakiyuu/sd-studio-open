@@ -1,27 +1,18 @@
-/* 局部重绘（inpaint）面板。
-
-   桌面端：顶栏「重绘」打开的全屏浮层（和 姿势编辑器 / 图生图 同一套做法）。
-   用法：选一张底图 → 涂抹要改的地方 → 写提示词 → 开始重绘。
-   和图生图的区别：只有涂过的地方会被重画，没涂的像素原样贴回
-   （A1111 的 Only masked，2026-10-03 实测蒙版外平均差 0.01）。
-
-   只依赖 app.js 暴露的全局：S / api() / toast() / activeLoras() / syncPromptTriggers()
-   / openLibrary()，都用 typeof 兜一层，app.js 出问题时这一页自己还能用。
-   后端接口：POST /api/upload（prefix=mask）→ POST /api/inpaint。 */
+/* Inpaint panel: on desktop it is the fullscreen overlay opened by Redraw in the top bar like the pose editor and image-to-image, and the flow is choose a base image, paint the area to change, write a prompt, then start redraw; unlike image-to-image only painted areas are redrawn and untouched pixels are pasted back unchanged (A1111 Only masked, with measured average difference of 0.01 outside the mask on 2026-10-03), it depends only on app.js globals S, api(), toast(), activeLoras(), syncPromptTriggers(), and openLibrary() with typeof guards so the page survives app.js failures, and the backend flow is POST /api/upload with prefix mask then POST /api/inpaint. */
 
 (function () {
   "use strict";
 
   const el = (id) => document.getElementById(id);
-  const MAX_UNDO = 24;          // 撤销栈步数：一步 = 一张只存 alpha 的蒙版快照
-  let stripCtl = null;           // 与图生图共用分页缩略图条
+  const MAX_UNDO = 24;          // Undo stack steps: one step equals one alpha-only mask snapshot.
+  let stripCtl = null;           // Shares the paginated thumbnail strip with img2img.
 
   const state = {
-    source: null,               // { id } = 图库里的图；{ upload } = 刚上传的图
-    image: null,                // Image 对象（原始像素尺寸）
-    mask: null,                 // 蒙版离屏 canvas（白 + alpha = 涂过多少）
+    source: null,               // Here id means a gallery image and upload means the newly uploaded image.
+    image: null,                // Image object in original pixel dimensions.
+    mask: null,                 // Mask offscreen canvas where white plus alpha represents how much was painted.
     maskCtx: null,
-    tint: null,                 // 给蒙版上色用的离屏 canvas
+    tint: null,                 // Offscreen canvas used to color the mask.
     tintCtx: null,
     showMask: true,
     tool: "brush",              // brush / erase / pan
@@ -29,7 +20,7 @@
     scale: 1,
     offsetX: 0,
     offsetY: 0,
-    stroke: null,               // 上一笔的位置（图像坐标）
+    stroke: null,               // Previous stroke position (image coordinates).
     panStart: null,
     spaceDown: false,
     undo: [],
@@ -47,7 +38,7 @@
     return document.documentElement.classList.contains("mobile");
   }
 
-  /* ---------------------------------------------------------------- 打开 / 关闭 */
+  /* Open and close. */
 
   function preparePanel() {
     syncModelSelect();
@@ -64,8 +55,7 @@
     preparePanel();
   }
 
-  // 打开 / 切到这一页时都调它：缩略图重拉，画布尺寸重算
-  // （手机端 tab 切过来时面板刚变可见，尺寸不重算会停在 0）
+  // Call this when opening or switching to the page to refetch thumbnails and recalculate canvas size, because on phone tab switch the panel becomes visible just then and would otherwise stay at zero size.
   function refresh() {
     loadStrip(false);
     if (state.image) requestAnimationFrame(fitZoom);
@@ -107,7 +97,7 @@
     resetState("已切换电脑后端，请重新选择底图。");
   }
 
-  /* ---------------------------------------------------------------- 底图 */
+  /* Base image. */
 
   function applySource(src, inherit = true) {
     state.source = src;
@@ -244,7 +234,7 @@
     }
   }
 
-  // 重绘页内独立的 LoRA 筛选弹窗会话（只读 S.loras 列表，绝不改动生成页的 S.loras 状态）
+  // Independent LoRA filter modal session inside the inpaint page that reads only the S.loras list and never mutates generation page S.loras state.
   const loraSheet = { open: false, family: "all", query: "", picked: new Map() };
 
   function openRpLoraSheet() {
@@ -375,8 +365,7 @@
     }
   }
 
-  /* 底图带透明吗？带的话把「保留透明」勾上，并说清楚出图也是透明 PNG。
-     缩小到 ≤128px 采样一次就够判断（避免大图上百万像素全扫一遍）。 */
+  /* Check whether the base image has transparency; if so, tick Keep transparency and explain that the output is also a transparent PNG; sampling scaled down to 128px or less is enough to decide and avoids scanning millions of pixels on large images. */
   function detectAlpha() {
     const image = state.image;
     const box = el("rpKeepAlpha");
@@ -406,7 +395,7 @@
           : "";
       }
     } catch (error) {
-      /* 读像素失败（极少见）就当没有透明，不影响出图 */
+      /* Pixel read failure (very rare) is treated as no transparency and does not block generation. */
     }
   }
 
@@ -438,7 +427,7 @@
     render();
   }
 
-  // 最近出图：分页加载；第 25 张及以后也能选，重绘与图生图同一路径。
+  // Recent images load paginated and images from the 25th onward are selectable through the same path for inpaint and img2img.
   function loadStrip(reset = false) {
     if (!stripCtl) {
       if (!window.SDGalleryStrip) {
@@ -482,7 +471,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------- 画布：缩放 / 平移 */
+  /* Canvas zoom and pan. */
 
   function stageSize() {
     const stage = el("rpStage");
@@ -516,7 +505,7 @@
     applyTransform();
   }
 
-  /* ---------------------------------------------------------------- 画布：绘制 */
+  /* Canvas: drawing. */
 
   function render() {
     const canvas = el("rpCanvas");
@@ -526,7 +515,7 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(state.image, 0, 0);
     if (!state.showMask || !state.mask) return;
-    // 蒙版上色：先铺蒙版，再用 source-in 把颜色灌进去，最后半透明叠在底图上
+    // Mask coloring lays the mask first, fills color with source-in, then overlays it semi-transparently on the base image.
     const tint = state.tintCtx;
     tint.setTransform(1, 0, 0, 1, 0, 0);
     tint.clearRect(0, 0, state.tint.width, state.tint.height);
@@ -568,7 +557,7 @@
     ctx.globalCompositeOperation = "source-over";
   }
 
-  // 两点之间按间距补点，画出来才是一条线而不是一串断点
+  // Interpolate points by spacing between two points so the stroke is a continuous line rather than broken dots.
   function strokeTo(from, to) {
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
     const step = Math.max(brushSize() * 0.25, 1);
@@ -638,7 +627,7 @@
     if (el("rpRedo")) el("rpRedo").disabled = !state.redo.length;
   }
 
-  /* ---------------------------------------------------------------- 指针事件 */
+  /* Pointer events. */
 
   function toImage(event) {
     const canvas = el("rpCanvas");
@@ -666,7 +655,7 @@
     }
     try {
       el("rpCanvas").setPointerCapture?.(event.pointerId);
-    } catch (error) { /* 合成事件没有真实 pointer，忽略 */ }
+    } catch (error) { /* Ignore synthetic events without a real pointer. */ }
     event.preventDefault();
   }
 
@@ -698,7 +687,7 @@
     zoomBy(event.deltaY < 0 ? 1.1 : 1 / 1.1);
   }
 
-  /* ---------------------------------------------------------------- 导出 + 提交 */
+  /* Export and submit. */
 
   function exportMask() {
     const canvas = document.createElement("canvas");
@@ -732,7 +721,7 @@
     });
   }
 
-  // 底模、LoRA 与采样参数全部独立于生成页（默认沿用原图，可在本页随时修改）
+  // Base model, LoRA, and sampling parameters are independent of the generation page, defaulting to the original image and editable here anytime.
   function generationSettings() {
     const read = (id, fallback) => {
       const node = el(id);
@@ -849,7 +838,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------- 绑定 */
+  /* Binding. */
 
   function setTool(tool) {
     state.tool = tool;

@@ -1,9 +1,4 @@
-"""结构化错误码与参数提取：为后端 JSON 响应自动补全 error_code / error_params。
-
-所有通过 server.py `_json()` 返回的错误与状态提示都会自动附加稳定的机器可读
-`error_code`（及可选 `error_params`），保留原有 `error` / `reason` 文本兼容旧客户端，
-让 Web 前端与 Android 客户端按错误码精准渲染 zh / ja / en 三语文案。
-"""
+"""Structured error-code and parameter extraction that auto-fills error_code and optional error_params in backend JSON responses while preserving error and reason text for old clients and enabling precise Chinese, Japanese, and English UI rendering."""
 
 from __future__ import annotations
 
@@ -11,9 +6,9 @@ import re
 from typing import Any
 
 # (error_code, compiled_regex_or_exact_str)
-# 精确匹配优先，其后按正则顺序匹配并提取命名捕获组作为 error_params。
+# Exact matches first, then regex order, extracting named capture groups as error_params.
 EXACT_CODES: dict[str, str] = {
-    # server.py 通用 / 权限 / 路径
+    # server.py common helpers, permissions, and paths.
     "缺少模型名称": "ERR_MODEL_NAME_MISSING",
     "不支持的模型参数操作": "ERR_MODEL_PRESET_OP_UNSUPPORTED",
     "文件不存在": "ERR_FILE_NOT_FOUND",
@@ -285,7 +280,7 @@ REGEX_CODES: list[tuple[str, re.Pattern[str]]] = [
 
 
 def classify_error(message: Any) -> tuple[str, dict[str, str]]:
-    """根据后端文案提取规范的 (error_code, error_params)；未命中时返回 ("", {})。"""
+    """Extract a normalized error_code and error_params from backend messages, returning an empty string and empty dict when unmatched."""
     text = str(message or "").strip()
     if not text:
         return "", {}
@@ -301,7 +296,7 @@ def classify_error(message: Any) -> tuple[str, dict[str, str]]:
 
 
 def attach_error_code(obj: dict[str, Any], *text_keys: str) -> dict[str, Any]:
-    """为包含错误文案的字典非破坏性地补充 error_code / error_params。"""
+    """Non-destructively add error_code and error_params to a dictionary containing an error message."""
     if obj.get("error_code"):
         return obj
     for key in text_keys:
@@ -318,13 +313,13 @@ def attach_error_code(obj: dict[str, Any], *text_keys: str) -> dict[str, Any]:
 
 
 def enrich_payload(data: Any, status_code: int = 200) -> Any:
-    """在 server.py `_json()` 出口统一补充结构化错误码，兼容所有既有字段。"""
+    """Add structured error codes centrally in server.py _json() output while keeping all existing fields compatible."""
     if not isinstance(data, dict):
         return data
     out = data
     if status_code >= 400 or data.get("ok") is False or data.get("error") or data.get("reason"):
         out = attach_error_code(out, "error", "reason", "message")
-    # 顺带补全 /api/status 中嵌套的 queue / guard / import 原因，以及 /api/jobs 中的失败任务
+    # Also fill in nested queue, guard, and import reasons in /api/status plus failed tasks in /api/jobs.
     for nested_key in ("queue", "guard", "import", "job"):
         nested = out.get(nested_key)
         if isinstance(nested, dict) and (nested.get("reason") or nested.get("error") or nested.get("message")):

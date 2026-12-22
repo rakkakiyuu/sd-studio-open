@@ -1,26 +1,11 @@
-/* 姿势编辑器（手机端「姿势」页）。
-
-   纯 canvas，不引第三方库：
-   - 18 点 OpenPose 骨架，手指拖关节；切「整体」可以整人搬动
-   - 镜像 / 旋转 / 缩放 / 复制 / 删除 / 撤销 / 重做
-   - 背景图当描图纸（半透明）
-   - 姿势存进客户端 data\poses\，一个姿势一个 JSON，跟着数据目录走
-   - 「发送到出图台」把骨架渲染成 ControlNet 认的标准配色 PNG 上传，
-     并把它当参考图、预处理器设成 none（骨架不能再被 OpenPose 检测一次）
-
-   这里只依赖 app.js 暴露的全局：S / api() / toast() / window.SDControl。
-   都用 typeof 兜一层，app.js 出问题时编辑器本身还能用。
-
-   手机端（安卓壳）里没有姿势画布，但底部的「控制」tab 能挑姿势库里存好的姿势
-   当 ControlNet 参考图 —— 那条路走的是这里暴露的 SDPose.renderPosePng /
-   drawPoseThumb，和「发送到出图台」用的是同一套骨架画法。 */
+/* Pose editor for the mobile Pose page uses pure canvas with no third-party libraries and provides an 18-point OpenPose skeleton with draggable finger joints, whole-body move, mirror, rotate, scale, copy, delete, undo, and redo, a semi-transparent tracing background, and one JSON per pose under client data/poses/ following the data directory; Send to generation renders the skeleton as a standard-color ControlNet PNG, uploads it as a reference image, and sets preprocessor to none so the skeleton is not detected by OpenPose again; it relies only on app.js globals S, api(), toast(), and window.SDControl guarded with typeof so the editor still works if app.js fails, while the Android shell Control tab picks saved poses as ControlNet references via SDPose.renderPosePng and drawPoseThumb using the same skeleton drawing. */
 
 (function () {
   "use strict";
 
   const pe = (id) => document.getElementById(id);
 
-  // OpenPose COCO-18：连接顺序与配色和 ControlNet 的 openpose 预处理器一致
+  // OpenPose COCO-18 with connection order and color scheme matching ControlNet openpose preprocessors.
   const LIMBS = [
     [1, 2], [1, 5], [2, 3], [3, 4], [5, 6], [6, 7], [1, 8], [8, 9], [9, 10],
     [1, 11], [11, 12], [12, 13], [1, 0], [0, 14], [14, 16], [0, 15], [15, 17],
@@ -31,7 +16,7 @@
     [0, 170, 255], [0, 85, 255], [0, 0, 255], [85, 0, 255], [170, 0, 255],
     [255, 0, 255], [255, 0, 170], [255, 0, 85],
   ];
-  // 默认站姿模板（512×512 空间），加人时按画布大小缩放摆放
+  // Default standing pose template (512x512 space), scaled to canvas size when adding people.
   const TEMPLATE = [
     [241, 77], [241, 120], [191, 118], [177, 183], [163, 252], [298, 118],
     [317, 182], [332, 245], [225, 241], [213, 359], [215, 454], [270, 240],
@@ -47,9 +32,9 @@
 
   const state = {
     W: 832, H: 1216,
-    people: [],          // 每个人 = 18 个 [x, y]
+    people: [],          // Each person has 18 x and y coordinate pairs.
     sel: -1,
-    mode: "joint",       // joint = 拖关节；body = 整人搬动
+    mode: "joint",       // joint means dragging a joint and body means moving the whole person.
     bg: null,
     bgOpacity: 0.45,
     grid: true,
@@ -65,7 +50,7 @@
   let ctx = null;
   let stage = null;
 
-  /* ---------------------------------------------------------------- 小工具 */
+  /* Utilities. */
 
   function poseToast(message, kind) {
     if (typeof toast === "function") {
@@ -82,7 +67,7 @@
       ...(options || {}),
     });
     let data = {};
-    try { data = await res.json(); } catch (error) { /* 空响应 */ }
+    try { data = await res.json(); } catch (error) { /* Empty response. */ }
     if (!res.ok) throw new Error(data.error || `请求失败 ${res.status}`);
     return data;
   }
@@ -143,9 +128,9 @@
     restore(state.redo.pop());
   }
 
-  /* ---------------------------------------------------------------- 绘制 */
+  /* Drawing */
 
-  // width 默认用当前画布宽度；选择列表的缩略图会按自己的小画布传进来
+  // width defaults to the current canvas width; selection-list thumbnails pass their own small canvas.
   function drawSkeletonOn(target, points, width) {
     const scale = (width || state.W) / 512;
     const stick = Math.max(3, 4 * scale);
@@ -255,7 +240,7 @@
     draw();
   }
 
-  /* ---------------------------------------------------------------- 尺寸 */
+  /* Sizes. */
 
   function syncRatioSelect() {
     const select = pe("poseRatio");
@@ -299,7 +284,7 @@
     ]);
   }
 
-  /* ---------------------------------------------------------------- 编辑操作 */
+  /* Editing operations. */
 
   function addPerson() {
     const before = snapshot();
@@ -379,7 +364,7 @@
     ]);
   }
 
-  /* ---------------------------------------------------------------- 指针交互 */
+  /* Pointer interaction. */
 
   function toCanvas(event) {
     const rect = canvas.getBoundingClientRect();
@@ -454,7 +439,7 @@
       }
     }
     state.drag = drag;
-    try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* 老 WebView 不支持就算了 */ }
+    try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* Ignore it if an old WebView lacks support. */ }
     draw();
   }
 
@@ -481,12 +466,12 @@
     const drag = state.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     state.drag = null;
-    try { canvas.releasePointerCapture(event.pointerId); } catch (error) { /* 同上 */ }
+    try { canvas.releasePointerCapture(event.pointerId); } catch (error) { /* Same as above. */ }
     if (drag.moved) commit(drag.before);
     else draw();
   }
 
-  /* ---------------------------------------------------------------- 背景与导出 */
+  /* Background and export. */
 
   function setBackground(image) {
     const longSide = Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height);
@@ -514,8 +499,7 @@
     });
   }
 
-  // 从图片读姿势：图交给后端的 ControlNet 检测（DWPose/OpenPose），
-  // 返回 18 点骨架；画布同时改成图片比例，并把原图当描图背景。
+  // Read pose from an image via backend ControlNet detection using DWPose or OpenPose, returning 18 skeleton points while resizing the canvas to the image ratio with the original as tracing background.
   async function detectPoseFromFile(file) {
     if (!file) return;
     const status = pe("poseStatus");
@@ -531,8 +515,7 @@
       const imageWidth = image.naturalWidth || image.width;
       const imageHeight = image.naturalHeight || image.height;
       const longSide = Math.max(imageWidth, imageHeight);
-      // 注意别叫 fit —— 外面有个 fit() 是「画布自适应」，同名会把函数遮蔽掉，
-      // 下面第 545 行再调 fit() 就变成 "fit is not a function"
+      // Do not name it fit because an outer fit() is canvas auto-fit and shadowing it makes later fit() calls fail with fit is not a function.
       const shrink = longSide > 1536 ? 1536 / longSide : 1;
       const width = Math.max(64, Math.round(imageWidth * shrink));
       const height = Math.max(64, Math.round(imageHeight * shrink));
@@ -578,8 +561,7 @@
     return poseApi("/api/upload", { method: "POST", body: JSON.stringify({ data }) });
   }
 
-  /* 把一个**存好的**姿势渲染成黑底骨架 PNG（和「发送到出图台」同一套画法）。
-     手机端没有画布，控制模块就靠这个把姿势库里的条目变成 ControlNet 参考图。 */
+  /* Render a saved pose as a black-background skeleton PNG using the same drawing as send-to-studio, so the phone control module can turn pose library entries into ControlNet reference images. */
   function renderPoseItem(item, W, H) {
     const output = document.createElement("canvas");
     output.width = Math.max(1, Math.round(W));
@@ -591,7 +573,7 @@
     return output;
   }
 
-  // 选择列表里的小图：内部按显示尺寸的 4 倍画，缩下来线条才不会糊成一坨
+  // Draw small images in the selection list at 4x their display size internally so lines stay sharp instead of blurry when scaled down.
   function drawPoseThumb(canvas, item) {
     const W = Number(item.width) || 832;
     const H = Number(item.height) || 1216;
@@ -609,16 +591,15 @@
     if (status) status.textContent = "正在传到出图台…";
     try {
       const result = await uploadPose();
-      // 出图台那边现在是一组 ControlNet 槽位：已经有骨架槽位就覆盖它，
-      // 没有就补一个空的 —— 已经挂好的景深那张不会被挤掉。
+      // The generation station now has an array of ControlNet slots: overwrite an existing skeleton slot or add an empty one, so the already attached depth image is not pushed out.
       const control = window.SDControl;
       if (!control || typeof control.sendPose !== "function") {
         if (status) status.textContent = "发送失败：出图台的参考图模块没加载好";
         return poseToast("出图台的参考图模块没加载好，刷新页面再试", "err");
       }
       control.sendPose({ id: result.id, url: result.url }, state.libName || "");
-      if (typeof S !== "undefined" && S.showTab) S.showTab("gen");   // 手机端：切回生成页
-      else poseClose();                                             // 电脑端：关掉浮层看参考图
+      if (typeof S !== "undefined" && S.showTab) S.showTab("gen");   // Mobile: return to generation page.
+      else poseClose();                                             // On desktop, close the overlay to view reference images.
       if (status) status.textContent = "已送到出图台：到生成页写提示词，按需调强度，直接生成。";
       poseToast("已送到出图台（预处理器已关闭）", "ok");
     } catch (error) {
@@ -643,7 +624,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------- 姿势库 */
+  /* Pose library. */
 
   function renderLibrary() {
     const list = pe("poseLibList");
@@ -702,7 +683,7 @@
       renderLibrary();
     } catch (error) {
       if (pe("poseLibHint")) pe("poseLibHint").textContent = `姿势库读不出来：${error.message}`;
-      // 只改角落里那行小字没人会看到 —— 「保存成功但列表没刷新」就是这么漏掉的
+      // Fixing only the small caption nobody sees is how saved-but-list-not-refreshed bugs slip through.
       poseToast(`姿势库没刷新：${error.message}`, "err");
     }
   }
@@ -740,9 +721,7 @@
       });
       state.libId = result.id;
       state.libName = name;
-      // 先把这条直接插进本地列表并重画，不依赖下面那次列表请求：服务端内存紧的
-      // 时候那次请求会失败（client.err.log 里出现过 can't start new thread /
-      // MemoryError），只弹「成功」而列表不动，用起来就是「我创建的姿势没反映上」。
+      // Insert the row directly into the local list and redraw without depending on the next list request, which can fail under memory pressure with errors such as cannot start new thread or MemoryError in client.err.log and would leave only a success toast with an unchanged list.
       const saved = result.pose || {
         id: result.id, name, width: state.W, height: state.H,
         people: copyPeople(state.people), updated: Date.now() / 1000,
@@ -752,17 +731,17 @@
       else state.lib.unshift(saved);
       renderLibrary();
       poseToast(overwrite ? "已更新姿势" : "已存进姿势库", "ok");
-      loadLibrary();                    // 后台对账，失败也不影响上面已经显示的条目
+      loadLibrary();                    // Reconcile in the background; failures do not affect entries already displayed above.
     } catch (error) {
       poseToast(`保存失败：${error.message}`, "err");
     }
   }
 
-  /* ---------------------------------------------------------------- 初始化 */
+  /* Initialization. */
 
-  // 手机：切到底部「姿势」tab；电脑：把同一个面板当全屏浮层打开。
+  // On phone switch to the bottom Pose tab; on desktop open the same panel as a full-screen overlay.
   function poseOpen() {
-    loadLibrary();                      // 每次打开都拉一次，别让人看到旧快照
+    loadLibrary();                      // Fetch every time the library opens so users never see a stale snapshot.
     if (document.documentElement.classList.contains("mobile")) {
       if (window.SDStudio?.isCreateOpen?.()) window.SDStudio.enterEditor("pose");
       else if (typeof S !== "undefined" && S.showTab) S.showTab("models");
@@ -781,8 +760,7 @@
     document.documentElement.classList.remove("pose-open");
   }
 
-  // refresh 给外面用：手机端切 tab 不走 open()，得由 app.js 主动喊一声刷新姿势库
-  // renderPosePng / drawPoseThumb 给「控制」模块用：把存好的姿势变成参考图
+  // refresh is for external use because the phone tab switch does not call open(), so app.js must request a pose library refresh; renderPosePng and drawPoseThumb for the Control module turn saved poses into reference images.
   window.SDPose = {
     open: poseOpen,
     close: poseClose,
@@ -845,7 +823,7 @@
     pe("poseSave").addEventListener("click", savePose);
     pe("posePng").addEventListener("click", savePng);
     pe("poseSend").addEventListener("click", sendToControlNet);
-    // 「从图片读姿势…」旁边那个按钮：直接开图库目录，方便去里面挑参考图
+    // The button next to Read pose from image opens the gallery directory directly so users can pick reference images there.
     if (pe("poseOpenImages")) {
       pe("poseOpenImages").addEventListener("click", async () => {
         try {

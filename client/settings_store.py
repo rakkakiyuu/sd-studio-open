@@ -1,8 +1,4 @@
-"""双端共享的设置存取：归一化、线程内事务和原子替换集中在这里。
-
-不导入 paths 或 HTTP 模块，调用方显式传入路径和默认值。锁按规范路径
-共享，保证同一服务内不同入口的读改写不会丢失更新；不缓存文件内容。
-"""
+"""Centralize shared settings access with normalization, in-lock transactions, and atomic replacement; do not import paths or HTTP modules, take explicit paths and defaults, share locks by canonical path, and avoid caching file contents."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -18,8 +14,7 @@ _locks_lock = threading.Lock()
 
 
 def _lock_for(path: Path):
-    # 不对目标文件调用 resolve：Windows 查询重解析点会短暂持有句柄，
-    # 可能与另一线程正在做的原子替换冲突。路径归一化不访问目标文件。
+    # Do not call resolve on the target file: Windows briefly holds a handle when querying reparse points, which can conflict with an atomic replace on another thread, and path normalization does not touch the target file.
     key = os.path.normcase(os.path.abspath(path))
     with _locks_lock:
         return _locks.setdefault(key, threading.RLock())
@@ -44,14 +39,14 @@ def _read(path: Path, defaults: dict) -> dict:
 
 
 def load(path: Path, defaults: dict) -> dict:
-    """返回独立快照；损坏或非对象设置降级到默认值，不改写原文件。"""
+    """Return an independent snapshot with corrupt or non-object settings falling back to defaults without modifying the original file."""
     path = Path(path)
     with _lock_for(path):
         return _read(path, defaults)
 
 
 def update(path: Path, defaults: dict, change: Callable[[dict], dict]) -> dict:
-    """在同一把锁中读取、计算补丁并落盘；失败时保留原设置。"""
+    """Read, compute the patch and persist under the same lock while preserving the original settings on failure."""
     path = Path(path)
     with _lock_for(path):
         data = _read(path, defaults)
@@ -80,5 +75,5 @@ def update(path: Path, defaults: dict, change: Callable[[dict], dict]) -> dict:
 
 
 def save(path: Path, defaults: dict, patch: dict | None) -> dict:
-    """只允许更新默认值声明的设置键，保留磁盘上已有的扩展字段。"""
+    """Updates only setting keys declared by defaults and preserves existing extension fields on disk."""
     return update(path, defaults, lambda _: {} if patch is None else patch)

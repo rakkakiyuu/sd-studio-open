@@ -105,7 +105,7 @@ foreach ($path in $selectedPaths) { Remove-Selected $path }
    }
    Remove-EmptyTree (Owned-Path 'comfyui')
   }
-  # 旧版升级可能留下原生卸载记录之外的安卓分发包。
+  # Upgrading from old versions may leave Android distribution packages outside the native uninstall record.
  $androidDist=Owned-Path 'client/dist/android'
  if ($androidDist -and [IO.Directory]::Exists($androidDist) -and
      !([IO.File]::GetAttributes($androidDist) -band [IO.FileAttributes]::ReparsePoint)) {

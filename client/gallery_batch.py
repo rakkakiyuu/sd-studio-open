@@ -1,4 +1,4 @@
-"""有界图库删除后台任务。HTTP只提交和查状态，不等待文件删除或SQLite锁。"""
+"""Run bounded image library deletions as background tasks where HTTP only submits and checks status without waiting for file removal or SQLite locks."""
 from collections import OrderedDict, deque
 import re
 import threading

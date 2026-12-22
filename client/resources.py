@@ -1,8 +1,4 @@
-"""扫描底模 / LoRA / 放大算法 / 采样器。
-
-A1111 v1.10.1 没有 /sdapi/v1/loras，所以 LoRA 与底模一律扫文件系统；
-后端在线时再用 API 补齐采样器、放大器和更准确的标题。
-"""
+"""Scan base models, LoRAs, upscalers, and samplers; since A1111 v1.10.1 lacks /sdapi/v1/loras, scan LoRAs and base models from the filesystem and supplement samplers, upscalers, and titles from the API when online."""
 
 from __future__ import annotations
 
@@ -47,9 +43,7 @@ COMFY_MODEL_LOADERS = {
     "upscale": ("UpscaleModelLoader", "model_name", "upscale_models"),
 }
 
-# 底模 / LoRA 的「代次」。A1111 套 LoRA 是按键名 + 形状匹配的：代次不同就只套得上一部分
-# （文本编码器那半边直接丢掉），而且只在 debug 日志里记一行，出图看着就是「加载了但没效果」。
-# 所以界面上必须写清楚每个 LoRA 是哪一代的。
+# Base model / LoRA generation: A1111 applies LoRA by key names and shapes, so mismatched generations apply only partially (the text-encoder half is dropped) and log only a debug line, making it look loaded but ineffective; the UI must clearly show each LoRA generation.
 FAMILY_LABELS = {
     "sd15": "SD 1.5 系",
     "sd2": "SD 2.x 系",
@@ -59,12 +53,7 @@ FAMILY_LABELS = {
     "other": "其它架构",
 }
 
-# 训练目标：这个 LoRA 训的是哪一半。kohya 的键前缀是实打实的证据 ——
-# lora_unet_* 是主生成模型（SDXL 的 UNet、Anima 的 DiT），lora_te1_* /
-# lora_te2_* / lora_te_* 是文本编码器（提示词理解那半）。只训主模型的 LoRA，
-# 触发词识别不出来也照样出效果；
-# 只训 TE 的几乎不动画面、改的是提示词权重，两者的用法完全不一样，得能分开挑。
-# "unet" / "both" 是稳定内部键，展示名再按底模家族映射为 UNet 或 DiT。
+# Training target identifies whether a LoRA covers the main model UNet or DiT or the text encoder using kohya key prefixes lora_unet and lora_te, with stable internal keys unet and both mapped to display names by base family.
 TRAIN_TARGET_LABELS = {
     "unet": "UNet",
     "te": "TE",
@@ -76,21 +65,18 @@ TRAIN_TARGET_LABELS = {
 
 
 def train_target_label(target: str, family: str = "") -> str:
-    """按底模家族展示 LoRA 的训练组件。"""
+    """Show LoRA training components by base model family."""
     key = str(target or "").casefold()
     if str(family or "").casefold() in SPLIT_MODEL_FAMILIES:
         key = {"unet": "dit", "both": "dit_both"}.get(key, key)
     return TRAIN_TARGET_LABELS.get(key, "未识别")
 
-# cross-attention 的上下文维度才是真正的代次指纹：SD1.5 = 768、SD2.x = 1024、SDXL = 2048。
-# 不能用"最大张量维度"来判 —— 词表矩阵有 49408 行，ff.proj 在 SD1.5 和 SDXL 里都是 10240 列，
-# 拿最大值当依据会把 SD1.5 认成 SDXL（实测踩过）。
+# The cross-attention context dimension is the real generation fingerprint: SD1.5 is 768, SD2.x is 1024, and SDXL is 2048; do not use the maximum tensor dimension because the vocabulary matrix has 49408 rows and ff.proj has 10240 columns in both SD1.5 and SDXL, which misclassifies SD1.5 as SDXL.
 _CROSS_DIM_SDXL = 1536
 _CROSS_DIM_SD2 = 900
 _CROSS_DIM_SD15 = 512
 
-# Civitai 写的 baseModel（"Illustrious"、"SD 1.5"…）-> 代次代码。顺序有关系，先匹配到的算数：
-# Illustrious、Pony V6 XL 和 NoobAI 使用 SDXL 架构。
+# Maps Civitai baseModel names such as Illustrious and SD 1.5 to generation codes; order matters and the first match wins, with Illustrious, Pony V6 XL, and NoobAI using the SDXL architecture.
 _DECLARED_FAMILY_KEYS = (
     ("moss-image", "moss_image"), ("moss image", "moss_image"), ("moss_image", "moss_image"),
     ("auraflow", "other"),
@@ -106,43 +92,35 @@ _cache: dict = {"at": 0.0, "data": None}
 _cache_lock = threading.Lock()
 _cache_revision = time.time_ns() // 1000
 _TTL = 30.0
-# 资源列表以本地扫描为主，A1111 只是「补充名字」。给它一个很短的超时 ——
-# 后端冷启动（56 秒）或者根本没起的时候，不能让整个列表陪着一起等：
-# 实测过 A1111 冷启动期间点开手机端，底模和 LoRA 要 89 秒才出来，就是卡在这里。
+# The resource list relies mainly on local scanning with A1111 only supplementing names, so give A1111 a very short timeout to keep a 56-second cold start or a stopped backend from delaying the whole list, which once took 89 seconds for base models and LoRAs when mobile opened during cold start.
 LIST_TIMEOUT = 2.5
 _refresh_lock = threading.Lock()
 _refreshing = {"on": False}
 _header_cache: dict = {}
 
-# 代次判定的缓存：key 是文件路径，值是 (mtime, family)。底模有 7GB，
-# 每次刷新资源都去读一遍头文件没必要，文件没动就直接用上次的结果。
+# Cache for family detection keyed by file path with value (mtime, family); base models are 7GB, so avoid rereading headers on every resource refresh and reuse the last result when the file is unchanged.
 _family_cache: dict[str, tuple[float, str]] = {}
 
-# 自导入底模没有 Civitai/训练元数据时，允许用户在模型页指定 SDXL / Anima。
-# 键用文件绝对路径的哈希，避免 ComfyUI 返回带子目录的相对名后失配；
-# 文件实际移动或改名后路径变化，需要重新选择一次。
+# When a self-imported base model lacks Civitai or training metadata, let users specify SDXL or Anima on the model page; key by hash of the absolute file path to avoid mismatch when ComfyUI returns a relative name with subdirectories, and require reselection after the file is moved or renamed.
 _family_overrides_lock = threading.RLock()
 _family_overrides_cache: dict = {"at": None, "data": {}}
 _MANUAL_FAMILIES = {"sdxl", *SPLIT_MODEL_FAMILIES}
 
-# 训练目标判定的缓存，和代次同一套做法（一个 LoRA 有几百个 epoch 快照，
-# 每次都把几千个键名过一遍没必要）。
+# Cache training target detection like generation detection, avoiding rescanning thousands of keys across hundreds of epoch snapshots.
 _target_cache: dict[str, tuple[float, str]] = {}
 
-# LoRA 名 -> 封面文件（每次 list_loras 刷新）。给 /api/lora/cover 用：
-# 那个接口只拿到一个名字，靠这张表定位到磁盘上的文件。
+# Map LoRA name to cover file refreshed on every list_loras call for /api/lora/cover, which receives only a name and relies on this map to locate the file on disk.
 _cover_targets: dict[str, str] = {}
 
-# 手工改过的触发词（data\lora_triggers.json）。按 LoRA 组名存，改动立即生效：
-# 缓存按文件 mtime 失效，写的时候顺手更新缓存，省掉一次读盘。
+# Manually edited triggers in data/lora_triggers.json are stored by LoRA group name and take effect immediately; the cache expires by file mtime and is updated on write to avoid an extra read.
 _triggers_lock = threading.Lock()
 _triggers_cache: dict = {"at": None, "data": {}}
 
-# LoRA 收藏按「组名 / base」存。文件独立于模型扫描缓存，换 epoch 或重启都不会丢。
+# LoRA favorites are stored by group and base in a file independent of the model scan cache, so epoch changes or restarts do not lose them.
 _favorites_lock = threading.Lock()
 _favorites_cache: dict = {"at": None, "data": set()}
 
-# 后端不在线时的兜底采样器列表（对齐 A1111 1.10 的常用项）
+# Fallback sampler list when the backend is offline, aligned with common A1111 1.10 options.
 FALLBACK_SAMPLERS = [
     "Euler a", "Euler", "LMS", "Heun", "DPM2", "DPM2 a", "DPM++ 2S a",
     "DPM++ 2M", "DPM++ SDE", "DPM++ 2M SDE", "DPM++ 3M SDE",
@@ -155,12 +133,12 @@ FALLBACK_UPSCALERS = ["4x-UltraSharp", "4x_NMKD-Superscale-SP_178000_G", "R-ESRG
 
 
 def load_settings() -> dict:
-    """与 HTTP 写入入口使用相同的归一化规则及文件锁。"""
+    """Use the same normalization rules and file lock as the HTTP write entry points."""
     return settings_store.load(SETTINGS_PATH, DEFAULT_SETTINGS)
 
 
 def _dedupe(items) -> list:
-    """去重但保留顺序（后端返回的列表会和本地兜底列表重叠）。"""
+    """Deduplicates while preserving order when backend and local fallback lists overlap."""
     seen: set = set()
     out = []
     for item in items:
@@ -174,8 +152,7 @@ def _iter_weights(folder: Path):
     if not folder.exists():
         return
     for path in sorted(folder.rglob("*")):
-        # 跳过 kohya 的 *-state 目录：里面也有 model.safetensors，
-        # 但那是优化器/训练状态，不是能用的 LoRA。
+        # Skip kohya *-state directories: they also contain model.safetensors but hold optimizer and training state, not usable LoRA.
         if any(part.endswith("-state") for part in path.parts):
             continue
         if path.is_file() and path.suffix.lower() in WEIGHT_EXT:
@@ -186,10 +163,10 @@ def _iter_weights(folder: Path):
             yield path, stat
 
 
-# ---------------------------------------------------------------- LoRA 触发词
+# LoRA trigger tags.
 
 def family_from_base(base: str) -> str:
-    """把作者声明的适用底模文本归到代次上（下载来的 .civitai.info 里就有）。"""
+    """Map author-declared base model text to generations as found in downloaded .civitai.info files."""
     text = (base or "").strip().lower()
     if not text:
         return ""
@@ -264,9 +241,8 @@ def _drop_checkpoint_family_override(path: Path | None) -> None:
 
 
 def _safetensors_header(path: Path) -> dict:
-    """只读 safetensors 开头那段 JSON 头，不读权重 —— 7GB 的底模也是毫秒级。"""
-    # 一整套 LoRA（含每个 epoch 快照）有几百个文件，重扫时全都要读一遍头。
-    # 按「路径 + mtime + 大小」缓存，没动过的文件就不再读盘。
+    """Read only the safetensors JSON header without loading weights, staying millisecond-fast even for a 7 GB base model."""
+    # A full LoRA set with every epoch snapshot has hundreds of files whose headers would all be read on rescan, so cache by path, mtime, and size to skip unchanged files.
     try:
         stat = path.stat()
         key = (str(path), stat.st_mtime_ns, stat.st_size)
@@ -286,14 +262,14 @@ def _safetensors_header(path: Path) -> dict:
     except (OSError, struct.error, json.JSONDecodeError, UnicodeDecodeError):
         return {}
     header = header if isinstance(header, dict) else {}
-    if len(_header_cache) > 3000:       # 简单防膨胀：目录变动很频繁时直接清空重来
+    if len(_header_cache) > 3000:       # Simple anti-bloat rule: clear and rebuild when directory changes are too frequent.
         _header_cache.clear()
     _header_cache[key] = header
     return header
 
 
 def weight_package_layout(path: Path) -> str:
-    """按 safetensors 头判断是完整 checkpoint、独立 diffusion 权重还是 LoRA。"""
+    """Classify a safetensors header as a full checkpoint, standalone diffusion weights or a LoRA."""
     if path.suffix.casefold() != ".safetensors":
         return "unknown"
     keys = [str(key).casefold() for key in _safetensors_header(path)
@@ -329,7 +305,7 @@ def weight_package_layout(path: Path) -> str:
 
 def comfy_model_dir(kind: str, *, name: str = "", base_model: str = "",
                     package_layout: str = "") -> Path:
-    """返回 ComfyUI 模型根目录内与 Civitai 类型、实际打包格式匹配的子目录。"""
+    """Returns ComfyUI model root subdirectories matching the Civitai type and actual packaged format."""
     kind_key = str(kind or "").casefold()
     if kind_key in {"lora", "locon", "lycoris"}:
         return A1111_MODELS / COMFY_MODEL_LOADERS["lora"][2]
@@ -350,7 +326,7 @@ def comfy_model_dir(kind: str, *, name: str = "", base_model: str = "",
 
 def _apply_comfy_visibility(records: dict[str, dict],
                             options_by_loader: dict[str, list[str]]) -> None:
-    """用 ComfyUI 加载器实际返回值校验本地记录，阻止“列表有、节点看不到”。"""
+    """Verify local records against actual ComfyUI loader results to prevent entries listed but unavailable to nodes."""
     for record in records.values():
         if not record.get("supported"):
             continue
@@ -374,23 +350,14 @@ def _apply_comfy_visibility(records: dict[str, dict],
 
 
 def read_lora_metadata(path: Path) -> dict:
-    """LoRA / 底模自带的训练元数据（kohya 写在 __metadata__ 里）。"""
+    """Extract LoRA or base model training metadata such as kohya __metadata__ entries."""
     header = _safetensors_header(path)
     meta = header.get("__metadata__")
     return meta if isinstance(meta, dict) else {}
 
 
 def guess_family(path: Path) -> str:
-    """判这个文件是哪一代的：sd15 / sd2 / sdxl，判不出来返回空串。
-
-    主判据是 cross-attention 的上下文维度（attn2.to_k 的输入维）：SD1.5 = 768、
-    SD2.x = 1024、SDXL = 2048。这条对底模、LoRA（lora_down 的输入维）都成立，
-    而且和文件叫什么名字、谁标的 baseModel 都无关。
-    少数 LoRA 只训了一部分层、没有 attn2，就退回键名特征判断
-    （SDXL 才有 te2 / input_blocks / 每层第二个 attention）。
-
-    结果按 mtime 缓存 —— 7GB 的底模没必要每次刷新资源都重读头文件。
-    """
+    """Identify the model generation as sd15, sd2 or sdxl or an empty string when unknown, mainly from cross-attention context dimension (768, 1024, 2048) with key-name fallback for partial LoRAs and mtime caching."""
     try:
         stat = path.stat()
     except OSError:
@@ -453,15 +420,7 @@ def guess_family(path: Path) -> str:
 
 
 def guess_train_target(path: Path) -> str:
-    """判这个 LoRA 训的是哪一半：unet / te / both，认不出来返回空串。
-
-    只看键名，不猜训练参数 —— 这是文件里**实际带着**哪半边权重，比训练脚本开了
-    什么开关准：kohya 写出来是 lora_unet_* / lora_te1_* / lora_te2_* / lora_te_*，
-    diffusers / 别家训练器写 unet.* / text_encoder.* / diffusion_model.*。
-    两半都有就是 both（默认不开 --network_train_unet_only 训出来的都是这种）。
-
-    结果按 mtime 缓存，和 guess_family 一样。
-    """
+    """Determines whether a LoRA trains unet, te, or both halves from keys only, returning an empty string when unknown and caching by mtime; both is the default when both halves are present."""
     try:
         stat = path.stat()
     except OSError:
@@ -487,8 +446,7 @@ def train_target_from_header(header: dict) -> str:
         elif (low.startswith(("lora_te", "lora_text_encoder", "te1", "te2",
                               "text_encoder", "text_encoders"))
               or "_te1_" in low or "_te2_" in low):
-            # TE 的前缀必须在 UNet 之后判：「lora_unet_..._attn2_to_q」里没有
-            # te1/te2/text_encoder，反过来「lora_te1_...」也不会被 UNet 那条吃掉。
+            # Check the TE prefix after UNet because lora_unet_..._attn2_to_q contains no te1, te2, or text_encoder, and lora_te1_... is not caught by the UNet rule.
             has_te = True
         if has_unet and has_te:
             break
@@ -505,7 +463,7 @@ def train_target_from_header(header: dict) -> str:
 
 
 def _split_trigger_groups(entries) -> list[dict]:
-    """保留原始触发词行用于展示和清理；行数、首词均不作为衣装分组依据。"""
+    """Preserve raw trigger lines for display and cleanup without using line count or first words for outfit grouping."""
     rows: list[list[str]] = []
     for item in entries or []:
         parts = [p.strip() for p in str(item).split(",") if p.strip()]
@@ -525,33 +483,15 @@ def _split_trigger_groups(entries) -> list[dict]:
 
 
 def _key_words(text: str) -> list[str]:
-    """文件名 / 标签的英文词，先把 camelCase 拆开。
-
-    `cocoaHoto_XL-...` 必须能匹配作者写的 `hoto cocoa`；直接 lower() 会变成
-    一个 `cocoahoto`，两个字都对不上，角色基础词就会漏掉。
-    """
+    """Split camelCase in English filename or tag words before matching so names like cocoaHoto_XL match author-written hoto cocoa."""
     spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", str(text or ""))
     return [w.lower() for w in re.findall(r"[A-Za-z0-9]+", spaced) if w]
 
 
-# ---------------------------------------------------------------- 衣装分组
+# Outfit grouping
 #
-# 2026-10-17（T-20261017-02）：旧实现把「首行第一个词」当基础词，把首行剩下的
-# 发色 / 眼色当成一套叫「默认」的衣装。于是基础词只剩角色名，切衣装时发色眼色
-# 反而被当成衣装摘掉；cocoa / hakari 更严重，整行角色外貌都被塞进「默认」。
-# 现在的边界：
-#   * 作者首行确实是角色本体（名字 + 纯外貌）-> 整行都是基础词，不再造默认衣装；
-#   * 首行只有名字、第二行才是外貌 -> 前两行合并成基础词；
-#   * 首行混衣装 / 后续行没有明确衣装 -> 不满足结构，ungrouped 保原词；
-#   * 每行都有同前缀独立触发 token（Lacrimosa）-> 不抽公共基础词，各行互斥。
-# 作者 description 里的明确标题优先；其次认 trainedWords 的明确作者分行
-# （人物锚点 + 纯外貌首行，其后每行一套衣装）；两者都没有就 ungrouped 保留原词。
-# 解析版本写进旁车 schema：旧版推测分组（schema <= 2）一律失效重解析。
-# 1.8.17：作者提示词可能写在 `Label: prompt`、`[Label]` 或 HTML 标题里，
-# 旧 schema 3 会把这些合法结构误判成 ungrouped（部分样本还会触发已移除的
-# _outfit_label），因此让旧旁车失效并按新解析器重算。
-# 1.8.18：编号衣装标题常同时带中日英三语，不能再用“60 字 / 8 个词”的通用标题
-# 上限拒掉；英文介绍句也不能因为出现 character 就误当基础词。
+# 2026-10-17 (T-20261017-02) parsing fix: a character-only first line becomes base triggers with no default outfit, a name-only first line plus appearance second line merges into base triggers, mismatched structures stay ungrouped with original words, and per-line same-prefix tokens remain separate; author description titles win, then trainedWords author lines, otherwise ungrouped, and schema <= 2 guessed groupings are invalidated and reparsed; 1.8.17 also recognizes author prompts in Label: prompt, [Label], or HTML headings.
+# Invalidate old schema 3 sidecars and reparse with the new parser; numbered outfits may use trilingual titles without generic length limits and character in an English intro is not a base tag.
 GROUP_SCHEMA = 8
 GROUP_PARSER = "2026-11-19-base-and-appearance"
 GROUP_SIDECAR_SUFFIX = ".lora_groups.json"
@@ -596,7 +536,7 @@ _NUMBERED_OUTFIT_TITLE_RE = re.compile(r"^\s*\d{1,2}(?:[.)、:：-]|\s)\s*\S")
 
 
 def _token_key(tag: str) -> str:
-    """标签比对用的规范形：去权重、括号、多余空白，统一小写。"""
+    """Normalize labels for comparison by removing weights, brackets and extra whitespace and lowercasing."""
     text = re.sub(r":\s*[0-9]*\.?[0-9]+", "", str(tag or ""))
     text = re.sub(r"[()\[\]{}]", " ", text)
     return re.sub(r"\s+", " ", text.lower()).strip()
@@ -604,13 +544,13 @@ def _token_key(tag: str) -> str:
 
 def _looks_like_clothing(tag: str) -> bool:
     text = str(tag or "")
-    if "hair" in text.lower():          # hair bow / hair flower 是发型配件，不是衣服
+    if "hair" in text.lower():          # hair bow and hair flower are hair accessories, not clothes.
         return False
     return bool(_CLOTHING_RE.search(text))
 
 
 def _looks_like_body_accessory(tag: str) -> bool:
-    """外貌行里常见的纯发饰；不能因为它命中 clothing 就否定整行基础词。"""
+    """Common pure hair accessories in appearance rows that must not invalidate the base terms just because the row matches clothing."""
     return bool(re.fullmatch(
         r"(?i)(?:(?:light|dark|red|pink|blue|green|yellow|purple|black|white|orange|"
         r"brown|grey|gray|golden)\s+)?(?:ribbon|bow|hairband|hair clip|hairpin)",
@@ -619,11 +559,7 @@ def _looks_like_body_accessory(tag: str) -> bool:
 
 
 def _row_is_body(tags) -> bool:
-    """这一行是不是「角色本体 / 外貌」而不是衣装。
-
-    作者常把发饰写成 `black bow` / `star hair ornament`（不含 clothing 词），
-    所以只要求「没有明确衣装 + 至少一个外貌特征」，不要求每个词都命中外貌表。
-    """
+    """Decide whether a line describes a character body or appearance rather than an outfit; since authors may use hair ornaments like black bow without clothing words, require no explicit clothing and at least one appearance feature rather than matching every word."""
     tags = [str(t).strip() for t in (tags or []) if str(t).strip()]
     if not tags:
         return False
@@ -648,18 +584,14 @@ def _unique_label(label: str, used: set) -> str:
 
 
 def _dedupe_id(token: str, used: dict) -> str:
-    """同一 token 有多行（Lacrimosa 的 cosb 两个原装）时保留独立组并加去重号。"""
+    """Preserve separate groups when one token has multiple lines, as with Lacrimosa cosb, and add deduplication suffixes."""
     token = str(token or "").strip()
     used[token] = used.get(token, 0) + 1
     return token if used[token] == 1 else f"{token} #{used[token]}"
 
 
 def _distinct_self_tokens(rows) -> bool:
-    """Lacrimosa 式：每行第一个标签都是同一个前缀下的独立触发词。
-
-    `lacrimosa_nte` / `lacrimosa_cosa` / ... 任何一行都能单独触发对应外观，
-    抽一个当公共基础词会把 A 套装到 B 套上。
-    """
+    """Detect Lacrimosa-style triggers where every line starts with an independent trigger under the same prefix, so no single line is chosen as a shared base word."""
     if len(rows) < 2 or "_" not in rows[0][0]:
         return False
     prefix = rows[0][0].split("_", 1)[0].lower()
@@ -669,11 +601,7 @@ def _distinct_self_tokens(rows) -> bool:
 
 
 def _distinct_self_structure(rows) -> bool:
-    """Lacrimosa 式完整独立行：同前缀不同 token + 每行都有外貌和衣装。
-
-    只有 token 前缀相同还不够 —— 每行必须是作者写全的「人物外貌 + 衣装」，
-    才把整行当一套独立外观；否则仍然 ungrouped，避免把普通列表拆成多组。
-    """
+    """Treats Lacrimosa-style complete independent lines as separate outfits only when each has the same token prefix and full appearance plus clothing content, otherwise leaving them ungrouped to avoid splitting ordinary lists."""
     if not _distinct_self_tokens(rows):
         return False
     for row in rows:
@@ -685,12 +613,7 @@ def _distinct_self_structure(rows) -> bool:
 
 
 def _shared_base_variants(rows, lora_name: str) -> dict | None:
-    """识别重复角色基础行 + 同前缀独立版本 token。
-
-    `hotori_nte` 两条作者行共用角色、发色、眼色等基础词，只在
-    行内用 `hotoriA` / `hotoriB` 区分服装。这里只在版本 token 明显
-    沿用 LoRA 名前缀时启用，避免把普通同角色提示词硬拆。
-    """
+    """Detect duplicate character base lines with same-prefix version tokens that share character, hair, and eye terms but distinguish outfits via tokens like hotoriA and hotoriB, enabling the split only when the version token clearly follows the LoRA name prefix."""
     if len(rows) < 2:
         return None
     anchor = _token_key(rows[0][0])
@@ -740,16 +663,7 @@ def _shared_base_variants(rows, lora_name: str) -> dict | None:
 
 
 def _author_row_structure(rows, lora_name: str) -> dict | None:
-    """trainedWords 的明确作者分行：人物锚点 + 纯外貌首行，其后每行一套衣装。
-
-    只认两种写法（不要求 description 标题）：
-
-      * 首行 = 角色名 + 外貌（整行都是基础词）；
-      * 首行 = 角色名，第二行 = 外貌（前两行合并为基础词）。
-
-    其余每行必须有明确衣装内容；首行混衣装、后续行只有外貌、或只有一行，
-    都不算结构，宁可 ungrouped 也不猜衣装边界。
-    """
+    """Recognize only explicit trainedWords line layouts where the first line holds character anchor plus appearance or the first two lines hold character name and appearance, with each later line defining an outfit and otherwise staying ungrouped."""
     if len(rows) < 2:
         return None
     first = rows[0]
@@ -793,8 +707,7 @@ def _author_row_structure(rows, lora_name: str) -> dict | None:
         elif not saw_clothing:
             return None
         else:
-            # 作者后面偶尔会补道具 / 动作行。它可以继续留在原始触发词里，
-            # 但不能冒充一套衣装；衣装分组只收确实含服装标签的行。
+            # Authors sometimes append prop or action lines; keep them in raw triggers but do not treat them as an outfit, since outfit groups include only lines with clothing tags.
             ignored_rows.append(index)
     if not outfit_rows:
         return None
@@ -813,17 +726,7 @@ def _prefix_len(left: str, right: str) -> int:
 
 
 def _author_prefixed_outfits(rows, lora_name: str) -> dict | None:
-    """首行完整角色外貌，后续行用同词根的独立 token 表示衣装。
-
-    Flare 的作者写法：
-      freia,long hair,pink hair,...
-      flaredress,white cape,...
-      freiadress,blue jacket,...
-      flarepet,brown micro bra,...
-
-    只有至少两行服装 token 分别与 LoRA 名词根或首行角色 token
-    共享足够长的前缀时才启用，避免把普通分行的完整提示词强拆。
-    """
+    """Enable Flare-style multi-line outfits only when at least two clothing tokens share a sufficiently long prefix with the LoRA noun root or the first-line character token, avoiding splitting ordinary multi-line prompts."""
     if len(rows) < 3 or not _row_is_body(rows[0]):
         return None
     identity = re.sub(r"[^a-z0-9]+", "", rows[0][0].lower())
@@ -861,7 +764,7 @@ def _author_prefixed_outfits(rows, lora_name: str) -> dict | None:
 
 
 def _description_text(description: str) -> str:
-    """把 Civitai 的 HTML / Markdown description 转成可逐行解析的纯文本。"""
+    """Converts Civitai HTML or Markdown descriptions into line-parsable plain text."""
     text = str(description or "")
     if not text:
         return ""
@@ -876,7 +779,7 @@ def _description_text(description: str) -> str:
 
 
 def _description_sections(description: str) -> list[dict]:
-    """按标题切块；返回 [{"title": 标题, "lines": [正文行...]}]。"""
+    """Split HTML into title blocks returning objects with title and lines."""
     lines = _description_text(description).splitlines()
     sections: list[dict] = []
     current = {"title": "", "lines": []}
@@ -905,18 +808,11 @@ def _description_sections(description: str) -> list[dict]:
 
 
 def _description_label_line(line: str) -> tuple[str, str] | None:
-    """识别作者在正文里常用的三种标签写法。
-
-    返回 (标签, 同一行后面的 prompt)；没有标签返回 None。支持：
-
-      * Markdown / HTML 标题；
-      * 单独一行 `[Casual Outfit]`；
-      * `Vanilla: long hair, red hair, ...` 与 `Base appearance:` 这类行。
-    """
+    """Identify three author tag styles in body text and return the tag and trailing prompt or None, covering Markdown or HTML headings, standalone [Casual Outfit] lines, and lines such as Vanilla: or Base appearance:."""
     text = str(line or "").strip()
     if not text:
         return None
-    # 作者也会把 outfit1 或 衣装 2 单独写一行，再接图片和提示词。
+    # Authors also write outfit1 or outfit 2 on a separate line followed by the image and prompt.
     if re.fullmatch(r"(?:outfit|outifit|costume|衣装|衣服|服装)\s*#?\s*\d+(?:\s*[-–.]\s*\d+)*", text, re.IGNORECASE):
         return text, ""
     match = _HEADING_RE.match(text) or _BOLD_HEADING_RE.match(text)
@@ -941,7 +837,7 @@ def _description_label_line(line: str) -> tuple[str, str] | None:
 
 
 def _description_labelled_blocks(description: str) -> list[dict]:
-    """把标题、方括号标签和 `Label: prompt` 统一成标签区块。"""
+    """Normalize titles, bracket tags and Label prompt lines into tag blocks."""
     blocks: list[dict] = []
     current: dict | None = None
 
@@ -989,19 +885,18 @@ def _description_title_is_base(title: str) -> bool:
         return True
     if _AUTHOR_OUTFIT_TITLE_RE.search(low):
         return False
-    # 中文标题要明确以“本体 / 角色 / 外貌”这类短标签开头。旧实现只要标题中
-    # 出现 character 就判基础词，会把 “This is a character LoRA…” 误收进去。
+    # Chinese titles must clearly begin with short labels like body, character, or appearance; the old implementation treated any title containing character as a base keyword and wrongly accepted lines like This is a character LoRA.
     return bool(len(text) <= 20 and _BASE_TITLE_RE.search(low)
                 and re.match(r"^(本体|角色|人物|基础|外貌|素体)", low))
 
 
 def _description_title_is_outfit(title: str) -> bool:
-    """通用作者标签（Vanilla / Kung Fu）只有在 prompt 真含衣装时才算衣装组。"""
+    """Counts generic author tags such as Vanilla or Kung Fu as an outfit group only when the prompt actually contains clothing."""
     return bool(_AUTHOR_OUTFIT_TITLE_RE.search(str(title or "")))
 
 
 def _description_standalone_heading(line: str) -> bool:
-    """作者常把标题放在独立 <p> 中，而不是 h1–h6。"""
+    """Recognize titles in standalone p elements since authors often avoid h1 through h6."""
     text = str(line or "").strip()
     if not text or len(text) > 80 or "," in text or ":" in text or "：" in text:
         return False
@@ -1009,12 +904,11 @@ def _description_standalone_heading(line: str) -> bool:
 
 
 def _description_generic_title_allowed(title: str) -> bool:
-    """短标题可以作为衣装名；教程 / 权重 / 示例标题不能。"""
+    """Allow short headings as outfit names but reject tutorial, weight, and example headings."""
     text = str(title or "").strip()
     if not text or _GENERIC_TITLE_STOP_RE.search(text):
         return False
-    # 作者常用 `01 中文 | English | 日本語 | TOKEN`。多语言标题很容易超过
-    # 8 个空格分词，但编号前缀已经是明确结构；调用方仍会要求 prompt 含衣装。
+    # Authors often use numbered lines with multilingual titles and a token; multilingual titles easily exceed the 8-space split threshold, but the numeric prefix is clear structure and callers still require the prompt to contain outfits.
     if _NUMBERED_OUTFIT_TITLE_RE.match(text):
         return True
     return bool(
@@ -1024,7 +918,7 @@ def _description_generic_title_allowed(title: str) -> bool:
 
 
 def _prompt_candidates(lines, min_tags: int = 2, require_hint: bool = True) -> list[str]:
-    """从一段正文里挑出「像训练标签」的行。"""
+    """Extract lines that look like training tags from a block of text."""
     out: list[str] = []
     for raw in lines:
         text = str(raw or "").strip()
@@ -1033,15 +927,14 @@ def _prompt_candidates(lines, min_tags: int = 2, require_hint: bool = True) -> l
         match = _PROMPT_PREFIX_RE.match(text)
         if match:
             text = match.group(1).strip()
-        # 行内代码嵌在操作说明里时，整行是注释；完整代码标签行仍可作为提示词。
+        # An instruction line containing inline code is a comment, while a complete code-tag line remains a prompt.
         if "`" in text and not re.fullmatch(r"(?:[-*+]\s+)?`[^`]+`", text):
             continue
         text = re.sub(r"^(?:[-*+]\s+)", "", text).strip("`\"' ").strip()
         tags = [part.strip() for part in text.split(",") if part.strip()]
         if len(tags) < min_tags:
             continue
-        # 作者说明里的长句也有逗号：只收「标签味」足够的，后面还要和
-        # trainedWords 原始行做重合度校验，重合不上就当没看见。
+        # Long author notes also contain commas, so keep only tag-like entries and later verify overlap with the original trainedWords line, ignoring entries with no overlap.
         if require_hint and len(tags) < 4 and not any(
                 _looks_like_clothing(t) or _APPEARANCE_RE.search(t) for t in tags):
             continue
@@ -1050,7 +943,7 @@ def _prompt_candidates(lines, min_tags: int = 2, require_hint: bool = True) -> l
 
 
 def _numbered_prompt_blocks(texts, ids=None) -> list[dict]:
-    """把作者 prompt 原文按出现顺序编号；不判断基础/衣装语义。"""
+    """Numbers the original author prompt lines in appearance order without judging base or clothing semantics."""
     blocks: list[dict] = []
     ids = list(ids or [])
     for source_index, text in enumerate(texts or []):
@@ -1072,7 +965,7 @@ def _numbered_prompt_blocks(texts, ids=None) -> list[dict]:
 
 
 def _description_prompt_blocks(description: str, reference_texts) -> list[str]:
-    """从作者 HTML 中提取 prompt 块；有 API 参照词时只用明显相关的块。"""
+    """Extract prompt blocks from author HTML, using only clearly relevant blocks when API reference words exist."""
     text = str(description or "")
     if not text:
         return []
@@ -1127,7 +1020,7 @@ def _description_prompt_blocks(description: str, reference_texts) -> list[str]:
 
 
 def _raw_author_blocks(entries, description: str = "", model_description: str = "") -> list[dict]:
-    """Trigger Words 的 trainedWords 非空时是唯一分块源；正文只兜底。"""
+    """Use non-empty trainedWords as the sole grouping source with body text only as fallback."""
     texts = [str(item).strip() for item in (entries or []) if str(item).strip()]
     if texts:
         return _numbered_prompt_blocks(texts)
@@ -1139,7 +1032,7 @@ def _raw_author_blocks(entries, description: str = "", model_description: str = 
 
 
 def _match_prompt_to_row(prompt: str, rows) -> tuple[int | None, float]:
-    """把作者 description 里的 prompt 对回 trainedWords 的某一行。"""
+    """Match the prompt in the author description back to one line of trainedWords."""
     prompt_keys = {_token_key(t) for t in str(prompt).split(",") if _token_key(t)}
     if not prompt_keys:
         return None, 0.0
@@ -1151,7 +1044,7 @@ def _match_prompt_to_row(prompt: str, rows) -> tuple[int | None, float]:
             second, best_score, best = best_score, score, index
         elif score > second:
             second = score
-    # 必须明显命中一行；两行分数接近时宁可不用，避免把 A 套标题贴到 B 套。
+    # Must clearly match one line; when two lines score closely, skip grouping to avoid assigning outfit A title to outfit B.
     if best is not None and best_score >= 0.6 and (best_score - second >= 0.15
                                                    or best_score >= 0.9):
         return best, best_score
@@ -1159,10 +1052,7 @@ def _match_prompt_to_row(prompt: str, rows) -> tuple[int | None, float]:
 
 
 def _description_overrides(rows, description: str) -> dict | None:
-    """解析作者 description：基础词区块 + 衣装标题 / prompt 区块。
-
-    返回 {"base_rows": set[int], "outfits": {row_index: title}}；解析不到返回 None。
-    """
+    """Parses the author description into base terms and outfit title or prompt blocks, returning base_rows and outfits mappings or None when parsing fails."""
     sections = _description_labelled_blocks(description)
     if not sections:
         return None
@@ -1196,16 +1086,7 @@ def _description_overrides(rows, description: str) -> dict | None:
 
 
 def _looks_like_base_tag(tag: str, lora_name: str) -> bool:
-    """判断首行第一个词是不是「角色本体词」。
-
-    只认有证据的写法，避免把 `school uniform` 这种普通衣装当成基础词：
-
-    * 角色名和 LoRA 文件名对得上（Izumi Hiyori / Izumi_Hiyori_2a_nai）；
-    * 或作者用 `fubuki_base` 这类带下划线的显式本体词；
-    * 或首行是 `Izumi Hiyori` 这种多个首字母大写的专名。
-
-    识别不出就返回 False：宁可把首行也当成一套衣装，也不凭空丢词。
-    """
+    """Decide whether the first word of the first line is a character base word using only evidenced patterns: matching LoRA filename, explicit underscore base words like fubuki_base, or a multi-capitalized proper name, returning False when uncertain to keep it as an outfit set."""
     text = str(tag or "").strip()
     if not text or "," in text:
         return False
@@ -1222,13 +1103,13 @@ def _looks_like_base_tag(tag: str, lora_name: str) -> bool:
         return True
     raw_words = text.split()
     if len(raw_words) >= 2 and all(w[:1].isupper() for w in raw_words if w[:1].isalpha()):
-        # `Izumi Hiyori` / `Tokiwa Kano`：作者用专名当角色锚点
+        # Izumi Hiyori and Tokiwa Kano show authors using proper names as character anchors.
         return True
     return False
 
 
 def _row_groups(rows) -> list[dict]:
-    """原始行分组：只用于展示 / 清理，不代表已获得衣装边界。"""
+    """Group raw lines for display or cleanup only without implying outfit boundaries."""
     return [{"token": row[0] if row else "", "tags": list(row),
              "prompt": ", ".join(row)} for row in rows]
 
@@ -1243,7 +1124,7 @@ def _flatten_rows(rows, indexes) -> list[str]:
 
 
 def _named_outfit_rows(rows: list[list[str]]) -> dict | None:
-    """识别重复的角色基础词与同名衣装前缀，保留作者每一条衣装变体。"""
+    """Detect duplicate character base words and same-name outfit prefixes while keeping every author outfit variant."""
     if not rows:
         return None
     anchor = rows[0][0]
@@ -1282,20 +1163,7 @@ def _named_outfit_rows(rows: list[list[str]]) -> dict | None:
 
 def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
                         meta: dict | None = None) -> dict:
-    """把原始触发词行拆成「固定基础词 + 互斥衣装」。
-
-    解析优先级（证据从强到弱）：
-
-      1. 作者 description 里的明确标题 / prompt 区块（能对上 trainedWords 行）；
-      2. trainedWords 的明确作者分行：
-           人物锚点 + 纯外貌首行（或名字单独一行 + 外貌行），
-           其后每行都有明确衣装内容；
-      3. 每行自带同前缀独立 token、且整行是「完整外貌 + 衣装」（Lacrimosa）；
-      4. 以上都不成立 -> ungrouped，保留原始触发词，不猜衣装边界 / 名称.
-
-    没有作者标题时只用中性组名「衣装N」或原始 token（重复 token 加 #2），
-    绝不按标签猜中文衣装名，也不把单个扁平标签列表拆成多组。
-    """
+    """Splits raw trigger lines into fixed base terms and mutually exclusive outfits using evidence in order of author description headings, explicit trainedWords line breaks, and per-line same-prefix complete appearance plus clothing lines, falling back to ungrouped with original triggers and using only neutral numbered outfit group names or original tokens without guessing clothing names from tags or splitting flat tag lists."""
     rows: list[list[str]] = []
     for item in entries or []:
         parts = [p.strip() for p in str(item).split(",") if p.strip()]
@@ -1315,7 +1183,7 @@ def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
     distinct = _distinct_self_structure(rows)
     shared_base = _shared_base_variants(rows, lora_name)
 
-    # ---- 1. 作者 description 明确标题（最高优先级）----
+    # 1. Explicit title from the author description, highest priority.
     if parsed and parsed["outfits"]:
         titled_rows = set(parsed["outfits"])
         if structure:
@@ -1355,7 +1223,7 @@ def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
                                    else (structure or {}).get("base_source", ""),
                     "warnings": [], "description_used": True, **common}
 
-    # ---- 2a. 每行自带同前缀独立 token 的完整外观（Lacrimosa）----
+    # 2a. Full appearance where each line carries the same-prefix independent token (Lacrimosa).
     if distinct:
         outfits = []
         used_ids: dict[str, int] = {}
@@ -1374,7 +1242,7 @@ def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
                 "warnings": ["每行自带独立 token：整行作为一套，不抽公共基础词"],
                 "description_used": bool(parsed), **common}
 
-    # ---- 2b. 重复角色基础行 + 行内独立服装 token（hotori）----
+    # Section 2b handles duplicate character base lines and inline independent outfit tokens such as hotori.
     if shared_base:
         base = list(shared_base["base"])
         outfits = []
@@ -1398,7 +1266,7 @@ def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
                 "warnings": ["重复角色基础行：抽取公共基础词，行内独立 token 作为衣装版本"],
                 "description_used": bool(parsed), **common}
 
-    # ---- 3. trainedWords 明确作者分行（hiyori / kano）----
+    # Section 3: trainedWords grouped by explicit author lines such as hiyori and kano.
     if structure:
         base_rows = set(structure["base_rows"])
         if parsed:
@@ -1446,7 +1314,7 @@ def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
     if named_outfits:
         return {**named_outfits, "description_used": bool(parsed), **common}
 
-    # ---- 4. 没有作者结构：不分组，保留原词 ----
+    # 4. No author structure: do not group and keep raw triggers.
     return {"base": [], "outfits": [], "groups": _row_groups(rows),
             "status": "ungrouped", "label_source": "", "base_source": "",
             "warnings": ["未找到作者明确分行结构，保留原始触发词"],
@@ -1454,12 +1322,7 @@ def _infer_trigger_model(entries, lora_name: str = "", description: str = "",
 
 
 def _author_description_model(rows, description, lora_name):
-    """按作者提供的角色基础与衣装 prompt 建立第0套和互斥衣装组。
-
-    覆盖 HTML 标题、方括号标签、`Label: prompt` 和代码块。prompt 与
-    trainedWords 对不上时也保留作者正文里的完整词；只收明确带服装内容的组，
-    不把道具、动作或普通说明硬塞进衣装。
-    """
+    """Build outfit set zero and mutually exclusive outfit groups from author character base and outfit prompts across HTML titles, bracket labels, Label: prompt lines, and code blocks, keeping full author text when prompt and trainedWords differ and accepting only groups with explicit clothing content."""
     base, variants = [], []
     for section in _description_labelled_blocks(description):
         title = str(section["title"] or "").strip()
@@ -1477,7 +1340,7 @@ def _author_description_model(rows, description, lora_name):
                   and (_description_title_is_outfit(title) or len(tags) >= 2
                        or any(_APPEARANCE_RE.search(t) for t in tags))):
                 variants.append((title, tags))
-        # 有些作者用明确的替换指令给出变体，而没有重复贴整套标签。
+        # Some authors specify variants with explicit replacement instructions instead of repeating the whole tag set.
         if variants and variants[-1][0] == title:
             parent_tags = variants[-1][1]
             for line in section["lines"]:
@@ -1488,7 +1351,7 @@ def _author_description_model(rows, description, lora_name):
                     tags = [match[2] if tag == match[3] else tag for tag in parent_tags]
                     tags.extend(t.strip() for t in (match[4] or "").split(",") if t.strip())
                     variants.append((f"{title} ({match[1]})", list(dict.fromkeys(tags))))
-    # 同一标签区块可能重复写同一份 prompt；保持顺序但去掉完全重复项。
+    # The same tag block may repeat the same prompt; keep order but remove exact duplicates.
     deduped_variants = []
     seen_variants = set()
     for title, tags in variants:
@@ -1501,8 +1364,7 @@ def _author_description_model(rows, description, lora_name):
     if not variants or (len(variants) < 2 and not base):
         return None
     if not base:
-        # 自包含衣装 prompt 大多重复角色外貌。取出现于多数版本的纯外貌标签，
-        # 这样狼耳 / 猫耳这类单版本差异不会被误写进固定基础词。
+        # Self-contained outfit prompts often repeat character appearance; extract pure appearance tags present in most variants so single-variant differences such as wolf ears or cat ears are not written into fixed base triggers.
         counts: dict[str, int] = {}
         for _title, tags in variants:
             for key in {_token_key(t) for t in tags if t}:
@@ -1539,13 +1401,13 @@ def _author_description_model(rows, description, lora_name):
 
 def split_trigger_model(entries, lora_name: str = "", description: str = "",
                         meta: dict | None = None) -> dict:
-    """作者明确标题优先；其次 trainedWords 明确分行；都没有则 ungrouped。"""
+    """Prefer explicit author headings, then explicit trainedWords lines, and otherwise use ungrouped."""
     entries = [str(w).strip() for w in (entries or []) if str(w).strip()]
     rows = [[t.strip() for t in entry.split(",") if t.strip()] for entry in entries]
     rows = [row for row in rows if row]
     meta = meta or {}
     model_description = str(meta.get("modelDescription") or "")
-    # 版本说明优先。作者也可能把衣装写在模型正文，版本说明只写更新日志。
+    # Version notes take priority; authors may put outfits in the model description while version notes contain only changelogs.
     for author_text in dict.fromkeys((description, model_description)):
         if not author_text:
             continue
@@ -1560,7 +1422,7 @@ def split_trigger_model(entries, lora_name: str = "", description: str = "",
 
 
 def _flatten_groups(groups) -> list[str]:
-    """分组 -> 去重后的单标签列表。界面摘旧触发词、检索都按这份比对。"""
+    """Return deduplicated single tags from groups for UI trigger cleanup and search comparison."""
     flat: list[str] = []
     for group in groups or []:
         for tag in group.get("tags") or []:
@@ -1570,17 +1432,13 @@ def _flatten_groups(groups) -> list[str]:
 
 
 def group_sidecar_path(path: Path) -> Path:
-    """下载时保存规范分组的旁车：`<权重>.lora_groups.json`。"""
+    """Saves a canonical grouping sidecar named weight.lora_groups.json at download time."""
     return path.with_suffix(path.suffix + GROUP_SIDECAR_SUFFIX)
 
 
 def build_group_sidecar(entries, description: str, lora_name: str,
                         meta: dict | None = None) -> dict:
-    """把「原始 trainedWords + 作者 description」固化成可消费的分组旁车。
-
-    这是持久化源：下载 worker 只在这里写一次，之后 resources 直接读；
-    界面上的触发词预览（曾截断到 8 个）永远不参与持久化。
-    """
+    """Persist raw trainedWords plus author description as a consumable grouping sidecar written once by the download worker and read by resources, never using the UI trigger preview."""
     meta = meta or {}
     model = split_trigger_model(entries, lora_name, description=description, meta=meta)
     version_id = str(meta.get("versionId") or "")
@@ -1627,20 +1485,19 @@ def save_group_sidecar(path: Path, payload: dict) -> Path:
 
 
 def write_download_groups(path: Path, meta: dict) -> dict:
-    """下载完成后保存规范分组旁车（T-20261017-02 的自动分流入口）。"""
+    """Save the canonical grouping sidecar after download for the T-20261017-02 automatic routing entry point."""
     meta = meta or {}
     payload = build_group_sidecar(meta.get("trainedWords") or [],
                                   meta.get("description") or "",
                                   path.stem, meta)
-    # 记住旁车属于哪个权重文件：换名/复制到别的模型旁边时，load_group_sidecar
-    # 会拒绝加载，避免不同版本的触发词互串。
+    # Record which weight file owns the sidecar so load_group_sidecar refuses to load it after rename or copy next to another model, preventing trigger words from different versions mixing.
     payload["file"] = path.name
     save_group_sidecar(path, payload)
     return payload
 
 
 def reparse_download_groups(path: Path) -> None:
-    """从原始作者元数据重跑分组，不沿用之前生成的衣装结果。"""
+    """Rebuild grouping from raw author metadata without reusing previously generated outfit results."""
     for source in (path.with_suffix(path.suffix + ".civitai.info"),
                    path.with_suffix(".civitai.info")):
         try:
@@ -1656,7 +1513,7 @@ def reparse_download_groups(path: Path) -> None:
 
 
 def load_group_sidecar(path: Path) -> dict | None:
-    """读旁车；缺失 / 版本不符 / 结构不对都返回 None，由旧逻辑兜底。"""
+    """Reads the sidecar and returns None on missing files, version mismatch, or bad structure so legacy logic can fall back."""
     target = group_sidecar_path(path)
     try:
         data = json.loads(target.read_text(encoding="utf-8"))
@@ -1731,24 +1588,7 @@ def _lora_source_page(info: dict) -> str:
 
 
 def lora_tags(path: Path, name: str, limit: int = 2) -> dict:
-    """从训练元数据里挑触发词。
-
-    只认「标签里含 LoRA 文件名中的词」这一条：tenma_style_v1 -> tenma_style。
-    试过再加一条「数据子集里都出现」的判据，但那样会把 1girl / rating:safe /
-    official alternate hairstyle 这类全数据集通用的标签也算进来，反而污染提示词。
-    识别不出来就返回空，由用户自己补 —— 宁可不注入。
-
-    triggers 是去重后的单标签总表（检索、清理提示词用）；groups 是作者原始分组，
-    base_triggers / outfits 是拆分后的「角色基础词 + 互斥衣装」——
-    界面只把基础词和当前选中的那一套装进提示词，切换时先摘掉旧组。
-
-    另外把最高频的标签放进 top_tags，界面可以拿来做提示；Civitai 下载的还会带上
-    作者声明的底模（base_model），界面用它和当前底模对代次。
-
-    2026-10-17 起优先读下载 worker 保存的 `<文件>.lora_groups.json`：那份是
-    「完整 trainedWords + 作者 description」的持久化分组结果，不再受界面预览词
-    截断影响；没有旁车时才现解析 .civitai.info / 训练标注。
-    """
+    """Select trigger words from training metadata by requiring tags to contain words from the LoRA filename, returning empty when unrecognized; provide deduplicated triggers, original groups, base_triggers and outfits split, top_tags for hints, base_model from Civitai, and prefer the worker-saved lora_groups.json sidecar since 2026-10-17."""
     sidecar = load_group_sidecar(path)
     if sidecar:
         payload = _tag_payload_from_sidecar(sidecar)
@@ -1766,9 +1606,7 @@ def lora_tags(path: Path, name: str, limit: int = 2) -> dict:
                     continue
         return payload
 
-    # 优先用 Civitai 的元数据（下载时一并存下来的 <文件>.civitai.info）。
-    # 那边写的是作者声明的触发词，比从训练标注里猜准得多；
-    # 自家训练的 LoRA 没这个文件，就回落到 ss_tag_frequency。
+    # Prefer Civitai metadata from the saved .civitai.info file over guessing from training tags, falling back to ss_tag_frequency when the file is absent.
     for sibling in (path.with_suffix(path.suffix + ".civitai.info"),
                     path.with_suffix(".civitai.info")):
         if not sibling.exists():
@@ -1830,8 +1668,7 @@ def lora_tags(path: Path, name: str, limit: int = 2) -> dict:
     for bucket in buckets:
         counter.update(bucket)
 
-    # 只取文件名里的第一个词（tenma / sironora / shalltear），并且要求整词匹配：
-    # 用全部词去子串匹配会误伤 —— hairstyle 里含 style、upper body 里含 body。
+    # Take only the first filename word such as tenma, sironora, or shalltear and require a whole-word match, because substring matching over all words falsely matches style in hairstyle and body in upper body.
     parts = [w for w in re.split(r"[^a-z0-9]+", name.lower()) if len(w) >= 4]
     key = parts[0] if parts else ""
     pattern = re.compile(rf"(?<![a-z0-9]){re.escape(key)}(?![a-z0-9])") if key else None
@@ -1936,7 +1773,7 @@ def _checkpoint_record(path: Path | None, *, name: str, stat=None, loader: str,
 
 
 def checkpoint_capabilities(name: str, snap: dict | None = None) -> dict:
-    """按 Civitai 类别返回指定底模的工作流能力；找不到时按不支持处理。"""
+    """Return workflow capabilities for the requested base model by Civitai category, treating unknown categories as unsupported."""
     wanted = str(name or "").strip()
     if not wanted:
         return workflow_capabilities("")
@@ -1984,7 +1821,7 @@ def _checkpoint_roots() -> list[Path]:
 
 
 def list_checkpoints(*, use_api: bool | None = None) -> list[dict]:
-    """列出普通 checkpoint 与独立扩散模型。"""
+    """List regular checkpoints and standalone diffusion models."""
     records: dict[str, dict] = {}
     paths_by_name: dict[str, Path] = {}
     seen: set[str] = set()
@@ -2007,7 +1844,7 @@ def list_checkpoints(*, use_api: bool | None = None) -> list[dict]:
     if use_api is None:
         use_api = comfy_compat.enabled() and a1111.is_alive(0.5)
     if use_api and comfy_compat.enabled():
-        # API 返回的是 ComfyUI 实际可加载的相对名。后端离线时保留本地扫描结果。
+        # The API returns relative names ComfyUI can actually load; keep local scan results when the backend is offline.
         for loader, node, field in (
             ("checkpoint", "CheckpointLoaderSimple", "ckpt_name"),
             ("unet", "UNETLoader", "unet_name"),
@@ -2069,7 +1906,7 @@ def list_checkpoints(*, use_api: bool | None = None) -> list[dict]:
 
 
 def remove_checkpoint(name: str, *, delete=permanent_delete) -> dict | None:
-    """永久删除权重；删除失败时不更新模型索引。"""
+    """Permanently deletes the weight and leaves the model index unchanged if deletion fails."""
     roots = _checkpoint_roots()
     matches = [(path, root) for root in roots for path, _ in _iter_weights(root)
                if path.name == name]
@@ -2093,7 +1930,7 @@ def remove_checkpoint(name: str, *, delete=permanent_delete) -> dict | None:
 
 
 def set_checkpoint_family(name: str, family: str) -> dict:
-    """为无法识别的自导入底模保存用户指定的 SDXL / Anima 类型。"""
+    """Save the user-specified SDXL or Anima type for unrecognized self-imported base models."""
     wanted_family = str(family or "").strip().casefold()
     if wanted_family not in _MANUAL_FAMILIES:
         raise ValueError("模型类型只能是 SDXL 或 Anima")
@@ -2118,7 +1955,7 @@ def set_checkpoint_family(name: str, family: str) -> dict:
 
 
 def _weight_source_info(path: Path) -> dict:
-    """读取权重旁车信息；没有下载来源元数据时返回空对象。"""
+    """Read weight sidecar information and return an empty object when download source metadata is absent."""
     for sibling in (path.with_suffix(path.suffix + ".civitai.info"),
                     path.with_suffix(".civitai.info")):
         try:
@@ -2131,7 +1968,7 @@ def _weight_source_info(path: Path) -> dict:
 
 
 def checkpoint_cover_file(name: str) -> Path | None:
-    """按底模名定位本地封面，兼容提示词旁车和模型旁边的 preview 文件。"""
+    """Locate a local cover by base model name, supporting prompt sidecars and preview files next to the model."""
     wanted = str(name or "").strip()
     if not wanted:
         return None
@@ -2147,22 +1984,14 @@ _VARIANT_RE = re.compile(r"[-_](?:ep|epoch)?0*(\d+)(?:[-_]?final)?$", re.IGNOREC
 
 
 def _cover_filename(name: str) -> str:
-    """LoRA 名 -> 封面文件名（不含扩展名）。名字里可能有 / \\ : 这类字符，统一换成下划线。"""
+    """Maps a LoRA name to a cover filename without extension by replacing path separator characters and colons with underscores."""
     safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", (name or "").strip())
     safe = re.sub(r"\s+", " ", safe).strip(" .")
     return safe[:120]
 
 
 def cover_path(name: str, model_path: Path | None = None) -> tuple[Path | None, str]:
-    """LoRA 封面：返回 (文件, 来源)，来源是 user / preview / 空串。
-
-    只认两种来源，而且都不会自己变：
-      1. `user` —— 你在界面里挑的图，存成 `data\\covers\\<LoRA 名>.jpg`，随时能换、能清；
-      2. `preview` —— 放在模型旁边的 `<模型名>.preview.png`（A1111 的老约定，静态文件）。
-
-    以前这里是「拿最近一张用过它的图当封面」，于是每出一张新图封面就跟着变，
-    现在已经去掉：**不指定就一直空着**，卡片上只显示首字母占位。
-    """
+    """Return the LoRA cover as file and source of user, preview, or empty; only user-selected data/covers images and static model.preview.png files are recognized, and unset covers stay empty rather than following the latest generated image."""
     safe = _cover_filename(name)
     if safe:
         for ext in (".jpg", ".png", ".webp"):
@@ -2178,16 +2007,13 @@ def cover_path(name: str, model_path: Path | None = None) -> tuple[Path | None, 
 
 
 def save_cover(name: str, source_image: Path) -> Path:
-    """封面长边缩到512存JPEG，同时独立保留输入原图供放大查看。
-
-    存副本而不是记「图库 id」——这样以后把那张原图删了，封面也不会变成破图。
-    """
+    """Resize the cover long edge to 512 and save it as JPEG while keeping an independent original for zooming so deleting the gallery image does not break the cover."""
 
     return save_cover_bytes(name, source_image.read_bytes())
 
 
 def save_cover_bytes(name: str, data: bytes) -> Path:
-    """同上，但源数据是内存里的字节（下载来的预览图走这条）。"""
+    """Do the same as above using in-memory bytes for downloaded preview images."""
     from io import BytesIO
 
     from PIL import Image
@@ -2214,14 +2040,14 @@ def save_cover_bytes(name: str, data: bytes) -> Path:
         img = img.convert("RGB")
         img.thumbnail((512, 512), Image.LANCZOS)
         img.save(target, "JPEG", quality=88, optimize=True)
-    # 同一个 LoRA 只留一张：旧的其他格式（png/webp）删掉，免得 cover_path 取到老文件
+    # Keep only one cover per LoRA: delete old other-format files (png or webp) so cover_path does not pick up stale files.
     for ext in (".png", ".webp"):
         (COVERS_DIR / (safe + ext)).unlink(missing_ok=True)
     return target
 
 
 def clear_cover(name: str) -> int:
-    """删掉手工设的封面，返回删了几个文件（旁边的 .preview.png 不动）。"""
+    """Removes the manually set cover and returns the number of files deleted without touching an adjacent .preview.png."""
     safe = _cover_filename(name)
     removed = 0
     if safe:
@@ -2247,14 +2073,14 @@ def cover_original_file(name: str) -> Path | None:
         if candidate.is_file():
             return candidate
     target = cover_file(name)
-    # 模型旁的 preview 是来源文件；旧的 user 封面已经缩到512，不能冒充原图。
+    # The preview beside the model is the source file, while legacy user covers are downscaled to 512 and must not masquerade as originals.
     if target is not None and target.parent != COVERS_DIR:
         return target
     return None
 
 
 def cover_file(name: str) -> Path | None:
-    """按 LoRA 名找封面文件（先查 list_loras 建的表，再兜底查 data\\covers）。"""
+    """Locate the cover file by LoRA name, first via the list_loras table and then falling back to data/covers."""
     hit = _cover_targets.get(name)
     if hit:
         path = Path(hit)
@@ -2265,7 +2091,7 @@ def cover_file(name: str) -> Path | None:
 
 
 def _split_override_words(value) -> list[str]:
-    """触发词 / 提示词文本 -> 去重标签，保留作者原词和顺序。"""
+    """Convert trigger or prompt text into deduplicated tags while preserving the author original words and order."""
     if isinstance(value, str):
         parts = re.split(r"[,\n;；，]+", value)
     elif isinstance(value, list):
@@ -2287,7 +2113,7 @@ def _split_override_words(value) -> list[str]:
 
 
 def _split_raw_rows(value) -> list[str]:
-    """原始触发词按行保留（不分组模式）：不把一行里的逗号拆成多行。"""
+    """Preserve raw trigger words line by line in ungrouped mode without splitting commas into multiple lines."""
     if isinstance(value, str):
         parts = re.split(r"[\n;；]+", value)
     elif isinstance(value, list):
@@ -2308,7 +2134,7 @@ def _split_raw_rows(value) -> list[str]:
 
 
 def _normalize_override_group(group, index: int) -> dict:
-    """校验单个分块；名称只用于展示，是否允许重名由调用方决定。"""
+    """Validates one chunk with the name used only for display, leaving duplicate-name policy to the caller."""
     if not isinstance(group, dict):
         raise ValueError(f"第 {index} 组得是对象")
     name = group.get("name")
@@ -2327,12 +2153,7 @@ def _normalize_override_group(group, index: int) -> dict:
 
 
 def normalize_manual_override(base, groups) -> dict:
-    """校验并规范化手工分组；任何一项不合法都抛 ValueError（调用方不得写盘）。
-
-    base    : 公共基础词（字符串 / 字符串数组，可为空）
-    groups  : [{"name": 组名, "prompt": 该组提示词}]，组名和提示词都不能为空，
-              组名不能重复，类型不对直接拒绝。
-    """
+    """Validate and normalize manual groups, raising ValueError on any invalid item so callers do not write; base is an optional shared string or list and groups require unique non-empty names and non-empty prompts with strict type checks."""
     if not isinstance(base, (str, list)) and base is not None:
         raise ValueError("公共基础词得是字符串或数组")
     base_words = _split_override_words(base)
@@ -2354,7 +2175,7 @@ def normalize_manual_override(base, groups) -> dict:
 
 
 def normalize_structured_override(base, groups) -> dict:
-    """逐组编辑保留原始 ID；展示名可重复，同一性由稳定 ID 保证。"""
+    """Preserve original IDs during per-group editing because display names may repeat while stable IDs guarantee identity."""
     if not isinstance(base, (str, list)):
         raise ValueError("缺少第0套基础提示词")
     if not isinstance(groups, list):
@@ -2380,7 +2201,7 @@ def normalize_structured_override(base, groups) -> dict:
 
 
 def _normalize_override(value) -> dict | None:
-    """读旧文件：兼容旧的裸数组 / {"triggers": [...]}，也接受新的手工分组对象。"""
+    """Read legacy files as bare arrays or objects with triggers while also accepting the new manual grouping format."""
     if isinstance(value, list):
         try:
             return {"mode": "raw", "triggers": _split_raw_rows(value)}
@@ -2406,7 +2227,7 @@ def _normalize_override(value) -> dict | None:
 
 
 def _read_lora_favorites_raw() -> set[str]:
-    """兼容列表和 {items: [...]} 两种格式，LoRA 名称不做 strip，保留尾空格。"""
+    """Accepts both list and items-wrapped formats and preserves LoRA name whitespace without stripping trailing spaces."""
     try:
         payload = json.loads(LORA_FAVORITES_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -2431,7 +2252,7 @@ def load_lora_favorites() -> set[str]:
 
 
 def set_lora_favorite(name: str, favorite: bool) -> set[str]:
-    """写入收藏状态；名称按扫描时的精确组名保存，不做大小写或空格归一。"""
+    """Persist favorite state using exact scanned group names without case or whitespace normalization."""
     name = str(name or "")
     if not name:
         raise ValueError("LoRA 名称不能为空")
@@ -2451,7 +2272,7 @@ def set_lora_favorite(name: str, favorite: bool) -> set[str]:
 
 
 def _read_trigger_file_raw() -> dict:
-    """原样读盘：写别的模型时保留所有既有条目（包括未识别字段）。"""
+    """Read from disk verbatim so writing another model preserves all existing entries and unrecognized fields."""
     try:
         raw = json.loads(LORA_TRIGGERS_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -2460,7 +2281,7 @@ def _read_trigger_file_raw() -> dict:
 
 
 def load_trigger_overrides() -> dict[str, dict]:
-    """读提示词覆盖，兼容 raw、manual 与保留衣装ID的 structured。"""
+    """Read prompt overrides accepting raw, manual and structured formats that preserve outfit IDs."""
     try:
         mtime = LORA_TRIGGERS_PATH.stat().st_mtime
     except OSError:
@@ -2478,11 +2299,7 @@ def load_trigger_overrides() -> dict[str, dict]:
 
 
 def save_trigger_override(name: str, payload: dict | list | None) -> dict[str, dict]:
-    """写入 / 删除某个 LoRA 的覆盖；payload=None 表示恢复自动识别。
-
-    先完整校验再落盘：校验失败抛 ValueError，旧文件一个字节都不动。
-    写盘只替换目标条目，其它模型的手工组对象原样保留。
-    """
+    """Writes or deletes a LoRA override where payload=None restores auto-detection, validating fully before writing so failures raise ValueError without changing the old file and only replacing the target entry while preserving other model manual group objects."""
     with _triggers_lock:
         raw = _read_trigger_file_raw()
         if payload is None:
@@ -2493,7 +2310,7 @@ def save_trigger_override(name: str, payload: dict | list | None) -> dict[str, d
                     payload.get("base", payload.get("base_triggers")), payload.get("groups"))
             elif isinstance(payload, dict) and (payload.get("mode") == "manual"
                                               or "groups" in payload):
-                # 手工分组保留具体校验错误（空名 / 空组 / 重名 / 类型）。
+                # Manual grouping keeps specific validation errors for empty name, empty group, duplicate name, and type.
                 normalized = normalize_manual_override(
                     payload.get("base", payload.get("base_triggers")),
                     payload.get("groups"))
@@ -2517,14 +2334,7 @@ def save_trigger_override(name: str, payload: dict | list | None) -> dict[str, d
 
 
 def parse_variant(stem: str) -> tuple[str, int, bool]:
-    """把 epoch 快照的文件名拆成 (基础名, 轮次, 是否最终版)。
-
-    tenma_style_v1_ep8_final -> ("tenma_style_v1", 8, True)
-    tenma_style_v1_ep6       -> ("tenma_style_v1", 6, False)
-    tenma_style_v1-000007    -> ("tenma_style_v1", 7, False)    kohya 的存档命名
-    tenma_style_v1           -> ("tenma_style_v1", 0, True)     无后缀 = 最终版
-    sironora_style_noob_v1   -> 同上（_v1 不会被当成轮次，因为 v 不是数字）
-    """
+    """Parse epoch snapshot filenames into base name, epoch, and final flag, treating unsuffixed names as final and ignoring _v1 as an epoch since v is not numeric."""
     match = _VARIANT_RE.search(stem)
     if not match:
         return stem, 0, True
@@ -2540,7 +2350,7 @@ def parse_variant(stem: str) -> tuple[str, int, bool]:
 
 
 def _with_base_outfit(base, outfits, status):
-    """基础第0套不含衣装；作者公共衣装词只随第1套以后的衣装写入。"""
+    """Keep the base set 0 free of outfits and include shared author outfit words only in sets from 1 onward."""
     base = list(base or [])
     outfits = list(outfits or [])
     if status == "structured":
@@ -2569,10 +2379,7 @@ def _with_base_outfit(base, outfits, status):
 
 
 def list_loras(*, only_base: str | None = None) -> list[dict]:
-    """扫 LoRA 库，按「基础名」把 epoch 快照归成一组。
-
-    A1111 只认 webui_lora_dir 里的文件，其它目录（训练产出）标成未导入。
-    """
+    """Scan the LoRA library and group epoch snapshots by base name, marking files outside the A1111 webui_lora_dir as not imported."""
     settings = load_settings()
     favorites = load_lora_favorites()
     folders = [Path(p) for p in settings.get("lora_dirs") or []]
@@ -2586,8 +2393,7 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
                    for folder in loadable_dirs):
             loadable_dirs.append(comfy_loras)
 
-    # base -> {文件名: 条目}。同一个 LoRA 可能同时躺在训练产出目录和 A1111 目录里，
-    # 按文件名去重，优先保留 A1111 目录里那份（那份才是能直接加载的）。
+    # Maps base to filename-to-entry; the same LoRA may exist in training output and A1111 directories, so deduplicate by filename and prefer the directly loadable A1111 copy.
     groups: dict[str, dict[str, dict]] = {}
     seen_paths: set[str] = set()
     for folder in folders:
@@ -2596,7 +2402,7 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
             if key in seen_paths:
                 continue
             seen_paths.add(key)
-            name = path.stem                            # <lora: 名 :权重> 用的就是它
+            name = path.stem                            # The lora tag syntax uses this.
             base, epoch, final = parse_variant(name)
             if only_base is not None and base != only_base:
                 continue
@@ -2620,7 +2426,7 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
             slot = groups.setdefault(base, {})
             previous = slot.get(name)
             if previous is not None and previous["in_webui"] and not inside_webui:
-                continue                                     # 已经有 A1111 里那份了
+                continue                                     # Already present in the A1111 side.
             slot[name] = {
                 "name": name,
                 "base": base,
@@ -2637,7 +2443,7 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
                 "base_triggers": tags.get("base_triggers") or [],
                 "fixed_triggers": tags.get("fixed_triggers") or [],
                 "blocks": tags.get("blocks") or [],
-                "triggers_source": tags.get("source", ""),   # civitai / trained / 空
+                "triggers_source": tags.get("source", ""),   # Source: civitai / trained / empty.
                 "group_status": tags.get("group_status", ""),  # author_structure / author_parsed / self_contained / ungrouped
                 "group_source": tags.get("group_source", ""),  # author_rows / author_description / author_token / sidecar
                 "group_warnings": tags.get("group_warnings") or [],
@@ -2645,40 +2451,38 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
                 "source_url": tags.get("source_url", ""),
                 "description_present": bool(tags.get("description_present")),
                 "top_tags": tags["top_tags"],
-                "base_model": tags.get("base_model", ""),   # 作者声明的适用底模（Civitai）
-                "family": family,                           # 自己嗅探的代次
+                "base_model": tags.get("base_model", ""),   # Author-declared base model from Civitai.
+                "family": family,                           # Detected generation.
                 "declared_family": tags.get("declared_family", ""),
-                "train_target": target,                     # unet / te / both / 空
+                "train_target": target,                     # unet, te, both, or empty.
             }
 
     out = []
     _cover_targets.clear()
-    overrides = load_trigger_overrides()          # 手工改过的触发词（按组名）
+    overrides = load_trigger_overrides()          # Manually edited trigger words keyed by group name.
     for base, slot in groups.items():
         variants = list(slot.values())
-        # 无后缀的那份（kohya 训练结束存的 final）拿不到轮次号，按最大轮次 +1 排
+        # The version without a suffix, such as the final checkpoint saved by kohya, has no step number, so rank it as max step plus one.
         max_epoch = max((v["epoch"] for v in variants), default=0)
         for v in variants:
             if v["epoch"] == 0 and v["final"]:
                 v["epoch"] = max_epoch + 1
-        # 选主用哪一份：先要能直接被 A1111 加载的，再优先 final，再比轮次
+        # Choose the primary variant by A1111-loadability first, then final, then higher epoch.
         ordered = sorted(variants, key=lambda v: (v["in_webui"], v["final"], v["epoch"], v["mtime"]),
                          reverse=True)
         primary = ordered[0]
-        # 封面按「组名（base）」记：换 epoch 快照时封面跟着这一组走，不会忽然变空
+        # Key covers by group name plus base so they follow the group across epoch snapshots instead of disappearing.
         primary_path = Path(primary["path"])
         cover, cover_source = cover_path(base, primary_path)
         if cover:
             _cover_targets[base] = str(cover)
-        # 封面文件的版本号：浏览器对同一个 URL 会一直用缓存里那张解码好的图，
-        # 换了封面不带上这个参数就还是显示旧图（实测踩过）。
+        # Cover file version parameter; browsers keep using the decoded cached image for the same URL, so changing the cover without this parameter still shows the old image.
         try:
             cover_ver = int(cover.stat().st_mtime_ns) if cover else 0
         except OSError:
             cover_ver = 0
         override = overrides.get(base)
-        # 改过就用你保存的那份：raw = 原始触发词整份写入（不分组），
-        # manual = 公共基础词 + 手工命名组。两者都完全独立于自动识别结果。
+        # If edited, use the saved version: raw writes all raw triggers ungrouped, while manual combines common base terms with manually named groups, both independent of auto-detection.
         groups_auto = primary.get("groups") or []
         outfits_auto = primary.get("outfits") or []
         base_auto = primary.get("base_triggers") or []
@@ -2735,8 +2539,8 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
             "name": primary["name"],
             "base": base,
             "favorite": base in favorites,
-            "cover": bool(cover),                     # 没设封面就是 False，卡片只显示首字母
-            "cover_source": cover_source,             # user = 你挑的，preview = 模型旁边的静态图
+            "cover": bool(cover),                     # No cover means False and the card shows only the first letter.
+            "cover_source": cover_source,             # user is the one you picked, and preview is the static image beside the model.
             "cover_ver": cover_ver,
             "source_cover": str(_weight_source_info(primary_path).get("thumb") or "") if not cover else "",
             "size_mb": primary["size_mb"],
@@ -2777,8 +2581,7 @@ def list_loras(*, only_base: str | None = None) -> list[dict]:
                 "source_url": v.get("source_url", ""), "version_id": v.get("version_id", ""),
             } for v in sorted(variants, key=lambda v: (-v["epoch"], v["name"]))],
         })
-    # 整库按组名字母序排（能直接被 A1111 加载的那批仍排前面），方便按首字母查。
-    # 轮次顺序只放在每条记录的 variants 列表里（那里已按轮次排好），不拿来混排整库。
+    # Sort the library alphabetically by group name (directly A1111-loadable entries still first) for easy lookup; epoch order stays only in each record already-sorted variants list and does not affect global sorting.
     out.sort(key=lambda x: (not x["in_webui"], x["base"].lower()))
     return out
 
@@ -2824,21 +2627,13 @@ def list_samplers(use_api: bool = True) -> tuple[list[str], list[str]]:
 
 # ---------------------------------------------------------------- ADetailer
 
-# 检测模型可能躺在这几个地方（ADetailer 各版本 / 各种装法不一样）
+# Detection models may live in these locations because ADetailer versions and installs differ.
 ADETAILER_DIRS = ("models/adetailer", "models/ultralytics/bbox", "models/ultralytics/segm")
 ADETAILER_EXT = "sd-webui-adetailer"
 
 
 def adetailer_info() -> dict:
-    """细节修复（ADetailer）在这台机器上能不能用、有哪些检测模型。
-
-    三种情况必须分开，不能一概而论：
-
-      * 扩展没装            → 功能整个不可用，界面上要禁掉
-      * 装了但一个模型都没有 → **能用**：第一次使用时 ADetailer 自己联网下载
-                              （本机就是这样，`models\\adetailer` 是空的）
-      * 有模型              → 默认模型不在清单里就换成清单里的第一个
-    """
+    """Reports whether ADetailer is usable and available detection models, distinguishing an uninstalled extension as unavailable, an installed extension with no models as usable through on-demand download, and available models with fallback to the first listed default."""
     if comfy_compat.enabled():
         models = comfy_compat.detail_models()
         return {"installed": bool(models), "models": models, "ext_dir": "", "dirs": [],
@@ -2869,15 +2664,7 @@ def adetailer_info() -> dict:
 
 
 def effective_defaults(settings: dict, snap: dict | None = None) -> dict:
-    """把设置里的「默认值」对着本机实际有的东西核一遍。
-
-    自用那台机器上这些默认值都真实存在，所以以前没有这一层。分发给别人之后，
-    `default_model` / `default_upscaler` / ADetailer 的模型名都是**本机资产**，
-    别人机器上大概率没有 —— 这里统一换成能用的那一个，并把「换过什么」记下来，
-    界面上照实说，免得用户以为客户端坏了。
-
-    返回的 `missing` 是给人看的中文说明；`substituted` 是机器可读的替换记录。
-    """
+    """Check configured defaults against actual local assets and substitute usable ones where missing, recording substitutions in machine-readable form and Chinese missing explanations so users do not think the client is broken."""
     settings = settings or {}
     snap = snap if snap is not None else snapshot()
     out: dict = {"missing": [], "substituted": []}
@@ -2885,15 +2672,12 @@ def effective_defaults(settings: dict, snap: dict | None = None) -> dict:
     def resolve(field: str, label: str, wanted, options: list) -> str:
         wanted = str(wanted or "").strip()
         options = [str(item) for item in (options or []) if str(item or "").strip()]
-        # 大小写不敏感地找：A1111 的 /sdapi/v1/schedulers 返回的是小写（automatic），
-        # 而设置里存的是界面写法（Automatic）。按严格相等比对会把它们当成两回事，
-        # 界面上就弹一句「默认调度器「Automatic」本机没有，已改用「automatic」」——
-        # 2026-09-28 踩过。匹配上了就用**接口返回的那个写法**，别再自作聪明替换。
+        # Match case-insensitively because A1111 /sdapi/v1/schedulers returns lowercase automatic while settings store Automatic, and keep the spelling returned by the API when matched instead of replacing it, avoiding the false missing default scheduler warning seen on 2026-09-28.
         by_lower = {item.lower(): item for item in options}
         if wanted and wanted.lower() in by_lower:
             return by_lower[wanted.lower()]
         if not options:
-            # 一个可选的都没有：保留原值，让后端自己去报错，别在这里编一个不存在的名字
+            # If nothing is selectable, keep the original value and let the backend report an error instead of inventing a nonexistent name.
             if wanted:
                 out["missing"].append(f"{label}「{wanted}」本机没有，而且一个可用的都没有")
             return wanted
@@ -2914,7 +2698,7 @@ def effective_defaults(settings: dict, snap: dict | None = None) -> dict:
     upscale_options = snap.get("upscalers") or []
     wanted_upscaler = settings.get("default_upscaler")
     if comfy_compat.enabled():
-        # 后端未启动时没有资源清单。内置缩放和可选权重应分别判断。
+        # There is no resource manifest when the backend is not running, so built-in scaling and optional weights must be judged separately.
         upscale_options = [*snap.get("model_upscalers", []), *upscale_options]
         if not upscale_options:
             wanted_upscaler = ""
@@ -2943,7 +2727,7 @@ def effective_defaults(settings: dict, snap: dict | None = None) -> dict:
                 candidates = [name for name in available if field.split("_")[0] in name.casefold()]
                 out[field] = wanted if wanted in candidates else next(iter(candidates), "")
                 continue
-            # 一个模型都没有时保留原名：ADetailer 会自己下载它
+            # Keep the original name when no models exist because ADetailer downloads it itself.
             if available and wanted and wanted not in available:
                 pick = available[0]
                 out[field] = pick
@@ -2957,7 +2741,7 @@ def effective_defaults(settings: dict, snap: dict | None = None) -> dict:
 
 
 def validate_selection(body: dict, *, model: str = "", snap: dict | None = None) -> None:
-    """提交前核对显式资源；只阻断确定不存在或已知架构冲突的选择。"""
+    """Verify explicit resources before submission and block only selections that definitely do not exist or have known architecture conflicts."""
     forced = snap is not None
     if snap is None:
         snap = snapshot(force=False)
@@ -3022,7 +2806,7 @@ def validate_selection(body: dict, *, model: str = "", snap: dict | None = None)
             other_label = FAMILY_LABELS.get(other, other)
             family_label = FAMILY_LABELS.get(family, family)
             raise ValueError(f"LoRA「{name}」为 {other_label}，与底模 {family_label} 不兼容")
-    # 离线快照含兜底采样器清单，不能据此否定后端可能提供的扩展算法。
+    # The offline snapshot includes a fallback sampler list and must not be used to deny extended algorithms the backend may provide.
     fields = [("upscaler", "upscalers", "放大算法"), ("sampler", "samplers", "采样器"),
               ("scheduler", "schedulers", "调度器")]
     for key, options_key, label in fields:
@@ -3039,7 +2823,7 @@ def validate_selection(body: dict, *, model: str = "", snap: dict | None = None)
 
 
 def select_controlnet_model(cn: dict, info: dict) -> str:
-    """按明确选择或唯一匹配挑模型，避免把列表第一项误配给所有控制类型。"""
+    """Pick a model by explicit selection or a unique match rather than assigning the first list item to every control type."""
     models = info.get("models") or []
     wanted = str(cn.get("model") or "").strip()
     if wanted:
@@ -3059,11 +2843,7 @@ def select_controlnet_model(cn: dict, info: dict) -> str:
 
 
 def snapshot(force: bool = False) -> dict:
-    """给前端的资源清单，带 30 秒缓存（模型文件夹变动不频繁）。
-
-    缓存过期时**先把旧的给前端**，再在后台重新扫 —— 手机端点一下就能看到列表，
-    不用干等（后端冷启动那阵子尤其明显）。
-    """
+    """Returns the frontend resource manifest with a 30-second cache that serves the stale list immediately and rescans in the background after expiry."""
     now = time.time()
     with _cache_lock:
         cached, stamp = _cache["data"], _cache["at"]
@@ -3078,7 +2858,7 @@ _scan_lock = threading.Lock()
 
 
 def _build_snapshot() -> dict:
-    # 同时到达的刷新共享一次扫描，失效时 at=0，不能误用旧列表。
+    # Concurrent refreshes share one scan and invalidate with at=0 so stale lists are not reused.
     with _cache_lock:
         previous = _cache["data"]
     with _scan_lock:
@@ -3089,7 +2869,7 @@ def _build_snapshot() -> dict:
 
 
 def _scan_and_publish() -> dict:
-    # 删除可能与后台扫描并行；失效前开始的扫描不能重新发布旧列表。
+    # Deletion can run in parallel with background scanning, and a scan started before invalidation must not republish the old list.
     while True:
         with _cache_lock:
             revision = _cache_revision
@@ -3103,8 +2883,7 @@ def _scan_and_publish() -> dict:
 
 
 def _scan_snapshot() -> dict:
-    # 统一探活，离线时仅使用本地文件。后端没起的时候，三个列表接口各要 1.9 秒才发现连不上，
-    # 白白多等 4 秒；探一次就知道该不该问它。
+    # Unified liveness probe; use local files only when offline. Without the backend, three list endpoints each take 1.9 seconds to fail, so one probe avoids four wasted seconds.
     alive = a1111.is_alive(0.5 if comfy_compat.enabled() else 1.5)
     samplers, schedulers = list_samplers(use_api=alive)
     upscalers = list_upscalers(use_api=alive)
@@ -3125,7 +2904,7 @@ def _scan_snapshot() -> dict:
 
 
 def _refresh_in_background() -> None:
-    """后台重扫一次。已经有线程在跑就直接返回，别堆一堆。"""
+    """Trigger one background rescan only if no scan thread is already running to avoid piling up work."""
     with _refresh_lock:
         if _refreshing["on"]:
             return
@@ -3134,7 +2913,7 @@ def _refresh_in_background() -> None:
     def work() -> None:
         try:
             _build_snapshot()
-        except Exception:                     # noqa: BLE001 - 后台刷新失败不该影响任何请求
+        except Exception:                     # noqa: BLE001 - background refresh failures must not affect any request.
             pass
         finally:
             with _refresh_lock:
@@ -3167,15 +2946,10 @@ def invalidate(*, removed_checkpoint: str | None = None, removed_lora: str | Non
         return cached
 
 
-# ---------------------------------------------------------------- LoRA 自动同步
+# LoRA auto-sync
 
 def sync_loras_to_webui() -> dict:
-    """把 lora_dirs 里、但不在 A1111 目录里的 LoRA 自动链接过去。
-
-    A1111 的 lora_dir 是单值参数，读不到训练产出目录，所以必须有一份「在它眼里」
-    的文件。同盘优先用硬链接（os.link）：秒级、不占额外磁盘、原文件不动；
-    跨盘或文件系统不支持时退回复制。
-    """
+    """Link LoRAs found in lora_dirs but absent from the A1111 directory, preferring same-volume hard links for speed and no extra disk use and falling back to copying across volumes or unsupported filesystems."""
     settings = load_settings()
     if not settings.get("auto_sync_loras", True):
         return {"enabled": False, "linked": [], "copied": [], "failed": []}
@@ -3205,13 +2979,13 @@ def sync_loras_to_webui() -> dict:
             if dst.exists():
                 continue
             try:
-                os.link(path, dst)          # 硬链接：同盘、瞬时、零额外空间
+                os.link(path, dst)          # Hard links: same disk, instant, zero extra space.
                 linked.append(path.name)
                 continue
             except OSError:
                 pass
             try:
-                shutil.copy2(path, dst)     # 跨盘时的退路
+                shutil.copy2(path, dst)     # Fallback for cross-drive operation.
                 copied.append(path.name)
             except OSError as exc:
                 failed.append(f"{path.name}: {exc}")

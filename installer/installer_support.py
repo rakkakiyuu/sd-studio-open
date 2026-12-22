@@ -1,4 +1,4 @@
-"""安装器下载、初始化与快捷方式。权重逐块校验，不覆盖已有的不同文件。"""
+"""Download, initialize and create shortcuts for the installer, verifying weights chunk by chunk and never overwriting existing different files."""
 from __future__ import annotations
 import argparse
 from contextlib import closing
@@ -103,7 +103,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
             return
         raise ValueError('Existing file differs; preserve it and choose another installation directory: ' + target.name)
     partial = target.with_name(target.name + '.sdstudio-part')
-    # 仅测试或用户主动指定的离线缓存；依然执行相同 SHA-256 与大小校验。
+    # Only for tests or user-specified offline cache, still enforcing the same SHA-256 and size checks.
     candidates=[Path(directory)/item['cache_path'] for directory in str(cache).split(os.pathsep)] if cache and item.get('cache_path') else []
     cached=next((candidate for candidate in candidates if valid_file(candidate,item,(lambda n:progress.report('verify_cache',n)) if progress else None)),None)
     if cached:
@@ -133,7 +133,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                 if offset == item['size']:
                     complete = True
                     break
-                headers = {'User-Agent': 'SD-Studio-Setup/1.0.3', 'Accept-Encoding': 'identity'}
+                headers = {'User-Agent': 'SD-Studio-Setup/1.0.4', 'Accept-Encoding': 'identity'}
                 end = min(offset + chunk, item['size']) if chunk else item['size']
                 if chunk:
                     headers['Range'] = f'bytes={offset}-{end - 1}'
@@ -282,7 +282,7 @@ def configure(root, language):
         except (OSError, ValueError, TypeError):
             previous_initial = {}
     elif not initial_path.exists() and plain_path(root, initial_path):
-        # 旧版卸载会删除初始校验记录，但仍可能留下完全相同的默认配置。
+        # Old uninstall removes the initial verification record but may leave identical default configuration.
         defaults = module.installation_defaults(root)
         set_default_model_prompts(defaults, catalog)
         previous_initial = retained_default_hashes(root, defaults, language)
@@ -451,7 +451,7 @@ def main():
         return 1
     finally:
         if args.selection:
-            # 安装器稍后重试会重新写入；认证信息不留在安装目录或日志中。
+            # Installer retries rewrite later; authentication data stays out of the install directory and logs.
             Path(args.selection).unlink(missing_ok=True)
 
 if __name__=='__main__':

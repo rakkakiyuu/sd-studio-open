@@ -1,4 +1,4 @@
-/* 界面词条与提示词、模型名称、目录等数据分开。 */
+/* UI strings are separate from prompts, model names, catalogs, and other data. */
 (function () {
   "use strict";
   const root = document.documentElement;
@@ -1339,11 +1339,11 @@ SD Studio · 手机配对|SD Studio · スマホペアリング|SD Studio · Pai
     try {
       const value = localStorage.getItem(storageKey);
       if (Object.hasOwn(choices, value) || (android && value === "system")) return value;
-    } catch (_) { /* 本次仍可切换 */ }
+    } catch (_) { /* Can still switch this time. */ }
     return android ? "system" : supported(root.dataset.webLanguage) || "en";
   }
   function saveLanguage(language) {
-    try { localStorage.setItem(storageKey, language); } catch (_) { /* 本次仍生效 */ }
+    try { localStorage.setItem(storageKey, language); } catch (_) { /* Still effective for this run. */ }
     if (desktopStore) document.cookie = `${storageKey}=${language}; Max-Age=31536000; Path=/; SameSite=Strict`;
     if (android && typeof shell?.setUiLanguagePreference === "function") {
       shell.setUiLanguagePreference(language);
@@ -1378,7 +1378,7 @@ SD Studio · 手机配对|SD Studio · スマホペアリング|SD Studio · Pai
   }
   function systemLanguage() {
     try { if (typeof shell?.systemLocale === "function") return supported(shell.systemLocale()) || "en"; }
-    catch (_) { /* 兼容旧壳 */ }
+    catch (_) { /* Compatible with old shells. */ }
     return supported(navigator.language) || "en";
   }
   let setting = readSetting();
@@ -1472,14 +1472,6 @@ SD Studio · 手机配对|SD Studio · スマホペアリング|SD Studio · Pai
           ? `${count} 件${match[2] ? "（検索結果）" : ""}`
           : `${count} tag${count === 1 ? "" : "s"}${match[2] ? " (search results)" : ""}`;
       }
-      match = key.match(/^已采用社区标签 (\d+) 条；仍有 (\d+) 组同名待核实$/);
-      if (match) value = current === "ja"
-        ? `コミュニティタグ ${match[1]} 件を採用済み。同名タグ ${match[2]} 組を確認待ち`
-        : `${match[1]} community tags applied; ${match[2]} same-name groups still need review`;
-      match = key.match(/^已采用社区标签 (\d+) 条$/);
-      if (match) value = current === "ja"
-        ? `コミュニティタグ ${match[1]} 件を採用済み`
-        : `${match[1]} community tags applied`;
       match = key.match(/^本次：(.+)$/);
       if (match) {
         const draft = match[1].replace("（请选择修饰语）", () => " (" + translate("请选择修饰语") + ")");
@@ -1718,7 +1710,7 @@ SD Studio · 手机配对|SD Studio · スマホペアリング|SD Studio · Pai
     return value == null ? source : source.replace(source.trim(), () => value);
   }
 
-  // 结构化后端 error_code -> 三语模板（与 client/error_codes.py 保持同步）
+  // Map structured backend error codes to trilingual templates kept in sync with client/error_codes.py.
   const errorCodes = new Map(`
 ERR_MODEL_NAME_MISSING|缺少模型名称|モデル名が指定されていません|Model name is missing
 ERR_MODEL_PRESET_OP_UNSUPPORTED|不支持的模型参数操作|未対応のモデルパラメーター操作です|Unsupported model preset operation
@@ -2027,7 +2019,7 @@ ERR_COVER_TOO_MANY_REDIRECTS|封面跳转次数过多|サムネイルのリダ�
     const matched = errorReasons.find(([pattern]) => pattern.test(original));
     if (matched) return translate(matched[1]);
     if (current === "zh" && /[\u4e00-\u9fff]/.test(original)) return original;
-    // 兜底保留真实错误摘要，绝不把明确报错吞成「未知原因」。
+    // Fallback keeps the real error summary and never swallows a clear error into unknown reason.
     console.warn("SD Studio:", original);
     const compact = original.replace(/\s+/g, " ").slice(0, 220);
     if (current === "ja") return `エラー詳細：${compact}`;
@@ -2037,7 +2029,7 @@ ERR_COVER_TOO_MANY_REDIRECTS|封面跳转次数过多|サムネイルのリダ�
 
   const originals = new WeakMap();
   const attrs = ["title", "placeholder", "aria-label", "alt"];
-  // 这些区域的正文来自提示词、文件、模型或用户内容。
+  // Body text in these regions comes from prompts, files, models, or user content.
   const dataText = "script,style,textarea,pre,code,[contenteditable],[data-ui-raw],.lc-name,.lc-ver,.lora-name,.lora-trig,.oc-words,.lib-en,.lib-jp,.custom-text,.src-text,.address,.mono,.link,.fingerprint,#screenInfo,#mobileLogs";
 
   function update(node, key, value, write) {
@@ -2054,7 +2046,7 @@ ERR_COVER_TOO_MANY_REDIRECTS|封面跳转次数过多|サムネイルのリダ�
   function textNode(node) {
     const parent = node.parentElement;
     if (!parent || parent.closest(dataText)) return;
-    // 装饰性分隔线用边框绘制，避免字体替换把它显示成一串文字符号。
+    // Decorative dividers are drawn with borders so font substitution does not render them as a string of text symbols.
     const marker = node.data.trim();
     if (/^(?:[-_─━]{3,}|[—–]{2,})$/.test(marker)
         && parent.matches("p,div,span") && !parent.classList.contains("code")
@@ -2105,17 +2097,17 @@ ERR_COVER_TOO_MANY_REDIRECTS|封面跳转次数过多|サムネイルのリダ�
       });
     }
     refresh();
-    // 将持久 Cookie 的偏好补写到服务端，覆盖重启前未完成的保存。
+    // Write persistent cookie preferences back to the server to recover saves that were incomplete before restart.
     if (desktopStore && root.dataset.webLanguage !== setting) saveDesktopLanguage(setting);
     if (desktopStore) {
-      try { localStorage.setItem(storageKey, setting); } catch (_) { /* Cookie 和服务端仍保存偏好 */ }
+      try { localStorage.setItem(storageKey, setting); } catch (_) { /* Cookies and server still save preferences. */ }
       document.cookie = `${storageKey}=${setting}; Max-Age=31536000; Path=/; SameSite=Strict`;
     }
     if (android && !nativeSetting()) {
       try {
         const previous = localStorage.getItem(storageKey);
         if (previous === "system" || Object.hasOwn(choices, previous)) saveLanguage(previous);
-      } catch (_) { /* 无旧偏好可迁移 */ }
+      } catch (_) { /* No legacy preferences to migrate. */ }
     }
     new MutationObserver(changes => {
       for (const change of changes) {

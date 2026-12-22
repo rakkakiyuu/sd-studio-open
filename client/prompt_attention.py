@@ -1,15 +1,4 @@
-"""CLIP 75-token 分块感知的长提示词整理。
-
-这里不尝试“保证每个标签都生效”，而是做三件可验证的事：
-
-1. 直接读取本机 open_clip 的 CLIP BPE 词表，统计真实 token 与 75-token 块数；
-   不导入 torch，避免客户端常驻进程在内存紧张时因 tokenizer 统计而 OOM。
-2. 只对落在第二块及以后、且没有显式权重的正向词做温和提权，缓解长提示词
-   后段被稀释的问题；用户写过的 ``(tag:1.2)`` 原样保留。
-3. 去掉完全重复的词，并跳过 LoRA 标签 / BREAK，不改变手写 LoRA 或显式权重。
-
-最终提示词仍会由 generation_request.compose_prompt() 追加本次结构化 LoRA。
-"""
+"""Perform CLIP 75-token-aware long prompt cleanup by reading the local open_clip BPE vocabulary without importing torch, mildly upweighting positive tags beyond the first block without explicit weights, removing exact duplicates, and skipping LoRA tags and BREAK while leaving user weights intact."""
 from __future__ import annotations
 
 import math
@@ -39,12 +28,7 @@ _WEIGHT_SUFFIX_RE = re.compile(
 
 
 class _ClipBpeTokenizer:
-    """只读 CLIP BPE 词表的轻量 tokenizer，算法取自 open_clip/OpenAI CLIP。
-
-    客户端常驻进程在低内存时导入 open_clip 会连带 torch，可能直接 MemoryError；
-    统计 token 只需要词表和 merge 规则，不需要模型权重。找不到词表时才回退到
-    open_clip 或估算器。
-    """
+    """Provide a lightweight tokenizer reading only the CLIP BPE vocabulary and merges from open_clip and OpenAI CLIP without model weights, falling back to open_clip or an estimator only when the vocabulary is missing."""
 
     def __init__(self, bpe_path):
         try:
@@ -62,7 +46,7 @@ class _ClipBpeTokenizer:
         }
         self.cache = {}
         if regex_module is re:
-            # 没有 regex 第三方包时退到 ASCII 规则；SD 标签主要是英文，足够统计。
+            # Without the third-party regex package, fall back to ASCII rules; SD tags are mostly English, which is enough for statistics.
             pattern = r"'s|'t|'re|'ve|'m|'ll|'d|[A-Za-z]+|[0-9]|[^\sA-Za-z0-9]+"
         else:
             pattern = r"'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]|[^\s\p{L}\p{N}]+"
@@ -141,7 +125,7 @@ def _find_bpe_vocab():
 
 
 def _load_tokenizer():
-    """懒加载轻量 BPE；找不到时再尝试 open_clip，最后才估算。"""
+    """Lazily loads lightweight BPE and falls back to open_clip and finally estimation when unavailable."""
     global _tokenizer, _tokenizer_name, _tokenizer_error
     if _tokenizer is not None or _tokenizer_error:
         return _tokenizer
@@ -157,13 +141,13 @@ def _load_tokenizer():
             from open_clip import tokenizer as open_clip_tokenizer
             _tokenizer = open_clip_tokenizer.SimpleTokenizer()
             _tokenizer_name = "open_clip"
-        except Exception as exc:  # noqa: BLE001 - 可选依赖，任何导入失败都走估算
+        except Exception as exc:  # Catch-all is intentional for optional dependencies because any import failure falls back to estimation.
             _tokenizer_error = f"{type(exc).__name__}: {exc}"
         return _tokenizer
 
 
 def _estimated_tokens(text: str) -> int:
-    """保守估算，仅在 open_clip 不可用时使用；结果会明确标成 estimated。"""
+    """Use this conservative estimate only when open_clip is unavailable, marking results explicitly as estimated."""
     total = 0
     for word in re.findall(r"[A-Za-z]+(?:'[A-Za-z]+)?|\d+|[^\sA-Za-z\d]", text):
         if word.isspace():
@@ -178,14 +162,14 @@ def _estimated_tokens(text: str) -> int:
 
 
 def _token_count(text: str) -> tuple[int, bool]:
-    """返回 (token 数, 是否估算)。LoRA 标签由 A1111 单独解析，不计入 CLIP 文本。"""
+    """Return token count and whether it is estimated, excluding LoRA tags because A1111 parses them separately."""
     clean = _LORA_RE.sub("", str(text or ""))
     tokenizer = _load_tokenizer()
     if tokenizer is None:
         return _estimated_tokens(clean), True
     try:
         return len(tokenizer.encode(clean)), False
-    except Exception:  # noqa: BLE001 - tokenizer 损坏时不让出图链路失败
+    except Exception:  # Lint suppression BLE001 keeps a damaged tokenizer from breaking the generation pipeline.
         return _estimated_tokens(clean), True
 
 
@@ -237,11 +221,7 @@ def _weight_for_chunk(chunk: int) -> float:
 
 def analyze_prompt(prompt: Any, *, enabled: bool = True,
                    loras: Any = None) -> dict:
-    """统计、去重并生成实际发送用的正向提示词。
-
-    ``effective`` 不包含本次结构化 LoRA 标签；出图前仍由 compose_prompt()
-    统一追加，避免界面预览和后端实际发送出现两份或漏一份。
-    """
+    """Count, deduplicate and produce the actual positive prompt to send; effective excludes structured LoRA tags which compose_prompt() appends before generation so previews and backend payloads never duplicate or omit them."""
     raw = generation_request.strip_managed_lora_tokens(str(prompt or ""), loras)
     parts = prompt_rules.split_negative_terms(raw)
     unique_terms, removed = _dedupe_terms(parts)
@@ -289,7 +269,7 @@ def analyze_prompt(prompt: Any, *, enabled: bool = True,
         })
         cursor = end
 
-    # 逐项 token 相加偶有边界误差；用整串再校一次，分析面板显示整串值。
+    # Per-token sums can have boundary rounding errors, so validate again with the full string and show the full-string value in the analysis panel.
     whole_tokens, whole_estimated = _token_count(", ".join(unique_terms))
     total_tokens = max(total_tokens, whole_tokens)
     estimated = estimated or whole_estimated
@@ -328,7 +308,7 @@ def analyze_prompt(prompt: Any, *, enabled: bool = True,
 
 
 def summary(result: dict) -> dict:
-    """写入任务审计的摘要；不保存完整提示词或后段词文本。"""
+    """Writes a task audit summary without storing full prompts or tail text."""
     return {
         "enabled": bool(result.get("enabled")),
         "tokenizer": result.get("tokenizer"),

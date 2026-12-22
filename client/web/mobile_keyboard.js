@@ -1,4 +1,4 @@
-/* 输入法显示时收起底部导航；原生壳提供IME状态，手机浏览器使用视口回退。 */
+/* Hide bottom navigation while the input method is visible; the native shell provides IME state and mobile browsers fall back to viewport size. */
 (function () {
   "use strict";
   const html = document.documentElement;

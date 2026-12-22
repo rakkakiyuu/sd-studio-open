@@ -1,16 +1,4 @@
-"""手机配对与双向证书（mTLS）。
-
-手机第一次连上时，用一次性配对码换一张客户端证书；之后每次连接都出示它。
-服务端用 CERT_OPTIONAL 请求证书，除了 /api/pair/claim 与 /api/version，
-其它请求都必须带一张已登记、且没被撤销的证书 —— 只认证书，不认密码。
-
-命名和信任模型照抄 SSH 的 authorized_keys：认的是「哪把钥匙」，不是「哪个密码」。
-私钥在手机上生成，PC 只签 CSR（或只签一个送过来的公钥），所以私钥永远不离开手机；
-配对响应即使被人截获也没用 —— 里面只有公开的证书，没有私钥。
-
-证书由 x509mini 用标准库生成（见那个模块开头的说明）：不再需要 openssl.exe，
-也不再需要机器上装过 Git —— 只要这台电脑能跑 SD，它自带的 Python 就能签证书。
-"""
+"""Handle phone pairing with mutual TLS where a one-time pairing code exchanges for a client certificate used on every later connection; the server requests certificates with CERT_OPTIONAL and rejects unregistered or revoked ones except on /api/pair/claim and /api/version, private keys are generated on the phone and never leave it, and x509mini signs certificates using only the standard library without openssl.exe or Git."""
 
 from __future__ import annotations
 
@@ -29,23 +17,23 @@ from paths import (API_VERSION, APP_DIST_DIR, PAIR_CA_CRT, PAIR_CA_KEY, PAIR_COD
                    PAIR_DEVICES_PATH, PAIR_DIR, PAIR_SERVER_CRT, PAIR_SERVER_KEY,
                    PAIR_SERVER_SANS_PATH, SHELL_MIN_VERSION, ensure_dirs)
 
-PAIR_CODE_TTL = 300          # 配对码有效期（秒）
-PAIR_CODE_TRIES = 5          # 同一个码最多试错几次，超了就作废
-CERT_DAYS = 825              # 客户端 / 服务器证书有效期
-CA_DAYS = 3650               # CA 有效期
+PAIR_CODE_TTL = 300          # Pairing code validity in seconds.
+PAIR_CODE_TRIES = 5          # Allow only a few wrong attempts per code, then invalidate it.
+CERT_DAYS = 825              # Client and server certificate validity period.
+CA_DAYS = 3650               # CA validity period.
 
-CA_NAME = "SD Studio Local CA"    # 换名字等于换一套 CA，手机上全部要重新配对
+CA_NAME = "SD Studio Local CA"    # Changing the name equals changing the CA set, so every phone must pair again.
 SERVER_CN = "SD Studio"
 
 _CREATE_NO_WINDOW = 0x08000000
 _LOCK = threading.RLock()
 
 _ca_fp_cached: dict = {}     # {"key": mtime, "fp": ...}
-_ca_cache: dict = {}         # {"stamp": (证书 mtime, 私钥 mtime), "der": ..., "key": ...}
+_ca_cache: dict = {}         # Certificate cache key combining certificate mtime, private key mtime, DER bytes, and key bytes.
 
 
 class PairingError(Exception):
-    """带中文说明的错误，可以直接显示给用户。"""
+    """Error with a Chinese explanation that can be displayed directly to users."""
 
 
 def _read_json(path, default):
@@ -65,7 +53,7 @@ def _write_json(path, data) -> None:
 
 
 def _write_text(path, text: str) -> None:
-    """先写 .tmp 再替换：中途出事也不会留下半张证书。"""
+    """Write to a .tmp file before replacing so an interruption never leaves a half-written certificate."""
     ensure_dirs()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -80,15 +68,10 @@ def _read_pem(path) -> str:
         raise PairingError(f"读不到 {path.name}：{exc}") from exc
 
 
-# ---------------------------------------------------------------- 地址与指纹
+# Addresses and fingerprints.
 
 def local_ipv4() -> list[str]:
-    """本机所有非回环 IPv4，按发现顺序。
-
-    三个来源合并，谁都不权威：getaddrinfo 只看主机名；UDP connect 只给默认路由那一个
-    （这台机器开着 Clash TUN，那个地址可能是假的）；ipconfig 覆盖最全但要解析文本。
-    手机可能从 Wi-Fi、热点、USB 网段进来，所以都收着放进证书 SAN 里。
-    """
+    """Returns all local non-loopback IPv4 addresses in discovery order from merged getaddrinfo, UDP-connect, and ipconfig sources because none is authoritative alone and phones may connect over Wi-Fi, hotspot, or USB networks for certificate SANs."""
     found: list[str] = []
 
     def add(value: str) -> None:
@@ -118,8 +101,7 @@ def local_ipv4() -> list[str]:
     try:
         text = subprocess.run(["ipconfig"], capture_output=True, timeout=15,
                               creationflags=_CREATE_NO_WINDOW).stdout.decode("utf-8", "replace")
-        # 只看带 "IPv4" 的这一行：同一段里紧跟着的「默认网关」也是 IP，
-        # 整段扫下来会把网关当成自己的地址，手机上就会有人照着它去连。
+        # Read only the line containing IPv4; the default gateway in that block is also an IP, and scanning the whole block would treat the gateway as the local address and make phones connect to it.
         for line in text.splitlines():
             if "ipv4" not in line.lower():
                 continue
@@ -132,13 +114,7 @@ def local_ipv4() -> list[str]:
 
 
 def is_virtual_benchmark(ip: str) -> bool:
-    """198.18.0.0/15：RFC 2544 基准测试保留段。
-
-    这台机器的 Clash / Meta TUN 会用 198.18.0.1 之类的地址。它可能被 ipconfig
-    报成 IPv4，但手机从 Wi-Fi 根本连不到它，所以配对页不能把它当「本机地址」首推。
-    注意：这里只做显示分类，不改 local_ipv4() 与证书 SAN —— 已配对的服务器证书
-    依赖原来的 SAN 集合，贸然删地址会触发重签。
-    """
+    """Treat 198.18.0.0/15, the RFC 2544 benchmark range often used by Clash or Meta TUN on this machine, as non-primary local addresses in the pairing UI because phones cannot reach it over Wi-Fi, classifying for display only without changing local_ipv4 or certificate SANs."""
     match = re.fullmatch(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})", (ip or "").strip())
     if not match:
         return False
@@ -147,11 +123,7 @@ def is_virtual_benchmark(ip: str) -> bool:
 
 
 def classify_ipv4(addresses: list[str]) -> dict:
-    """把本机 IPv4 分成「物理 LAN / 基准测试虚拟 / 其它」。
-
-    172.16/12 一律算 LAN —— 172.19.x 也可能是真实家用网段，不能因为像 VPN
-    就整段排除；真正要区分的是 198.18/15 这种基准测试保留段。
-    """
+    """Split local IPv4 addresses into physical LAN, benchmark virtual, and other, treating all of 172.16/12 as LAN while distinguishing the 198.18/15 benchmark range."""
     groups = {"lan": [], "benchmark": [], "other": []}
     for value in addresses or []:
         ip = (value or "").strip()
@@ -169,12 +141,12 @@ def classify_ipv4(addresses: list[str]) -> dict:
 
 
 def recommended_ipv4(groups: dict) -> str:
-    """配对页/配对链接优先用物理 LAN，绝不让 198.18/15 混进可连接目标。"""
+    """Prefer physical LAN addresses for pairing pages and links, never allowing 198.18/15 addresses into connectable targets."""
     return (groups.get("lan") or groups.get("other") or [""])[0]
 
 
 def _cert_fingerprint(path) -> str:
-    """证书的 SHA-256 指纹（十六进制小写）。指纹就是设备的身份。"""
+    """Returns the certificate SHA-256 fingerprint as lowercase hexadecimal, which is the device identity."""
     try:
         return x509.cert_fingerprint(x509.der_from_pem(_read_pem(path)))
     except x509.X509Error as exc:
@@ -194,15 +166,15 @@ def ca_fingerprint() -> str:
 
 
 def fingerprint_display(fp: str, group: int = 4) -> str:
-    """给页面看的指纹：AB12 CD34 …（前 32 位就够核对了）。"""
+    """Format the fingerprint for display as groups like AB12 CD34 with 32 bits enough for verification."""
     head = (fp or "")[:32].upper()
     return " ".join(head[i:i + group] for i in range(0, len(head), group))
 
 
-# ---------------------------------------------------------------- CA 与服务器证书
+# CA and server certificates.
 
 def _ca_material() -> tuple:
-    """读出本机 CA 的证书与私钥（按 mtime 缓存）。只有配对时才真的需要它们。"""
+    """Read the local CA certificate and private key with mtime caching, needed only during pairing."""
     with _LOCK:
         try:
             stamp = (PAIR_CA_CRT.stat().st_mtime, PAIR_CA_KEY.stat().st_mtime)
@@ -219,7 +191,7 @@ def _ca_material() -> tuple:
 
 
 def ensure_ca() -> None:
-    """没有就生成一套本机 CA（RSA 2048，十年）。有了就一直用它。"""
+    """Generate a local CA with RSA 2048 for ten years if absent, and keep reusing it once created."""
     with _LOCK:
         PAIR_DIR.mkdir(parents=True, exist_ok=True)
         if PAIR_CA_CRT.exists() and PAIR_CA_KEY.exists():
@@ -249,14 +221,8 @@ def _server_sans() -> list[str]:
 
 
 def ensure_server_cert(force: bool = False) -> None:
-    """服务器证书；手机连的是 IP，所以 SAN 里必须带上本机所有内网地址。
-
-    换了 Wi-Fi / 开热点后地址就变了，这里比对上次用的 SAN：变了自动重签，
-    否则手机端会因为「证书里的地址对不上」在握手前就失败，而且报错很难懂。
-    重签不会影响已经配对的手机：手机认的是 CA 指纹，以及这张证书是不是 CA 签的
-    （MainActivity 的 issuedBy + hostMatches），并不绑定某一张服务器证书。
-    """
-    # 枚举网卡可能等待 ipconfig，不能阻塞每次手机请求的授权检查。
+    """Returns the server certificate whose SAN includes all local LAN IPs, reissuing automatically when addresses change while preserving existing phone pairings because phones trust the CA fingerprint and CA issuance rather than a specific server certificate."""
+    # Network interface enumeration may wait on ipconfig and must not block authorization checks for every phone request.
     sans = _server_sans()
     with _LOCK:
         ensure_ca()
@@ -276,11 +242,7 @@ def ensure_server_cert(force: bool = False) -> None:
 
 
 def server_context() -> ssl.SSLContext:
-    """手机通道用的 TLS 上下文。
-
-    CERT_OPTIONAL：没带证书的客户端也能完成握手（不然它连配对接口都进不去），
-    但 HTTP 层会拦住它 —— 只有 /api/pair/claim 放行。
-    """
+    """Build the phone channel TLS context with CERT_OPTIONAL so clients without certificates can still complete the handshake and reach pairing while HTTP blocks them except for /api/pair/claim."""
     ensure_server_cert()
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -290,7 +252,7 @@ def server_context() -> ssl.SSLContext:
     return ctx
 
 
-# ---------------------------------------------------------------- 设备名单
+# Device list.
 
 def load_devices() -> dict:
     data = _read_json(PAIR_DEVICES_PATH, {})
@@ -313,7 +275,7 @@ def device_count() -> int:
 
 
 def is_allowed(fingerprint: str) -> dict | None:
-    """这张证书是不是已登记、且没被撤销？返回设备记录或 None。"""
+    """Check whether this certificate is registered and not revoked, returning the device record or None."""
     if not fingerprint:
         return None
     data = load_devices()
@@ -326,11 +288,7 @@ def is_allowed(fingerprint: str) -> dict | None:
 
 
 def touch_device(fingerprint: str, ip: str = "") -> None:
-    """记一笔「这台设备什么时候来的」。失败不影响请求。
-
-    手机每张图、每次轮询都会走到这里，所以只在「换了 IP」或者「距上次超过 5 分钟」
-    时才落盘，不然纯属拿磁盘 I/O 换一个没人在看的字段。
-    """
+    """Record when a device was last seen without failing the request, writing to disk only when the IP changes or more than 5 minutes have passed to avoid needless disk I/O."""
     if not fingerprint:
         return
     with _LOCK:
@@ -368,7 +326,7 @@ def revoke(fingerprint: str) -> dict:
         return {"revoked": fingerprint, "name": hit[0].get("name") or "手机", "devices": devices()}
 
 
-# ---------------------------------------------------------------- 配对码
+# Pairing code.
 
 def code_state() -> dict:
     data = _read_json(PAIR_CODE_PATH, {})
@@ -381,7 +339,7 @@ def code_state() -> dict:
 
 
 def new_code(force: bool = False) -> dict:
-    """生成一个 6 位一次性配对码。force=False 时若已有未过期的码就沿用。"""
+    """Generates a six-digit one-time pairing code and reuses the unexpired one when force is False."""
     with _LOCK:
         current = code_state()
         if current["active"] and not force:
@@ -419,14 +377,10 @@ def _bump_tries() -> int:
     return left
 
 
-# ---------------------------------------------------------------- 配对
+# Pairing.
 
 def claim(code: str, csr: str = "", pubkey: str = "", name: str = "", ip: str = "") -> dict:
-    """手机拿配对码换证书。
-
-    CSR 和裸公钥都收：CSR 是常规做法（密钥在手机 App 里生成）；裸公钥对应
-    「密钥直接在 Android Keystore 里生成、导不出」的情况，那种只能送公钥过来。
-    """
+    """Exchange a pairing code for a certificate on the phone, accepting either a CSR generated in the app or a bare public key when the private key is non-exportable in Android Keystore."""
     with _LOCK:
         state = code_state()
         if not state.get("active"):
@@ -468,12 +422,7 @@ def _clean_name(name: str) -> str:
 
 
 def _sign(csr: str = "", pubkey: str = "") -> tuple[str, str]:
-    """把 CSR 或裸公钥签成客户端证书。返回 (证书 PEM, SHA-256 指纹)。
-
-    CSR 那条路会顺带校验 CSR 自己的签名 —— 能证明对方确实握着那把私钥。
-    裸公钥那条路做不到（密钥在手机的 Android Keystore 里导不出来，只能送公钥），
-    这条路的信任来自一次性配对码 + 只在局域网开口，和之前的做法一致。
-    """
+    """Sign a CSR or bare public key into a client certificate and return the certificate PEM and SHA-256 fingerprint, verifying CSR signatures while bare public keys rely on the one-time pairing code and LAN-only exposure."""
     with _LOCK:
         ensure_ca()
         ca_der, ca_key = _ca_material()
@@ -482,7 +431,7 @@ def _sign(csr: str = "", pubkey: str = "") -> tuple[str, str]:
             if (csr or "").strip():
                 parsed = x509.parse_csr(csr)
                 spki = parsed["spki_der"]
-                subject = parsed["subject_der"]    # 沿用 CSR 里的主题（openssl 也是这么做的）
+                subject = parsed["subject_der"]    # Keep the theme from the CSR, as openssl also does.
             else:
                 spki = x509.spki_from_public_pem(pubkey)
             der = x509.issue_cert("mobile", spki, ca_der, ca_key, days=CERT_DAYS,
@@ -492,10 +441,10 @@ def _sign(csr: str = "", pubkey: str = "") -> tuple[str, str]:
         return x509.pem(der), x509.cert_fingerprint(der)
 
 
-# ---------------------------------------------------------------- 状态
+# Status.
 
 def status() -> dict:
-    """配对页和 /api/version 用的状态快照。不抛异常，缺什么就报什么。"""
+    """Return the status snapshot for the pairing page and /api/version without throwing, reporting whatever is missing."""
     info: dict = {"api": API_VERSION, "shell_min": SHELL_MIN_VERSION,
                   "signer": "内置 RSA / X.509（纯标准库，不需要 openssl.exe）",
                   "error": "", "ca_ready": False, "ca_fp": "", "ca_fp_display": "",

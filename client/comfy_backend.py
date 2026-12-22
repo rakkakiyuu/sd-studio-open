@@ -1,4 +1,4 @@
-"""与仅监听本机的 ComfyUI 服务交互。"""
+"""Interacts with the local-only ComfyUI service."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from uuid import uuid4
 
 
 def _format_validation_error(response: dict) -> str:
-    """把 ComfyUI /prompt 的节点校验失败整理成简短可读原因。"""
+    """Condense ComfyUI /prompt node validation failures into a short readable reason."""
     parts: list[str] = []
     node_errors = response.get("node_errors")
     if isinstance(node_errors, dict):
@@ -44,7 +44,7 @@ def _format_validation_error(response: dict) -> str:
 
 
 def _format_execution_error(status: dict) -> str:
-    """从 ComfyUI /history 的 status.messages 提取真正出错的节点和异常信息。"""
+    """Extract the actually failing node and exception message from ComfyUI /history status.messages."""
     messages = status.get("messages")
     if isinstance(messages, list):
         for entry in reversed(messages):
@@ -125,7 +125,7 @@ class ComfyBackend:
     def cancel(self, prompt_id: str) -> None:
         if not prompt_id:
             raise ValueError("取消任务必须指定 ComfyUI 任务 ID")
-        # 先删除等待项。若任务已转入运行状态，第二个请求只会中断该 ID。
+        # Delete the waiting item first, and if the task is already running the second request only interrupts that ID.
         self._request("/queue", {"delete": [prompt_id]})
         self._request("/interrupt", {"prompt_id": prompt_id})
 

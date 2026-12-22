@@ -1,9 +1,9 @@
-"""负面提示词的纯函数：按顶层逗号切分，保住括号内的逗号和权重。"""
+"""Implement a pure function for negative prompts that splits on top-level commas and preserves commas and weights inside parentheses."""
 from __future__ import annotations
 
 
 def split_negative_terms(text: str) -> list[str]:
-    """按顶层逗号切负面词，括号里的逗号不切（保住 ``(a, b:1.3)`` 的权重语义）。"""
+    """Split negative prompts on top-level commas while preserving commas inside parentheses for weight semantics."""
     terms: list[str] = []
     current: list[str] = []
     depth = 0

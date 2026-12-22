@@ -17,7 +17,7 @@ import java.net.URL;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLSocketFactory;
 
-/** 下载与存图。存进系统相册走 MediaStore —— Android 10 起不需要任何存储权限。 */
+/* Download and save images through MediaStore into the system gallery, which needs no storage permission on Android 10 and later. */
 final class Files {
 
     private Files() {
@@ -34,7 +34,7 @@ final class Files {
         return conn;
     }
 
-    /** 把一张图存进「相册 / SD Studio」，返回相册里的 Uri。 */
+    /* Saves an image to the Gallery / SD Studio album and returns its Uri in the album. */
     static Uri saveImage(Context context, String url, SSLSocketFactory factory) throws Exception {
         HttpURLConnection conn = open(url, factory);
         if (conn.getResponseCode() >= 400) {
@@ -77,7 +77,7 @@ final class Files {
         return target;
     }
 
-    /** 用户明确保存时，将私有图库原图逐字节导出到系统相册。 */
+    /* On explicit user save, export original private gallery images byte-for-byte to the system gallery. */
     static Uri saveImage(Context context, File file, String type) throws Exception {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME,"sd-"+System.currentTimeMillis()+"-"+java.util.UUID.randomUUID().toString().substring(0,8)+extension(type));
@@ -106,7 +106,7 @@ final class Files {
         ContentValues done=new ContentValues();done.put(MediaStore.Downloads.IS_PENDING,0);resolver.update(target,done,null,null);return target;
     }
 
-    /** 下到缓存目录（壳自己更新时用）。 */
+    /* Download to the cache directory used by shell self-update. */
     static File download(Context context, String url, SSLSocketFactory factory, String name)
             throws Exception {
         HttpURLConnection conn = open(url, factory);

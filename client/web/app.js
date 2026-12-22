@@ -1,4 +1,4 @@
-/* SD 出图台前端。无框架、无构建步骤。 */
+/* SD generation dashboard frontend with no framework and no build step. */
 
 if (["127.0.0.1", "localhost"].includes(location.hostname) && location.port) {
   document.title = `SD Studio · ${location.port}`;
@@ -12,14 +12,14 @@ const S = {
   jobs: [],
   queue: { paused: false, reason: "" },
   results: [],
-  historyMode: "txt2img",   // 当前创作页/工具页只接收这一种模式的结果
+  historyMode: "txt2img",   // The current create or tool page accepts only this mode result.
   historyJobs: new Map(),
   historyResults: new Map(),
   gallery: { items: [], total: 0, offset: 0, limit: 60 },
   detail: null,
   loras: [],
-  lorasScanned: false,     // LoRA 列表第一次扫完没有：之前分类按钮先全列着，数字都是 0
-  qualityTags: [],         // 用户自建的品質タグ，随 /api/settings 双端同步
+  lorasScanned: false,     // LoRA list is empty before the first scan; category buttons appear with zero counts.
+  qualityTags: [],         // User-created quality tags sync on both ends through /api/settings.
   favOnly: false,
   pollProgress: null,
   progressJobId: null,
@@ -27,62 +27,59 @@ const S = {
   visibleFailures: new Set(),
   jobsRevision: 0,
   seenImages: new Set(),
-  index: new Map(),        // id -> 图库条目，结果区靠它拿尺寸
-  library: null,           // 提示词库（懒加载）
-  custom: [],              // 自定义提示词
-  customEditId: "",        // 当前正在编辑的自定义词条 id
-  libPage: 0,              // 词库页：人物 / 衣着 / 情景 / 杂项
-  // 每页各自记住选了哪个分类："" = 全部（跨页）、"__page" = 这一页全部、
-  // "__custom" = 自定义、其它 = 具体分类名
+  index: new Map(),        // id maps to gallery entries, which the result area uses to get dimensions.
+  library: null,           // Prompt lexicon (lazy-loaded).
+  custom: [],              // Custom prompts.
+  customEditId: "",        // ID of the custom entry currently being edited.
+  libPage: 0,              // Lexicon page: character, clothing, scenario, and misc.
+  // Each page remembers its selected category, where empty string means all across pages, __page means all for this page, __custom means custom, and any other value is a specific category name.
   libSel: ["", "", "", ""],
-  mods: null,              // 修饰语三组（颜色 / 花纹 / 材质），来自 prompt_modifiers.json
-  modIndex: null,          // 英文修饰语 -> {jp, group}
-  modPick: [],             // 当前选中的修饰语（按点的先后）
-  modBase: "",             // 只由词条旁的「组合」按钮选择，不跟随普通选词
-  modTarget: "",           // 本次组合绑定的提示词框
-  modsOpen: false,         // 修饰语面板是否展开（每次刷新默认叠起）
-  comboTags: new Map(),    // 拼出来的标签（white hoodie）-> {mods, base}，给「已选词条」显示含义用
-  // 自定义多 tag 组合的来源记录。提示词本身仍逐项排序；这里只负责已选词条
-  // 区的成组展示和成组撤回，不改变最终 prompt 的 tag 顺序。
+  mods: null,              // Three modifier groups for color, pattern, and material, loaded from prompt_modifiers.json.
+  modIndex: null,          // Map English modifiers to jp and group.
+  modPick: [],             // Currently selected modifiers in click order.
+  modBase: "",             // Selected only by the combine button next to the entry, not by normal word selection.
+  modTarget: "",           // Prompt box bound to the current combination.
+  modsOpen: false,         // Whether the modifier panel is expanded, defaulting to collapsed on each refresh.
+  comboTags: new Map(),    // Assembles a tag like white hoodie into mods and base so selected entries can display their meaning.
+  // Source record for custom multi-tag combinations; prompts are still sorted item by item, and this only handles grouped display and removal in the selected-entries area without changing final prompt tag order.
   customGroups: { prompt: [], i2iPrompt: [], rpPrompt: [] },
   libQuery: "",
-  libIndex: null,          // 英文词 -> {jp, cat} 的索引（第一次用到时建）
-  libDuplicateStats: null, // 日文重名消歧统计（只影响展示，不改英文提示词）
+  libIndex: null,          // Index mapping English terms to jp and cat, built on first use.
+  libDuplicateStats: null, // Japanese duplicate-name disambiguation stats that affect display only, not the English prompt.
   attention: { prompt: null, i2iPrompt: null, rpPrompt: null },
   attentionSeq: { prompt: 0, i2iPrompt: 0, rpPrompt: 0 },
   attentionTimer: { prompt: null, i2iPrompt: null, rpPrompt: null },
-  picked: new Set(),       // 图库多选
-  detailSeq: null,         // 弹窗里左右翻页用的顺序
+  picked: new Set(),       // Gallery multi-select.
+  detailSeq: null,         // Order used for left and right paging in the modal.
   group: null,
-  onlineItems: [],         // 在线搜索结果
-  onlineQuery: "",         // 上次搜的词（勾选框变化时重画用）
-  onlineCursor: "",        // Civitai 的翻页游标（滚动到底部时自动续载）
+  onlineItems: [],         // Online search results.
+  onlineQuery: "",         // Last searched term, used to redraw when checkbox state changes.
+  onlineCursor: "",        // Civitai pagination cursor for auto-loading when scrolling to the bottom.
   onlineSource: "civitai.com",
-  onlineToken: 0,          // 只接收当前在线模式发出的请求，旧响应不得覆盖本地列表
+  onlineToken: 0,          // Accept only requests from the current online mode so stale responses cannot overwrite the local list.
   onlineFilters: null,
   onlineRequest: null,
   onlineLoadingMore: false,
   onlineAutoFillFrame: 0,
   onlineTargetObserver: null,
-  onlinePicked: new Set(), // 在线结果里勾选的版本 id
-  downloads: [],           // 在线下载任务
-  coverTarget: null,       // 正在设置封面的 LoRA 下标
-  delTarget: null,         // 正在删除的 LoRA 组名
-  trigTarget: null,        // 正在改触发词的 LoRA 下标
-  trigTargetKey: null,     // 弹窗期间资源刷新后仍用稳定组名找回目标 LoRA
-  trigExpanded: new Set(),  // 卡片上「展开」了触发词的 LoRA（按组名记，重画不丢）
-  loraClass: "",           // LoRA 库的「训练分类」筛选："" = 全部，否则 unet / te / both / none
-  loraExpandAll: false,    // 手机上是否把生成页那份 LoRA 列表整个展开（默认只列在用的）
+  onlinePicked: new Set(), // Version IDs checked in online results.
+  downloads: [],           // Online download tasks.
+  coverTarget: null,       // Index of the LoRA currently being assigned a cover.
+  delTarget: null,         // LoRA group name being deleted.
+  trigTarget: null,        // Index of the LoRA whose trigger tags are being edited.
+  trigTargetKey: null,     // After resource refresh during the dialog, locate the target LoRA again by stable group name.
+  trigExpanded: new Set(),  // LoRAs whose triggers are expanded on cards, remembered by group name across redraws.
+  loraClass: "",           // Training category filter in the LoRA library, where empty string means all and otherwise unet, te, both, or none.
+  loraExpandAll: false,    // Whether the phone expands the entire LoRA list on the generation page, which lists only active ones by default.
   dlTimer: null,
-  bootId: null,            // 后端进程的编号：后台一重启，页面就自己刷新
-  restart: null,           // 后端（A1111）重启进度，来自 /api/status 的 restart
-  restartRunning: false,   // 上一次轮询时它是不是在重启：用来在结束时提醒一声
-  controlnets: [],                // 参考图 / ControlNet 槽位（最多 3 个，可以同时挂景深和姿势）
-  cnPickTarget: null,             // 「导入参考图…」是哪个槽位在选图（<input type=file> 只有一个）
-  posePickTarget: null,           // 「用保存的姿势…」要落到哪个槽位
-  libraryTarget: "prompt",        // 词库往哪个框写词：生成页 prompt / 图生图 i2iPrompt
-  // 每个提示词框里由系统自动写入的 LoRA 触发词（按框分别记）。只移除这里
-  // 记录过的词，用户手写的同形词/其它词不会被 managedTriggerTags 全量误删。
+  bootId: null,            // Backend process ID: when the backend restarts, the page refreshes itself.
+  restart: null,           // Backend A1111 restart progress from the restart field of /api/status.
+  restartRunning: false,   // Whether it was restarting at the last poll, used to notify once when it finishes.
+  controlnets: [],                // Reference image and ControlNet slots, up to three, allowing depth and pose simultaneously.
+  cnPickTarget: null,             // Which slot is choosing an image for Import reference image, since there is only one input type=file on the page.
+  posePickTarget: null,           // Target slot for Use saved pose.
+  libraryTarget: "prompt",        // Which input the lexicon writes to: generation page prompt or img2img i2iPrompt.
+  // Track system-inserted LoRA trigger tags per prompt box so only recorded tags are removed and user-written tags are not mass-deleted.
   autoTriggers: { prompt: [], i2iPrompt: [], rpPrompt: [] },
   loraApplyToken: 0,
   modelLineage: "",
@@ -110,7 +107,7 @@ const MODEL_VARIANT_LABELS = {
   other: "其它架构",
 };
 
-// 后端新版本会直接下发 generation_preset；这里保留同值兜底，兼容旧后端。
+// The new backend sends generation_preset directly, but keep the same-value fallback for older backends.
 const LOCAL_MODEL_RULE_PRESETS = {
   sdxl: {steps: 28, cfg: 5, sampler: "Euler a", scheduler: "Automatic"},
   "anima-turbo": {steps: 10, cfg: 1.5, sampler: "ER SDE", scheduler: "Simple"},
@@ -122,7 +119,7 @@ const LOCAL_MODEL_RULE_PRESETS = {
   other: {steps: 28, cfg: 5.5, sampler: "Euler a", scheduler: "Automatic"},
 };
 
-/* ------------------------------------------------------------------ 工具 */
+/* Tools. */
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -130,7 +127,7 @@ async function api(path, options = {}) {
     ...options,
   });
   let data = {};
-  try { data = await res.json(); } catch { /* 空响应 */ }
+  try { data = await res.json(); } catch { /* Empty response. */ }
   if (!res.ok) {
     const err = new Error(data.error || `请求失败 ${res.status}`);
     if (data.error_code) err.code = data.error_code;
@@ -144,7 +141,7 @@ function onlineCatalogAvailable() {
   return navigator.onLine !== false && window.SDLocal?.connected !== false;
 }
 
-// 首屏与追加页共用去重逻辑；保留原卡片对象和用户挑选的版本。
+// First page and appended pages share deduplication; keep the original card object and the version picked by the user.
 function mergeCatalogItems(previous, incoming) {
   const key = item => JSON.stringify([item.source_host || item.source || "", String(item.id)]);
   const seen = new Set(previous.map(key));
@@ -439,9 +436,7 @@ const FAMILY_NAMES = {
   anima: "Anima", moss_image: "MOSS-Image", other: "其它架构",
 };
 
-// 底模代次。优先用后端嗅探出来的（读 safetensors 头里的张量维度，比文件名可靠）；
-// 后端还没扫到时退回文件名猜测 —— 老猜法只认名字里带 1.5 的，Counterfeit-V3 这种
-// SD1.5 底模会被猜成 SDXL，所以只能当兜底。
+// Base model generation: prefer backend sniffing (tensor dimensions in safetensors headers, more reliable than filenames); fall back to filename guessing only when unscanned, since old guessing recognized only 1.5 and misclassified Counterfeit-V3 as SDXL.
 function modelRecord(name) {
   const key = String(name || "").toLowerCase();
   return (S.resources?.checkpoints || []).find((model) =>
@@ -515,20 +510,18 @@ function lineageOf(model) {
   return /v1-5|sd15|sd-1\.5|1\.5/i.test(model || "") ? "sd15" : "sdxl";
 }
 
-// 徽标上写什么：作者声明的名字（"Illustrious"）比我们归的代次更具体
+// Badge shows the author-declared name such as Illustrious because it is more specific than our generation label.
 function familyText(family, declared) {
   return declared || FAMILY_NAMES[family] || "未标注";
 }
 
-// 类型标签只表示后端已经识别出 LoRA 的底模家族，始终用绿色。
-// 与当前底模不同代的警告仍由 updateLoraBar() 的文字提示承担，
-// 避免用户把“类型标签”误读成“当前底模匹配状态”。
+// The type tag only shows the base-model family already recognized for the LoRA and is always green; updateLoraBar text still warns when it differs from the current base so the tag is not mistaken for current compatibility.
 function familyMark(family) {
   return family ? "ok" : "";
 }
 
 function activeLoras() {
-  // 带上当前衣装 id：服务端存进图库，「复用参数」时能还原同一套，不会又混回全部衣装。
+  // Include the current outfit ID so the server stores it in the gallery and reuse parameters can restore the same outfit instead of mixing all outfits.
   return S.loras.filter((l) => l.active).flatMap((l) => {
     const entries = [l, ...(S.settings.experimental_lora_stack === true ? l.stack || [] : [])];
     return entries.map((entry) => ["unet", "dit"].includes(loraTrainClass(l))
@@ -549,8 +542,7 @@ function loraWeightSummary(lora) {
   });
 }
 
-// 任务参数是“按下生成那一刻”的不可变快照。嵌套对象必须复制，不能把 S.loras /
-// S.controlnets 里的对象引用直接交给 fetch 之后还可能被界面事件改到的逻辑。
+// Task params are an immutable snapshot at Generate time, so nested objects must be copied instead of passing references from S.loras or S.controlnets that UI events can mutate after fetch.
 function deepSnapshot(value) {
   if (value === undefined) return undefined;
   try {
@@ -563,15 +555,13 @@ function deepSnapshot(value) {
 function newRequestId() {
   try {
     if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-  } catch { /* 老浏览器 / 非安全上下文走兜底 */ }
+  } catch { /* Fall back for old browsers or insecure contexts. */ }
   return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-// 提示词框里的历史 <lora:...> 不再作为真实来源；当前 LoRA 由服务端按本次
-// loras 数组追加一次。这样关闭 LoRA 后旧标签不会残留，A-B-A 也不会叠两份。
+// History <lora:...> tags in the prompt box are no longer a source of truth; the server appends current LoRA once from this request loras array, so disabled LoRA tags do not linger and A-B-A does not duplicate.
 function cleanPromptForRequest(prompt, loras = []) {
-  // 只摘掉本次结构化列表里同名的 LoRA 标签（它们会由服务端重新追加）；
-  // 用户手工写的其它 <lora:...> 原样保留，不能悄悄删掉。
+  // Remove only same-name LoRA tags from the current structured list because the server re-adds them, preserving user-written LoRA tags untouched.
   const active = new Set((loras || [])
     .filter((l) => l && l.name)
     .map((l) => String(l.name).toLowerCase()));
@@ -639,10 +629,9 @@ function generationSnapshot() {
   };
 }
 
-/* ------------------------------------------------------------------ 状态 */
+/* Status. */
 
-// 「启动后端 / 关闭后端 / 重启后端」几个入口（电脑顶栏一个、目录弹窗一个，
-// 手机用的是同一份页面）的按钮状态。重启期间统一显示进度、一律禁掉。
+// Button state for start, stop, and restart backend entries on desktop toolbar and directory dialog; show progress and disable all during restart.
 function updateBackendButtons(alive, restart) {
   const busy = !!(restart && restart.running);
   const set = (id, label) => {
@@ -668,8 +657,7 @@ async function refreshStatus() {
     comfyButton.hidden = !showComfy;
     try { sessionStorage.setItem("sd_comfy_ui", showComfy ? "1" : "0"); } catch (_) {}
     window.SDLocal?.updateComputerStatus?.(st);
-    // 后台换了进程（改代码后重启、或者「退出」之后又开起来），这个页面上跑的
-    // 还是旧版本的前端 + 旧连接，自己刷新一下最省事。
+    // The backend switched processes after a code-restart or after Exit and relaunch while this page still runs the old frontend and connection, so refreshing is simplest.
     const boot = st.server && st.server.boot;
     if (boot) {
       if (S.bootId && S.bootId !== boot) {
@@ -680,14 +668,12 @@ async function refreshStatus() {
     }
     const alive = st.webui?.api_alive;
     if (S.webuiAlive !== undefined && S.webuiAlive !== alive) {
-      // 后端刚起来 / 刚停：ControlNet 那一段的可用性跟着变（它是问后端才知道的），
-      // 重新查一次，别让「先开客户端、后开后端」的人看不到参考图功能
+      // When the backend just started or stopped, ControlNet availability changes because it is queried from the backend, so recheck it to avoid hiding reference image features from users who open the client before the backend.
       loadControlNet(true).catch(() => {});
       loadResources(true).catch(() => {});
     }
     S.webuiAlive = alive;
-    // 后端重启要一两分钟（停旧进程 + 冷启动）。这段时间状态行和按钮都得跟着走，
-    // 否则点了「重启后端」看起来像没反应。
+    // Backend restart takes one to two minutes (stop old process plus cold start); the status line and buttons must update throughout or clicking Restart Backend appears unresponsive.
     const restart = st.restart || {};
     S.restart = restart;
     if (restart.running) {
@@ -701,7 +687,7 @@ async function refreshStatus() {
     }
     updateBackendButtons(alive, restart);
     if (S.restartRunning && !restart.running) {
-      // 重启走完了（成功失败都算），提醒一声，不然只有状态行悄悄变回去
+      // Notify when a restart finishes whether success or failure, otherwise only the status line changes quietly.
       toast(restart.message || (restart.ok ? "后端已就绪" : "重启没成功"),
             restart.ok ? "ok" : "err");
     }
@@ -724,8 +710,7 @@ async function refreshStatus() {
       $("txtTrain").title = `${stale.join("\n")}\n\n这些 pid 文件对应的训练早就结束了，可以删掉 out 里的 train_*.pid`;
       $("txtTrain").style.color = "var(--muted)";
     } else if (st.guard?.blocked || st.guard?.warning) {
-      // 跑图安全阀（guard.py）：供电/内存/显存/温度不合适时先说清楚，
-      // 免得用户看着任务失败却不知道原因。
+      // Generation safety guard (guard.py) explains power, memory, VRAM, and temperature problems clearly before tasks fail without a reason.
       const g = st.guard;
       const p = (g.problems || [])[0];
       $("txtTrain").textContent = `${g.blocked ? "⛔" : "🛡"} ${p?.text || "跑图安全阀已介入"}`;
@@ -740,8 +725,7 @@ async function refreshStatus() {
 
     refreshModelControls();
 
-    // 后台线程每 6 小时查一次更新（填了更新地址才查）。发现了就提醒一次，
-    // 更新提示不打断当前操作。
+    // Background thread checks for updates every six hours when an update URL is set, notifies once without interrupting current work.
     const up = st.update || {};
     if (up.available && !S.updateNotified) {
       S.updateNotified = true;
@@ -765,11 +749,9 @@ async function refreshStatus() {
   }
 }
 
-/* ------------------------------------------------------------------ 资源 */
+/* Resources. */
 
-// 默认值要对着本机实际有的东西核一遍再填。
-// 换台电脑时 default_model / 放大算法 / ADetailer 的模型名都可能是上一台机器的资产，
-// 服务端已经把它们换成本机可用的了（res.defaults），这里负责填进去、并说清换了什么。
+// Defaults must be checked against what actually exists locally before filling: on another computer, default_model, upscaler, and ADetailer model names may refer to the previous machine, so the server already replaces them with local values in res.defaults and this side fills them in and explains what changed.
 function refreshModelControls() {
   const alive = !!S.status?.webui?.api_alive;
   const model = $("model").value;
@@ -821,7 +803,7 @@ function applyDefaults(res) {
   pick("sampler", d.default_sampler || settings.default_sampler, res.samplers);
   pick("scheduler", d.default_scheduler || settings.default_scheduler, res.schedulers);
 
-  // ADetailer 的安装说明沿用服务端资源信息。
+  // ADetailer install instructions reuse server resource information.
   const available = d.adetailer_available !== false;
   const hint = $("adetailerHint");
   if (hint) {
@@ -831,7 +813,7 @@ function applyDefaults(res) {
     hint.className = available ? "hint" : "hint err";
   }
 
-  // 「换了什么」只提醒一次，别每次刷新都弹
+  // Show the what-changed notice only once instead of on every refresh.
   const missing = (d.missing || []).map(message => {
     const replaced = /^(.+?)「(.+?)」本机没有，已改用「(.+)」$/.exec(message);
     if (replaced) {
@@ -856,22 +838,13 @@ function applyDefaults(res) {
   }
 }
 
-/* ------------------------------------------------------------------ 参考图（ControlNet） */
+/* Reference images (ControlNet). */
 
-/* ================= 参考图 / ControlNet（一组槽位） =================
-
-   2026-10-06 起这里不是「一张参考图」，而是一组槽位（最多 3 个，扩展的 unit 上限）。
-   出图时整组塞进同一个 ControlNet alwayson 块 —— 这就是「景深和姿势能同时控制」。
-   槽位数据全在 S.controlnets 里，DOM 每次按它重建，省得索引和界面上的控件对不上。
-
-   手机端（安卓壳）没有姿势画布，但**控制模块照样要有**：可以导入参考图，
-   也能从姿势库里挑一个存好的骨架当参考图。入口是底部 tab「控制」。 */
+/* Reference image and ControlNet slot group since 2026-10-06, up to three slots matching extension units; all slots live in S.controlnets and the DOM rebuilds from it; Android has no pose canvas but still supports ControlNet via the bottom Control tab for importing reference images or saved skeletons. */
 
 const CN_MAX_SLOTS = 3;
 
-// 每种控制类型优先挑「对得上」的专用模型：姿势找 openpose、线稿找 misto/lineart……
-// 名字都不匹配（比如只装了一个 union 模型）就保持第一个。
-// 装多套模型之后，这一段才不会出现「控制类型写的是姿势，实际却用线稿模型」这种错配。
+// Prefer the dedicated model matching each control type such as openpose for pose and misto or lineart for lineart, and keep the first when no name matches such as when only a union model is installed, preventing mismatches where pose is requested but a lineart model is actually used.
 const CONTROLNET_MODEL_HINTS = {
   openpose: ["openpose", "dwpose", "pose"],
   depth: ["depth", "midas", "zoe"],
@@ -918,14 +891,13 @@ function newControlNetSlot(typeKey) {
            weight: 0.8, guidance_start: 0, guidance_end: 1, preprocessed: false, name: "" };
 }
 
-/* 槽位存一份在浏览器本地：手机上页面被 WebView 重新加载是常事，
-   挑好的参考图不该每次都从头来。存的是 data\uploads 里的文件名，不是图片本身。 */
+/* Store one slot locally in the browser because the page is often reloaded by the WebView on phones and a chosen reference image should not be lost each time; store the filename under data/uploads, not the image itself. */
 const CN_STORE_KEY = "controlnets";
 
 function saveControlNets() {
   try {
     localStorage.setItem(CN_STORE_KEY, JSON.stringify(S.controlnets));
-  } catch (err) { /* 存不下（隐私模式 / 配额满）不影响用 */ }
+  } catch (err) { /* If storage fails (private mode or full quota), keep working. */ }
 }
 
 function restoreControlNets() {
@@ -955,8 +927,7 @@ function restoreControlNets() {
   }
 }
 
-// 「加一个控制」默认挑还没用上的控制类型：景深 → 姿势 → 随便一个。
-// 想同时挂景深和姿势，连点两下就到位了。
+// Add Control picks an unused control type in order depth to pose to any, so two clicks attach both depth and pose.
 function defaultControlNetType() {
   const types = controlNetTypes().filter(type => type.available !== false);
   const used = new Set(S.controlnets.map((slot) => slot.type));
@@ -974,12 +945,9 @@ function cnNode(tag, className, text) {
   return node;
 }
 
-// 本机装没装 ControlNet、有哪些控制类型（服务端缓存 60 秒）。
+// Whether ControlNet is installed locally and which control types exist, cached on the server for 60 seconds.
 //
-// 注意：ControlNet 的信息是**问 A1111 的扩展接口**要的，后端没起来就查不到。
-// 以前这种情况会把整段藏起来，而且只在启动时问一次 —— 结果「先开客户端、后开后端」
-// 的人看到的就是「ControlNet 莫名其妙没了」（2026-09-28 用户报的）。
-// 现在：整段一直显示，不可用时把控件禁掉 + 写清楚原因；后端一起来就自动重查。
+// ControlNet info comes from the A1111 extension API and is unavailable when the backend is down; keep the section visible, disable controls with a reason, and re-query automatically once the backend starts.
 async function loadControlNet(force = false) {
   const section = $("cnSection");
   if (!section) return;
@@ -1083,7 +1051,7 @@ function buildControlNetSlot(slot, index, usable, context = {}) {
   const actions = cnNode("div", "cn-actions");
   const pick = cnNode("button", "ghost small", slot.image ? "换参考图…" : "导入参考图…");
   pick.disabled = !usable;
-  // 记一下是哪个槽位要选图：<input type=file> 全页只有一个，选完要送回这里
+  // Remember which slot is requesting an image because there is only one input type=file on the whole page and the selection must return here.
   pick.addEventListener("click", () => {
     if (context.pick) context.pick(index);
     else { S.cnPickTarget = index; $("cnFile").click(); }
@@ -1107,7 +1075,7 @@ function buildControlNetSlot(slot, index, usable, context = {}) {
     .join("");
   if (slot.type) typeSelect.value = slot.type;
   typeSelect.disabled = !usable;
-  // 换控制类型 = 换一个「对得上」的模型（装多套专用模型之后全靠这一下）
+  // Changing the control type selects a matching model, which is essential after installing several dedicated models.
   typeSelect.addEventListener("change", () => {
     slot.type = typeSelect.value;
     slot.model = controlNetModelFor(slot.type);
@@ -1207,8 +1175,7 @@ function buildControlNetSlot(slot, index, usable, context = {}) {
   return wrap;
 }
 
-// 出图时交给服务端的参数：一次给整组槽位（服务端把它们塞进同一个 ControlNet 块）。
-// 没挂图 / 没勾的槽位不发。一个都没有就返回空数组，服务端当「不用 ControlNet」。
+// Parameters passed to the server for generation: send the whole group of slots at once (the server places them in one ControlNet block); omit empty or unchecked slots; return an empty array if none, which the server treats as no ControlNet.
 function currentControlNets(slots = S.controlnets) {
   if (!modelSupportsControlNet() || !currentControlNetInfo()?.available) return [];
   return slots
@@ -1228,8 +1195,7 @@ function currentControlNets(slots = S.controlnets) {
       resize_mode: slot.resize_mode || "Crop and Resize",
       pixel_perfect: slot.pixel_perfect !== false,
       control_mode: slot.control_mode || "Balanced",
-      // 姿势编辑器送来的图本来就是骨架，再让预处理器去「检测骨架」会检不出来；
-      // 显式传 none，让扩展直接把这张图当结构图用。
+      // Pose editor images are already skeletons, so pass preprocessor none to let the extension use the image directly as a structure map.
       module: slot.preprocessed ? "none" : "",
     }));
 }
@@ -1247,7 +1213,7 @@ function applyControlNetPose(index, image, name) {
   const slot = S.controlnets[at];
   slot.on = true;
   slot.image = { id: image.id, url: image.url };
-  slot.preprocessed = true;      // 骨架图：让服务端把预处理器设成 none
+  slot.preprocessed = true;      // Skeleton image: ask the server to set the preprocessor to none.
   slot.name = name || "";
   if (controlNetTypes().some((t) => t.key === "openpose" && t.available !== false)) {
     slot.type = "openpose";
@@ -1257,8 +1223,7 @@ function applyControlNetPose(index, image, name) {
   return at;
 }
 
-// 姿势编辑器「发送到出图台」的落点：已经有骨架槽位就覆盖它，否则找空槽，
-// 再不行就新开一个（还没到上限的话）。
+// Pose editor send-to-studio target: overwrite an existing skeleton slot, otherwise find an empty slot, or open a new one if under the limit.
 function sendPoseToControlNet(image, name) {
   let index = S.controlnets.findIndex((slot) => slot.preprocessed);
   if (index < 0) index = S.controlnets.findIndex((slot) => !slot.image?.id);
@@ -1270,8 +1235,7 @@ function sendPoseToControlNet(image, name) {
   return applyControlNetPose(index, image, name);
 }
 
-// 手机相册给的图不一定带 MIME（有的文件名也很怪），按扩展名兜一下。
-// 服务端还会用 PIL 再验一次，这里猜错也不会把非图片放进去。
+// Mobile gallery images may lack MIME and have odd filenames so fall back by extension, and the server validates again with PIL so a wrong guess here cannot let non-images in.
 function guessImageType(file) {
   if ((file.type || "").startsWith("image/")) return file.type;
   const name = (file.name || "").toLowerCase();
@@ -1288,7 +1252,7 @@ async function pickControlNetFile(file, index, slots = S.controlnets, refresh = 
   if (!file) return;
   const type = guessImageType(file);
   if (!type) return toast("要选图片文件", "err");
-  // HEIC 是 iPhone / 部分安卓「高效存储」的默认格式，这台机器的 Pillow 解不开
+  // HEIC is the default high-efficiency format on iPhone and some Android devices, and Pillow on this machine cannot decode it.
   if (type === "image/heic" || type === "image/heif") {
     return toast("这张是 HEIC 格式，先在相册里转成 JPG 再选", "err");
   }
@@ -1299,7 +1263,7 @@ async function pickControlNetFile(file, index, slots = S.controlnets, refresh = 
     reader.onerror = () => reject(new Error("读文件失败"));
     reader.readAsDataURL(file);
   });
-  // 浏览器没认出类型时会写成 application/octet-stream，而服务端只收 data:image/*
+  // Browsers may label unknown files as application/octet-stream, but the server only accepts data:image/*.
   const payload = String(data).startsWith("data:image/")
     ? data
     : String(data).replace(/^data:[^,]*,/, `data:${type};base64,`);
@@ -1311,16 +1275,14 @@ async function pickControlNetFile(file, index, slots = S.controlnets, refresh = 
   const slot = slots[at];
   slot.on = true;
   slot.image = { id: res.id, url: res.url };
-  slot.preprocessed = false;      // 普通参考图：预处理器照常跑
+  slot.preprocessed = false;      // Regular reference images run the preprocessor as usual.
   slot.name = "";
   reconcileControlNetSlot(slot);
   refresh();
   toast(uiText("参考图已就绪（{size}）", {size: res.width + "×" + res.height}), "ok");
 }
 
-/* ---- 「用保存的姿势」：挑一个存好的骨架当参考图 --------------------------
-   安卓壳里没有姿势画布，但控制模块要有这一块。骨架的画法还在 pose.js
-   （SDPose.renderPosePng / drawPoseThumb），这里只负责列出来、挑一个、上传。 */
+/* Use saved pose to pick a stored skeleton as a reference; the Android shell has no pose canvas but still needs this control module, pose rendering stays in pose.js, and this part only lists, selects, and uploads. */
 
 function closePosePicker() {
   const modal = $("posePickModal");
@@ -1388,7 +1350,7 @@ async function usePoseAsControlNet(item) {
   }
 }
 
-// 给 pose.js 用的口子（姿势编辑器「发送到出图台」）
+// Hook for pose.js to send poses to the generation studio.
 window.SDControl = {
   sendPose: sendPoseToControlNet,
   current: currentControlNets,
@@ -1405,8 +1367,7 @@ async function loadResources(force = false) {
   renderLoras(res.loras);
   syncAllPromptTriggers();
   window.SDLoraCache?.prefetch(res.loras);
-  // 资源是异步扫的：如果 LoRA 库已经开着，得按新列表重画一次，
-  // 否则会停在「还没扫完时」那次空渲染上（实测踩过）
+  // Resources scan asynchronously, so if the LoRA library is already open it must redraw from the new list or it stays on the empty render from before scanning finished.
   if (!$("loraModal").hidden && !S.loraMode) renderLoraGrid();
   renderSizeChips();
   onModelChange();
@@ -1416,7 +1377,7 @@ async function loadResources(force = false) {
 
 function acceptResources(resources) {
   if (!resources) return false;
-  // 删除/下载后的新列表不能被先发后到的旧扫描响应覆盖。
+  // The new list after deletion or download must not be overwritten by a stale scan response that arrives later.
   if (Number(resources.revision || 0) < Number(S.resources?.revision || 0)) return false;
   S.resources = resources;
   if (Array.isArray(resources.upscalers)) {
@@ -1466,7 +1427,7 @@ function loraSourceLink(lora) {
 
 function renderLoras(loras) {
   S.lorasScanned = true;
-  // 用 base（去掉 epoch 后缀的基础名）保留状态：换版本时勾选、权重、选中的外观组都不丢
+  // Keep state by base (name without epoch suffix), so selections, weights, and selected appearance groups survive version changes.
   const prev = new Map((S.loras || []).map((l) => [l.base || l.name, l]));
   const weights = savedLoraWeights();
   const splitWeights = savedLoraSplitWeights();
@@ -1476,8 +1437,7 @@ function renderLoras(loras) {
     const variants = l.variants || [];
     const keep = old && variants.some((v) => v.name === old.name) ? old.name : l.name;
     const variant = variants.find((v) => v.name === keep) || {};
-    // 界面和触发词同步优先使用 blocks；重建列表时必须按同一套逻辑校验分块 ID。
-    // 若这里只读旧 outfits，block-N 会被误判为已失效并重置成 __base__。
+    // Prefer blocks for UI and trigger sync, validating block IDs the same way during rebuild, otherwise block-N would be wrongly invalidated and reset to __base__.
     const outfits = loraOutfits(l);
     const keepGroup = old?.group && outfits.some((o) => o.id === old.group)
       ? old.group : (outfits[0]?.id || "");
@@ -1571,12 +1531,10 @@ function setLoraSelected(lora, selected) {
 
 function drawLoras() {
   renderSelectedLoraStrip();
-  // 正在实装的排到最前面（其它保持原顺序）——生成时最常看的就是这几个。
-  // 只改显示顺序：data-i 仍然是 S.loras 里的真实下标，绑事件不会错位。
+  // Put recently installed entries first while keeping the original order of others, since these are watched most during generation; only display order changes while data-i stays the real index in S.loras so event binding stays correct.
   const order = S.loras.map((l, i) => ({ l, i }))
     .sort((a, b) => (b.l.active ? 1 : 0) - (a.l.active ? 1 : 0));
-  // 手机上默认只列「勾了 / 在用」的：LoRA 一多，整屏都是名字，下面的参数全被顶走。
-  // 挑 LoRA 走「选择 LoRA…」那个全屏弹窗，想看整份列表再点「展开全部」。
+  // On phones list only checked or in-use LoRAs by default to avoid a long name list pushing parameters off-screen; use the full-screen Choose LoRA dialog or Show all to see everything.
   const mobile = document.documentElement.classList.contains("mobile");
   const rows = mobile && !S.loraExpandAll
     ? order.filter(({ l }) => l.selected || l.active)
@@ -1641,12 +1599,9 @@ function drawLoras() {
   updateLoraBar();
 }
 
-/* ---------------------------------------------------------------- 触发词 */
+/* Trigger words. */
 
-// 服务端会把角色 LoRA 的触发词拆成：
-//   base_triggers = ["Izumi Hiyori"]（每套都要带的角色基础词）
-//   outfits       = [{id, token, label, tags, prompt}, ...]（互斥衣装，id 组内唯一）
-// 旧后端没有这两个字段时退回 groups，行为保持兼容。
+// The server splits character LoRA trigger words into base_triggers such as Izumi Hiyori, which every outfit needs, and outfits with id, token, label, tags, and prompt, where ids are unique within the group; old backends without these fields fall back to groups for compatibility.
 function loraGroups(l) {
   return (l && l.groups) || [];
 }
@@ -1670,7 +1625,7 @@ function blockLabel(number) {
 }
 
 function loraOutfits(l) {
-  // 新后端按作者原文生成 blocks，编号固定从 1 开始。这里不再推断衣装语义。
+  // The new backend generates blocks from author text with numbering fixed from 1; no outfit semantics are inferred here.
   const keepUserLabel = l?.group_source === "user"
     || l?.trigger_mode === "manual"
     || l?.trigger_mode === "structured";
@@ -1688,7 +1643,7 @@ function loraOutfits(l) {
       order: index + 1,
     }));
   }
-  // 旧后端兼容：继续读取原 outfits；没有时由 selectedTriggerTags 走旧兜底。
+  // Keep reading legacy outfits for older backends and fall back to selectedTriggerTags when absent.
   let version = 0;
   return (Array.isArray(l?.outfits) ? l.outfits : []).map((outfit) => {
     const isBase = outfit.is_base || outfit.id === "__base__";
@@ -1704,8 +1659,7 @@ function loraOutfits(l) {
   });
 }
 
-// 手工分组文本格式：[组名] 单独一行，下面接着写这组的提示词（可多行，逗号分隔）。
-// 只做格式解析；空名 / 空组 / 重名交给后端再校验一次，失败就不覆盖旧数据。
+// Manual group text format has a group name on its own line followed by the group prompt lines separated by commas; only parse the format, while the backend validates empty names, empty groups, and duplicates before overwriting old data.
 function parseManualGroupsText(text) {
   const groups = [];
   let cur = null;
@@ -1738,8 +1692,7 @@ function manualGroupsText(l) {
 }
 
 
-// 当前选中的那套衣装。新选择默认第0套；旧图已记录的衣装 ID 保持；同时把 id 写回 S 里，
-// 这样 activeLoras() 存进图库和「复用参数」都能拿到同一个值。
+// Currently selected outfit, defaulting to index 0 for new choices while preserving stored outfit IDs; write the ID back to S so activeLoras and reuse parameters see the same value.
 function selectedOutfit(l) {
   const outfits = loraOutfits(l);
   let hit = outfits.find((o) => o.id === l.group);
@@ -1750,8 +1703,7 @@ function selectedOutfit(l) {
   return hit;
 }
 
-// 写进提示词的触发词 = 角色基础词 + **当前这一套**衣装。
-// 绝不再把 l.triggers 整份塞进去：那正是 hiyori / kano 多套衣装串味的根因。
+// Prompt trigger words equal character base words plus the current outfit only, never the whole l.triggers collection, which was the root cause of hiyori and kano outfit bleed.
 function cleanTriggerTag(tag) {
   return String(tag || "").replace(/\s+/g, " ").trim();
 }
@@ -1763,14 +1715,13 @@ function selectedTriggerTags(l) {
     const tags = [...fixed, ...((block && block.tags) || [])];
     return [...new Set(tags.map(cleanTriggerTag).filter(Boolean))];
   }
-  // 原始触发词（不分组）和旧的 ungrouped 都整份写入，绝不硬拆成组。
+  // Write raw ungrouped trigger words and the old ungrouped list as a whole, and never force them into groups.
   if (l?.group_status === "ungrouped" || l?.group_status === "raw") {
     return [...new Set((l.triggers || []).map(cleanTriggerTag).filter(Boolean))];
   }
   const base = loraBaseTags(l);
   const outfits = loraOutfits(l);
-  // 旧后端（还没有 base_triggers / outfits）：维持 1.1.6 的整份写入，
-  // 至少不会只写第一组导致角色词丢失；重启到 1.1.7 后自动走新分流。
+  // Old backend (no base_triggers or outfits) keeps the 1.1.6 whole-write behavior so character words are not lost to only the first group; after restarting to 1.1.7 it automatically uses the new split.
   if (!Array.isArray(l?.outfits) && !l?.base_triggers) {
     return (l.triggers || []).map(cleanTriggerTag).filter(Boolean);
   }
@@ -1779,7 +1730,7 @@ function selectedTriggerTags(l) {
   return [...new Set(tags.map(cleanTriggerTag).filter(Boolean))];
 }
 
-// 分组来源 / 置信状态：不把标签识别说成作者命名，也不把待确认的原始行藏起来。
+// Track grouping source and confidence so inferred tags are not called author-named and pending raw lines stay visible.
 function loraGroupNote(l) {
   if (Array.isArray(l?.blocks)) {
     const current = selectedOutfit(l);
@@ -1811,7 +1762,7 @@ function loraGroupNote(l) {
   return warnings.length ? String(warnings[0]) : "";
 }
 
-// 卡片 / 列表上的摘要：不再把几十个衣装词全部铺开，改成「基础词 + N 套衣装」。
+// Card and list summary shows base words plus N outfits instead of expanding dozens of outfit words.
 function loraTriggerSummary(l) {
   if (Array.isArray(l?.blocks)) {
     const fixed = loraBaseTags(l);
@@ -1838,14 +1789,11 @@ function loraTriggerSummary(l) {
   return parts.join("；");
 }
 
-// 全部 LoRA 的所有标签：同步时先把这些从提示词里摘掉，再写当前选中的那套。
-// 必须按逗号拆开算 —— 一条触发词本身可能是「fubuki_base, white blouse, ...」这样的整句，
-// 拿整句去跟拆好的单个标签比对永远匹配不上，旧的摘不掉、只会一遍遍往下堆。
+// All tags across LoRAs: remove these from the prompt before writing the selected outfit, splitting by comma because one trigger line may itself be a comma-separated sentence and whole-string comparisons would fail and cause repeated buildup.
 function managedTriggerTags() {
   const managed = new Set();
   S.loras.forEach((l) => {
-    // 基础词 + 当前 outfits 必须算受管，否则服务器只给 outfits、groups 为空时
-    // 切衣装会摘不掉旧词；groups / triggers 继续兜底旧后端。
+    // Base words plus current outfits must count as managed, otherwise when the server gives only outfits with empty groups, switching outfits cannot remove old words; groups and triggers remain fallback for old backends.
     loraBaseTags(l).forEach((t) => managed.add(String(t).trim()));
     ((l && l.base_triggers_auto) || []).forEach((t) => managed.add(String(t).trim()));
     loraOutfits(l).forEach((g) => (g.tags || []).forEach((t) => managed.add(String(t).trim())));
@@ -1863,8 +1811,7 @@ function managedTriggerTags() {
 }
 
 
-// 自定义预设权重：每个 LoRA 记住你上次调的值，下次（含重开页面、换版本）直接用它。
-// 没记过就还是 0.8。
+// Custom preset weight remembers the last value per LoRA for the next time, including page reopen and version switch, and defaults to 0.8 when unset.
 function savedLoraWeights() {
   try {
     return JSON.parse(localStorage.getItem("loraWeights") || "{}") || {};
@@ -1879,10 +1826,10 @@ function rememberLoraWeight(base, weight) {
   map[base] = weight;
   try {
     localStorage.setItem("loraWeights", JSON.stringify(map));
-  } catch { /* 存不上不影响本次使用 */ }
+  } catch { /* If saving fails, do not affect current use. */ }
 }
 
-// LoRA 库的「训练分类」筛选也记在 localStorage 里：下次点开还是上次那一类
+// Persist the LoRA library training category filter in localStorage so the last choice remains on reopen.
 function loraWeightValue(lora, key) {
   return key === "weight" ? (lora.unet_weight ?? lora.weight) : (lora[key] ?? lora.weight);
 }
@@ -1985,7 +1932,7 @@ function savedLoraSplitWeights() {
 function rememberLoraSplitWeights(lora) {
   const map = savedLoraSplitWeights();
   map[lora.base || lora.name] = {te_weight: lora.te_weight ?? null, unet_weight: lora.unet_weight ?? null};
-  try { localStorage.setItem("loraSplitWeights", JSON.stringify(map)); } catch { /* 本次仍生效 */ }
+  try { localStorage.setItem("loraSplitWeights", JSON.stringify(map)); } catch { /* Still active for this run. */ }
 }
 
 function savedLoraClass() {
@@ -2001,13 +1948,10 @@ function savedLoraClass() {
 function rememberLoraClass(value) {
   try {
     localStorage.setItem("loraClass", value || "");
-  } catch { /* 存不上不影响本次使用 */ }
+  } catch { /* Failure to save does not affect this use. */ }
 }
 
-// 按「已经实装」的 LoRA 重算提示词里的触发词：每个 LoRA 只写它当前选中的那一组。
-// 勾选阶段不调用它。
-// 把当前实装 LoRA 的触发词同步进提示词框。target 省略 = 生成页那个框；
-// "i2iPrompt" = 图生图的框（2026-10-01：图生图里选 LoRA 也该带触发词）。
+// Recompute prompt triggers from installed LoRAs so each LoRA writes only its currently selected group and do not call it during checking, then sync installed LoRA triggers into the prompt box where an omitted target means the generation page box and i2iPrompt means the img2img box, since img2img LoRA selection should carry triggers too.
 function splitPromptParts(text) {
   return splitNegativeTerms(text);
 }
@@ -2016,7 +1960,7 @@ function promptTermKey(text) {
   return promptTermBase(text).toLowerCase();
 }
 
-// 只剥完整的强调外壳；转义括号与 tag 内部括号仍是原词的一部分。
+// Strip only complete emphasis wrappers; escaped parentheses and parentheses inside a tag remain part of the original word.
 function promptTermGroup(text) {
   const value = String(text || "").trim(), stack = [];
   const open = value[0], close = open === "(" ? ")" : open === "[" ? "]" : "";
@@ -2035,7 +1979,7 @@ function promptTermGroup(text) {
     const weight = body.match(/(:\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*)$/);
     if (weight) { suffix = weight[1]; body = body.slice(0, -suffix.length); }
   }
-  // [a:b:0.5] / [a|b] 是调度/交替语法，不当成可拆的强调组。
+  // [a:b:0.5] and [a|b] are scheduling or alternation syntax, not splittable emphasis groups.
   let depth = 0;
   for (let i = 0; i < body.length; i++) {
     const c = body[i];
@@ -2053,7 +1997,7 @@ function promptTermBase(text) {
   return value;
 }
 
-// 字面圆括号的转义变化只影响触发词匹配，保留提示词中的原始写法。
+// Escaping changes for literal parentheses affect only trigger matching while preserving original prompt text.
 function promptTriggerKey(text) {
   return promptTermKey(text).replace(/\\([()])/g, "$1");
 }
@@ -2065,7 +2009,7 @@ function promptTriggerLeaves(text) {
   });
 }
 
-// 按归属次数撤回叶子 tag，重建仍有内容的原强调组，保留组权重。
+// Withdraw leaf tags by ownership count, rebuild original emphasis groups that still have content, and keep group weights.
 function removePromptTriggerParts(text, counts) {
   return splitPromptParts(text).flatMap((term) => {
     const group = promptTermGroup(term);
@@ -2117,8 +2061,7 @@ function markSentence(text, isSentence = true) {
   });
 }
 
-// 把历史图里已经存在的系统触发词登记成 auto，切衣装时只移除这些；
-// 用户后来自己写进去的词不在登记表里，不会被顺手删掉。
+// Register existing system triggers in history images as auto so outfit switches remove only those, leaving user-written terms untouched.
 function adoptAutoTriggers(target, prompt, editor) {
   const key = target === "i2iPrompt" ? "i2iPrompt"
     : target === "rpPrompt" ? "rpPrompt" : "prompt";
@@ -2131,8 +2074,7 @@ function adoptAutoTriggers(target, prompt, editor) {
   }
   S.loras.filter((l) => l.active).forEach((l) => {
     selectedTriggerTags(l).flatMap(promptTriggerLeaves).forEach((t) => wanted.add(promptTriggerKey(t)));
-    // 旧记录可能已换衣装ID却仍带上一套词。只采纳完整匹配的一套，
-    // 或含专用触发token的一套；不按零散衣服词猜测用户手写内容。
+    // Old records may have a new outfit ID while still carrying previous outfit words, so accept only a fully matching set or one containing a dedicated trigger token and never guess user-written content from scattered clothing words.
     loraOutfits(l).filter((o) => !o.is_base).forEach((o) => {
       const tags = (o.tags || []).flatMap(promptTriggerLeaves);
       const token = String(o.token || "");
@@ -2150,9 +2092,9 @@ function syncPromptTriggers(target) {
     : target === "rpPrompt" ? "rpPrompt" : "prompt";
   const box = key === "i2iPrompt" ? $("i2iPrompt")
     : key === "rpPrompt" ? $("rpPrompt") : $("prompt");
-  if (!box) return;                    // 老页面 + 新脚本时不硬报错
+  if (!box) return;                    // Do not hard-error when an old page meets a new script.
 
-  // 只摘掉上一次确实由本函数写入的词（按次数移除），用户手写词保留原位。
+  // Remove only words actually written by this function last time (by count), preserving user-typed words in place.
   const previous = new Map();
   (S.autoTriggers[key] || []).flatMap(promptTriggerLeaves).forEach((term) => {
     const norm = promptTriggerKey(term);
@@ -2170,17 +2112,15 @@ function syncPromptTriggers(target) {
   const existing = new Set(rest.flatMap(promptTriggerLeaves).map(promptTriggerKey));
   const inserted = [];
   wanted.forEach((term) => {
-    // 用户框里本来就有同形词：当成用户内容保留，不重复写，也不登记为 auto。
+    // Keep same-form terms already in the user box as user content without duplicating or registering them as auto.
     const missing = removePromptTriggerParts(term, new Map([...existing].map((key) => [key, 1])));
     inserted.push(...missing);
     missing.flatMap(promptTriggerLeaves).forEach((part) => existing.add(promptTriggerKey(part)));
   });
   box.value = [...rest, ...inserted].join(", ");
-  // 触发词源数据可能把一个括号组拆成多个逗号片段。必须按“最终写进提示词的
-  // 连续文本”重新解析来源，否则下次会拿半截键去删整段，造成每点一次叠一份。
+  // Trigger-word source data may split one bracket group into several comma fragments, so re-parse sources by the final contiguous prompt text to avoid deleting a whole span with a half key and duplicating a layer on each click.
   S.autoTriggers[key] = promptTriggerLeaves(inserted.join(", "));
-  // 触发词先追加到末尾，再交给统一排序：触发词 → 自定义 → 词库词；
-  // 手写的词（比如质量前缀）留在原位不动。规则见 sortPromptTerms()。
+  // Append triggers to the end then apply unified ordering of trigger, custom, and lexicon terms while leaving manually written terms such as quality prefixes in place; see sortPromptTerms().
   sortPromptTerms(box);
   renderPromptProvenance(key);
 }
@@ -2193,7 +2133,7 @@ function updateLoraBar() {
   const sel = S.loras.filter((l) => l.selected).length;
   const act = S.loras.filter((l) => l.active).length;
   const need = S.loras.filter((l) => l.selected && !l.in_webui).length;
-  // 代次不同的 LoRA 在按生成之前就该提醒：A1111 不会报错，只会少套一半权重
+  // Warn before Generate when LoRAs have different generations because A1111 does not error and only applies half the weights.
   const cur = $("model").value ? lineageOf($("model").value) : "";
   const clash = cur
     ? S.loras.filter((l) => l.active
@@ -2215,31 +2155,26 @@ function updateLoraBar() {
       + `当前底模 ${$("model").value} 和它们不是同一代：A1111 只会套上一部分权重，`
       + `触发词也会失效（控制台不报错）。换成同代的底模或 LoRA。`
     : "";
-  // 手机上的「展开全部 / 收起」：没 LoRA 可展开就别占那一行
+  // Mobile Expand All and Collapse: omit the row when there is no LoRA to expand.
   const toggle = $("btnLoraToggle");
   if (toggle) {
     toggle.hidden = !document.documentElement.classList.contains("mobile") || !S.loras.length;
     toggle.textContent = S.loraExpandAll ? "收起列表" : `展开全部（${S.loras.length} 个）`;
   }
-  // 图生图面板里那行「会带上哪些 LoRA」跟着一起刷新（两边共用同一份 S.loras）
-  // 局部重绘面板同理（2026-10-03 加的）
+  // Refresh the img2img panel which-LoRA-will-be-attached line too since both share S.loras; the same applies to the inpaint panel added 2026-10-03.
   if (window.SDRepaint && SDRepaint.refreshLoras) SDRepaint.refreshLoras();
-  // 图生图那个提示词框也要同步触发词：LoRA 状态一变，两个框都更新
+  // Sync trigger tags to the img2img prompt box too so both boxes update when LoRA state changes.
   syncPromptTriggers("i2iPrompt");
   syncPromptTriggers("rpPrompt");
 }
 
-/* ---------------------------------------------------------------- LoRA 库（卡片预览） */
+/* LoRA library with card previews. */
 
-/* 训练分类：后端读 safetensors 的键名判出来 —— lora_unet_* 是主生成模型
-   （SDXL 的 UNet、Anima 的 DiT），lora_te1_* / lora_te_* 是文本编码器
-   （提示词理解那半），两半都有就是“主模型+TE”。
-   认不出来的（LyCORIS / 老格式）归「未识别」；老后端没有 train_target 字段时也走这一档，
-   免得整个库看着像「全都没有分类」。 */
+/* Training category is inferred by the backend from safetensors keys: lora_unet_* means the main generator, lora_te1_* or lora_te_* means text encoder, both means main plus TE, and unrecognized formats or missing train_target fall into Unknown. */
 const LORA_TRAIN_LABELS = {
   unet: "UNet", dit: "DiT", both: "UNet+TE", dit_both: "DiT+TE", none: "未识别"
 };
-// 搜索框里输 unet / te 也要能搜到（分类名本身就是英文缩写，中文标签不参与匹配）
+// Typing unet or te in the search box must find them because category names are English abbreviations and Chinese labels do not participate in matching.
 const LORA_TRAIN_WORDS = {
   unet: "unet sdxl", dit: "dit anima",
   both: "unet te both sdxl", dit_both: "dit te both anima", none: ""
@@ -2269,10 +2204,7 @@ function loraTrainClass(l) {
   return "none";
 }
 
-// 一张卡片命不命中当前的「搜索词 + 分类」。收藏是跨训练层的独立分类；
-// 搜索同时认名字、触发词和训练分类缩写
-//（输 unet / te 能把那一类挑出来），query 传进来时已经是小写。
-// 下载标题、实际文件名和同组快照都可搜索，保留原有触发词精确子串匹配。
+// A card matches when it meets the current search term and category; favorites are an independent cross-training-layer category, search recognizes names, trigger words, and training category abbreviations such as unet or te, query is already lowercase, and download titles, actual filenames, and same-group snapshots are searchable while exact substring matching on triggers is preserved.
 function matchesLoraTitle(l, query) {
   const compact = s => String(s || "").normalize("NFKC").toLowerCase().replace(/[\s_().-]+/g, "");
   const key = compact(query);
@@ -2291,7 +2223,7 @@ function loraMatchesFilter(l, query, cls) {
   return haystack.toLowerCase().includes(query) || matchesLoraTitle(l, query);
 }
 
-// 分类按钮上的数字 + 高亮：列表一变就重画一次（LoRA 是异步扫出来的）
+// Category button counts and highlight redraw whenever the list changes, since LoRA is scanned asynchronously.
 function renderLoraFilters() {
   const counts = {
     "": S.loras.length, favorite: 0, unet: 0, dit: 0,
@@ -2340,8 +2272,7 @@ function closeLoraLibraryPage() {
   if (!modal.classList.contains("lora-page-mode")) return;
   resetOnlineSearch();
   resetLoraScroll();
-  // 主页已经滑出。先在禁用弹窗过渡的页面模式下提交隐藏状态，
-  // 再移除模式类，否则 WebView 会从屏幕原位再播放一次弹窗退出。
+  // After the home page has slid out, submit hidden state under a transition-disabled page mode before removing the mode class so WebView does not replay the modal exit.
   modal.hidden = true;
   void modal.offsetWidth;
   modal.classList.remove("lora-page-mode");
@@ -2413,8 +2344,7 @@ function openLoraGallery() {
   $("loraModal").classList.remove("lora-page-mode");
   $("btnOnlineToggle").hidden = true;
   armModalHistory();
-  // 每次打开都回到本地模式：上次如果停在在线搜索，搜索条还开着，
-  // 在线搜索现在只从外部 LoRA 页面进入；生成页里的选择器只负责本地实装。
+  // Always return to local mode on open because online search is now entered only from the external LoRA page and the generator selector handles local installed LoRAs; the previous online search bar stays closed.
   $("loraOnlineBar").hidden = true;
   setLoraMode(false);
   S.loraClass = savedLoraClass();
@@ -2423,7 +2353,7 @@ function openLoraGallery() {
   $("loraSearch").focus();
 }
 
-// 本地模式和在线模式的操作按钮互换：在线时「确认使用」没有意义（那是实装本地 LoRA 的）
+// Local and online modes swap action buttons; Confirm Use has no meaning online because it installs a local LoRA.
 function setLoraMode(online) {
   closeLoraInfo();
   if (!online && S.loraMode) resetOnlineSearch();
@@ -2437,7 +2367,7 @@ function setLoraMode(online) {
   $("loraModal").classList.toggle("online-mode", online);
   $("loraSearch").hidden = online;
   if ($("loraFilterDetails")) $("loraFilterDetails").hidden = online;
-  $("loraFilters").hidden = online;          // 分类筛的是本地库，在线结果没有这个字段
+  $("loraFilters").hidden = online;          // Category filters the local library while online results lack this field.
   $("loraGrid").dataset.mode = online ? "online" : "local";
   if (changed) resetLoraScroll();
   $("loraGridCount").textContent = "";
@@ -2614,7 +2544,7 @@ function localLoraCardHtml(l, i) {
           o.id === l.group ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}</select>`
     : "";
   const state = l.active ? "使用中" : (l.in_webui ? "已导入" : "需同步");
-  // 字母垫底 + 图片盖在上面：图没加载出来（或加载失败自动移除）时还能看出是哪个
+  // Put letters underneath and the image on top so the item remains identifiable when the image fails to load or is removed after failure.
   const letter = escapeHtml((l.base || l.name || "?").slice(0, 1).toUpperCase());
   const coverUrl = loraThumbnailUrl(l);
   const thumb = `${letter}${coverUrl
@@ -2624,7 +2554,7 @@ function localLoraCardHtml(l, i) {
     ? ` <span class="badge-fam ${familyMark(fam)}">${
       escapeHtml(familyText(fam, l.base_model))}</span>`
     : "";
-  // 训练分类徽标：认不出来的不写，免得整页都是「未识别」
+  // Training category badges: omit unknown categories so the page is not full of unidentified items.
   const trainCls = loraTrainClass(l);
   const trainBadge = trainCls === "none"
     ? ""
@@ -2637,7 +2567,7 @@ function localLoraCardHtml(l, i) {
       ${loraSourceLink(l)}
       <button class="ghost small danger" data-loradel="${i}" title="删掉这个 LoRA 的文件（要二次确认）">删除</button>
     </div>`;
-  // 摘要只显示基础固定输入和作者分块数量。
+  // Summary shows only fixed base inputs and the author block count.
   const trigText = loraTriggerSummary(l);
   const expanded = S.trigExpanded.has(l.base || l.name);
   const trigLine = trigText
@@ -2669,17 +2599,17 @@ function searchEmptyHtml() {
 }
 
 function renderLoraGrid(resetScroll = false) {
-  // 资源扫描或下载完成也会触发重画；在线模式的网格只能由在线搜索负责。
+  // Resource scans and completed downloads also trigger a redraw, while the online grid is owned only by online search.
   if (S.loraMode) return;
   const scroll = resetScroll ? 0 : $("loraGrid").scrollTop;
-  // 分类按钮上的数字和高亮跟着列表走：删完 LoRA、改完触发词重画时也不会停在旧数字上
+  // Category button counts and highlights follow the list after deletions and trigger redraws so they never show stale numbers.
   renderLoraFilters();
   const q = $("loraSearch").value.trim().toLowerCase();
   const cls = S.loraClass || "";
   const pairs = S.loras
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => loraMatchesFilter(l, q, cls));
-  // 保留用户筛选，命中项被隐藏时展开分类，方便切回全部。
+  // Keep user filters and expand categories when matched items are hidden so switching back to all is easy.
   if (q && cls && !pairs.length && S.loras.some(l => loraMatchesFilter(l, q, ""))) {
     $("loraFilterDetails").open = true;
   }
@@ -2732,7 +2662,7 @@ function bindLocalLoraCards(root) {
       pick.setAttribute("aria-pressed", String(lora.selected));
     };
     card.addEventListener("click", (e) => {
-      // 点下拉、按钮不算勾选
+      // Clicking dropdowns and buttons does not count as checking.
       if (e.target.closest("input, label, select, button, a, details")) return;
       if (root.id === "loraInfoContent") return;
       if (document.documentElement.classList.contains("mobile")) return openLoraInfo(i);
@@ -2772,17 +2702,17 @@ function bindLocalLoraCards(root) {
       if (!key) return;
       if (S.trigExpanded.has(key)) S.trigExpanded.delete(key);
       else S.trigExpanded.add(key);
-      renderLoraGrid();          // 只重画卡片网格，展开状态在 S 里
+      renderLoraGrid();          // Only redraw the card grid; expanded state lives in S.
     });
   });
-  // 「展开全部」只在真被折掉时才留：文字本来没超过 4 行的卡，点了也看不出变化
+  // Show Expand All only when text is actually clamped, since cards under four lines show no change when expanded.
   root.querySelectorAll(".lora-card:not(.expanded) [data-trigtoggle]").forEach((btn) => {
     const trig = btn.closest(".lora-card")?.querySelector(".lc-trig");
     if (trig && trig.scrollHeight <= trig.clientHeight + 1) btn.remove();
   });
 }
 
-/* ---------------------------------------------------------------- 触发词编辑 */
+/* Trigger-word editing. */
 
 let trigGroupSerial = 0;
 let trigSaving = false;
@@ -2990,12 +2920,12 @@ async function saveTriggers(payload, {backgroundRefresh = false} = {}) {
       const fresh = await api("/api/resources?force=1");
       if (acceptResources(fresh)) {
         renderLoras(fresh.loras || []);
-        // 仅替换自动添加的提示词，保留同名手写词。
+        // Replace only automatically added prompt terms and preserve manually written terms with the same name.
         syncAllPromptTriggers();
         renderLoraGrid();
       }
     } catch (error) {
-      console.warn("触发词已保存，但刷新 LoRA 资源失败：", error);
+      console.warn("Trigger words saved but LoRA refresh failed:", error);
     }
   };
   if (backgroundRefresh) {
@@ -3031,10 +2961,9 @@ async function resetTriggerEditor() {
   }
 }
 
-/* ---------------------------------------------------------------- 删除已装的 LoRA */
+/* Deleting installed LoRAs. */
 
-// 分两步：先让服务端列出「到底会删哪些文件」（含各 epoch 快照 + A1111 目录里的那份），
-// 用户勾确认后才真删 —— 这是个不可逆操作，值得多一步。
+// Two steps: first have the server list exactly which files will be deleted, including epoch snapshots and the copy in the A1111 directory, then delete only after the user checks and confirms, because this irreversible operation deserves an extra step.
 async function openDeleteLora(index) {
   const lora = S.loras[index];
   if (!lora) return;
@@ -3118,7 +3047,7 @@ async function confirmDeleteLora() {
     const fresh = res.resources || await api("/api/resources?force=1");
     applyAfterDelete(fresh, cleanDelete ? base : "");
   } catch (err) {
-    // 网络抖动或超时时，服务端可能已经完成删除；主动强刷一次资源核对状态，避免前端残留已删条目。
+    // On network jitter or timeout, the server may already have completed deletion; force a resource refresh to reconcile state and avoid stale deleted entries in the UI.
     try {
       const fresh = await api("/api/resources?force=1", {signal: AbortSignal.timeout?.(12000)});
       if (!Array.isArray(fresh?.loras)) throw err;
@@ -3131,7 +3060,7 @@ async function confirmDeleteLora() {
         toast(uiText("已删除 {name}", { name: base }), "ok");
         return;
       }
-    } catch { /* 继续提示原始错误 */ }
+    } catch { /* Continue surfacing the original error. */ }
     toast(uiError(err), "err");
   } finally {
     btn.disabled = !$("delLoraConfirm")?.checked;
@@ -3139,10 +3068,9 @@ async function confirmDeleteLora() {
   }
 }
 
-/* ---------------------------------------------------------------- LoRA 封面（自己挑图） */
+/* LoRA covers with custom image selection. */
 
-// 封面是「一次性指定」的：挑一张图 → 服务端缩成 512 存副本。
-// 不指定就一直空着，出多少新图都不会自动换封面。
+// Cover is one-time: choosing an image makes the server save a 512-pixel copy, and otherwise it stays empty even as new images are generated.
 function openCoverPicker(index) {
   const lora = S.loras[index];
   if (!lora) return;
@@ -3177,7 +3105,7 @@ async function loadCoverChoices(more = false) {
     const items = res.items || [];
     coverChoices.offset += items.length;
     coverChoices.total = res.total ?? coverChoices.offset;
-    // 用过这个 LoRA 的图排前面 —— 大概率你就想从这些里挑
+    // Put images that used this LoRA first because those are likely the ones to pick.
     const needle = `${lora.base || ""} ${lora.name || ""}`.trim().toLowerCase();
     const used = (item) => (needle && `${item.loras || ""} ${item.prompt || ""}`
       .toLowerCase().includes(lora.base || lora.name)) ? 1 : 0;
@@ -3213,7 +3141,7 @@ async function setCover(imageId) {
     if (!res.ok) return toast(uiError(res), "err");
     lora.cover = true;
     lora.cover_source = "user";
-    lora.cover_ver = res.mtime || Date.now();   // 换了图就换地址，否则浏览器还是显示旧封面
+    lora.cover_ver = res.mtime || Date.now();   // Change the URL whenever the image changes, otherwise the browser keeps showing the old cover.
     renderLoraGrid();
     toast(uiText("封面已设为图库 {id}", {id: "#" + imageId}), "ok");
   } catch (err) {
@@ -3230,7 +3158,7 @@ async function clearCover(index) {
       method: "POST", body: JSON.stringify({ name, clear: true }),
     });
     if (!res.ok) return toast(uiError(res), "err");
-    // .preview.png 是磁盘上别人的文件，清不掉也不该清，所以清完可能还剩它
+    // .preview.png is someone else file on disk and neither can nor should be removed, so it may remain after cleanup.
     const keepPreview = lora.cover_source === "preview";
     lora.cover = keepPreview;
     lora.cover_source = keepPreview ? "preview" : "";
@@ -3243,8 +3171,7 @@ async function clearCover(index) {
   }
 }
 
-// 切衣装：同一个 LoRA 只保留一套。先让 syncPromptTriggers 把所有受管旧词摘掉，
-// 再写入「角色基础词 + 新衣装」，所以上一套的 school uniform / bikini 不会残留。
+// Switching outfits keeps one set per LoRA by removing all managed old tags via syncPromptTriggers before writing the character base plus new outfit.
 function setLoraOutfit(index, id) {
   const lora = S.loras[index];
   if (!lora) return;
@@ -3256,7 +3183,7 @@ function setLoraOutfit(index, id) {
   if (!$("loraModal").hidden) renderLoraGrid();
 }
 
-// 换 epoch 版本。抽出来是因为左侧列表和卡片网格都要用同一套逻辑。
+// Switch the epoch version; extracted so the left list and card grid share the same logic.
 function setLoraVariant(index, name) {
   const lora = S.loras[index];
   if (!lora) return;
@@ -3275,7 +3202,7 @@ function setLoraVariant(index, name) {
   updateLoraBar();
 }
 
-/* ---------------------------------------------------------------- 在线搜索（Civitai） */
+/* Online search (Civitai). */
 
 function toggleOnlineBar() {
   const bar = $("loraOnlineBar");
@@ -3300,7 +3227,7 @@ function toggleOnlineBar() {
   }
 }
 
-// 搜索条上的说明：把来源、当前底模和它的代次写清楚，用户才知道卡片上的徽标是在跟谁比
+// The search bar note must state source, current base model, and its generation so users know what the card badges compare against.
 function updateOnlineHint() {
   const fields = [$("onlineSource")?.value || "civitai.com"];
   if ($("onlineBase")?.value) fields.push($("onlineBase").value);
@@ -3335,7 +3262,7 @@ function scheduleOnlineAutoFill() {
     const grid = $("loraGrid");
     if (!S.loraMode || S.onlineRetry || !S.onlineCursor || S.onlineLoadingMore || !grid
         || $("loraModal").hidden || grid.offsetParent === null) return;
-    // 结果不足一屏时继续补；用户滑到接近底部时也自动接下一页。
+    // Keep loading when results fill less than one screen and load the next page automatically when the user scrolls near the bottom.
     if (grid.scrollHeight <= grid.clientHeight + 180 || onlineAtLoadThreshold()) {
       loadMoreOnline();
     }
@@ -3492,7 +3419,7 @@ function applyOnlineTargetResult(key, info, item = null) {
 }
 
 function pumpOnlineTargetQueue() {
-  // 正在下载模型/LoRA 时暂停后台头探测，避免抢占 Civitai 下载限流配额。
+  // Pause background header probing while downloading models or LoRA to avoid consuming Civitai download rate-limit quota.
   if ((S.downloads || []).some((d) => ["running", "starting", "cancelling", "downloading", "queued"].includes(d.status))) return;
   while (onlineTargetRunning < 1 && onlineTargetQueue.length) {
     const {key, item} = onlineTargetQueue.shift();
@@ -3550,8 +3477,7 @@ function mountOnlineTargetChecks(grid, options = {}) {
     }
     label.textContent = uiText("训练组件 · 检查中");
   }
-  // 首屏前两张通常立即可见；直接排队，避免部分 WebView 对嵌套滚动区
-  // 的 IntersectionObserver 延迟到用户碰触后才触发。
+  // Queue the first two visible cards directly to avoid some WebViews delaying IntersectionObserver in nested scrollers until touch.
   cards.slice(0, append ? 2 : 4).forEach((card) => {
     const item = S.onlineItems[Number(card.dataset.i)];
     if (item && card.querySelector("[data-online-target-key]")) ensureOnlineTarget(item);
@@ -3647,7 +3573,7 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
       img.src = img.dataset.onlineCover;
     }));
   }
-  // 轻微延后头探测，让首屏封面优先抢占浏览器 HTTP/1.1 并发连接槽位。
+  // Delay header probing slightly so first-screen covers get priority for browser HTTP/1.1 connection slots.
   clearTimeout(S.onlineTargetTimer);
   S.onlineTargetTimer = setTimeout(() => {
     if (grid.dataset.mode === "online") mountOnlineTargetChecks(grid, {append: !reset, cards: cardNodes});
@@ -3701,8 +3627,7 @@ async function downloadPicked() {
           version_id: item.version_id,
           kind: item.type, name: item.name, base: item.base,
           trained_words: item.trained_words, page: item.page, query: S.onlineQuery,
-          // 2026-10-17：预览列表不截断 trained_words，但真正的持久化源是
-          // 服务端按 version_id 再取的完整版本元数据；这里把 description 也带上作兜底。
+          // Preview lists do not truncate trained_words since 2026-10-17, but the persistent source is the full version metadata fetched by version_id, with description included as fallback.
           description: item.version_description || "",
           model_description: item.model_description || "",
           model_id: item.model_id, version_name: item.version_name,
@@ -3717,7 +3642,7 @@ async function downloadPicked() {
     }
     await new Promise((r) => setTimeout(r, 400));
   }
-  // 别再说"已加入队列"了 —— 明明一个都没成的时候也这么说，看着像成功了
+  // Stop saying queued when nothing succeeded because it looked like success.
   if (ok) toast(`已开始下载 ${ok} 个`, "ok");
   S.onlinePicked.clear();
   $("loraGrid").querySelectorAll(".online-card.picked").forEach((c) => c.classList.remove("picked"));
@@ -3769,8 +3694,7 @@ function stopDownloadPolling() {
   S.dlTimer = null;
 }
 
-// 常驻在左侧面板的下载进度：关掉弹窗也看得见在不在下、下到哪了
-// 装完之后不留着：给 6 秒确认时间，然后自己从面板上消失（也可以点 ✕ 立刻去掉）
+// Persistent download progress on the left panel remains visible even when the dialog is closed, showing whether download is active and how far it has gone; after installation it stays for 6 seconds to confirm and then disappears, or the user can click the close button immediately.
 const DL_DONE_VISIBLE_S = 6;
 
 function downloadErrorText(message) {
@@ -3811,8 +3735,7 @@ function renderDownloadList(list, box = $("loraDownloads"), history = false) {
     } else {
       meta = "✗ 失败";
     }
-    // 跑着的给「取消」，失败/取消的给「重试」——
-    // 以前只有在线结果卡片上能重试，弹窗一关就没入口了
+    // Running tasks show Cancel and failed or canceled tasks show Retry; previously only online result cards offered retry and closing the dialog removed that entry point.
     const action = running
       ? `<button class="ghost small" data-dlcancel="${d.id}">取消</button>`
       : ((d.status === "failed" || d.status === "cancelled" || (d.status === "done" && d.output_status !== "available"))
@@ -3871,7 +3794,7 @@ async function cancelDownload(id) {
   try {
     const res = await api("/api/online/download/cancel", { method: "POST", body: JSON.stringify({ id }) });
     toast(res.ok ? uiText("已发送取消，正在收尾") : downloadErrorText(res.error), res.ok ? "" : "err");
-    startDownloadPolling();          // 取消后还要轮询到 worker 真正停下来
+    startDownloadPolling();          // After cancellation keep polling until the worker actually stops.
   } catch (err) {
     toast(uiError(err), "err");
   }
@@ -3919,8 +3842,7 @@ async function pollDownloads() {
     renderDownloadList(list);
     const centerOpen = $("downloadCenter")?.open;
     if (centerOpen) renderDownloadList(list, $("downloadCenterList"), true);
-    // 还在跑的、加上刚装完（还在 6 秒展示窗口里）的，都要继续轮询 ——
-    // 不然装完那条会一直挂在面板上没人把它撤下去
+    // Keep polling running and just-installed entries still within the 6-second display window, otherwise the installed item stays on the panel forever.
     const nowSec = Date.now() / 1000;
     const active = list.filter((d) => d.status === "running" || d.status === "starting"
       || d.status === "cancelling"
@@ -3963,7 +3885,7 @@ async function pollDownloads() {
     if (active.length || centerOpen || onlineVisible) {
       if (!S.dlTimer) S.dlTimer = setInterval(pollDownloads, 1500);
     } else stopDownloadPolling();
-    // 每个 LoRA 下载完就入库，批量下载时不必等其他文件。
+    // Each LoRA is imported as soon as it downloads so batch downloads need not wait for other files.
     S.downloadRefreshed ??= new Set();
     const completed = list.filter((d) => d.status === "done" && d.output_status === "available"
       && !S.downloadRefreshed.has(`${d.id}:${d.finished_at}:${d.path}`));
@@ -3976,7 +3898,7 @@ async function pollDownloads() {
         }
         for (const item of fresh.sync?.linked || []) toast(uiText("已自动链接") + " · " + item, "ok");
         completed.forEach((d) => S.downloadRefreshed.add(`${d.id}:${d.finished_at}:${d.path}`));
-      } catch { /* 刷新失败不影响使用 */ }
+      } catch { /* Refresh failure does not affect use. */ }
     }
   } catch {
     if ($("downloadCenter")?.open && !S.downloads.length) {
@@ -3986,9 +3908,7 @@ async function pollDownloads() {
   finally { S.dlPolling = false; }
 }
 
-// 「确认使用」：把勾选的 LoRA 实装。
-// 训练产出目录里的 LoRA，A1111 直接读不到（它只有一个 lora 目录参数），
-// 所以这里顺手同步一份过去 —— 同步是实装的一部分，不再单独弹框确认。
+// Confirm Use installs the checked LoRAs; LoRAs in the training output directory are not directly readable by A1111 because it has only one lora directory parameter, so sync a copy there as part of installation without a separate confirmation dialog.
 async function applyLoras() {
   const chosen = S.loras.filter((l) => l.selected);
   if (!chosen.length) return toast("先勾选要用的 LoRA（上面的卡片点一下）");
@@ -4002,7 +3922,7 @@ async function applyLoras() {
     drawLoras();
     if (!$("loraModal").hidden) renderLoraGrid();
   };
-  // 训练产出目录里的 LoRA，A1111 读不到，这里一次性全部链过去（硬链接，秒级）
+  // Training-output LoRA are unreadable by A1111, so hard-link all of them at once (instant).
   if (chosen.some((l) => !l.in_webui)) {
     try {
       const res = await api("/api/loras/sync", { method: "POST" });
@@ -4024,9 +3944,9 @@ async function applyLoras() {
     if (token !== S.loraApplyToken) return;
     if (acceptResources(res.resources)) renderLoras(res.resources.loras);
     commit();
-  } catch { /* 离线时已按本地目录完成一次同步。 */ }
+  } catch { /* Offline mode has completed a local directory sync. */ }
   if (token !== S.loraApplyToken) return;
-  ++S.loraApplyToken;  // 标记异步实装已提交，拒绝期间捕获的旧草稿回放。
+  ++S.loraApplyToken;  // Mark asynchronous installation as submitted and reject replay of old drafts captured during that period.
   const n = S.loras.filter((l) => l.active).length;
   toast(`已实装 ${n} 个 LoRA`, "ok");
 }
@@ -4273,14 +4193,14 @@ function onModelChange(event) {
   renderSizeChips();
   renderControlNet();
   refreshModelControls();
-  updateLoraBar();       // 换底模后，「哪些 LoRA 不同代」要跟着重算
+  updateLoraBar();       // Changing the base model recomputes which LoRAs belong to another generation.
   updateOnlineHint();
   if (S.loraMode && S.onlineItems.length) {
     renderOnlineResults(S.onlineItems,S.onlineQuery,S.onlineCursor,S.onlineSource,{reset:false});
   }
 }
 
-/* ------------------------------------------------------------------ 生成 */
+/* Generation. */
 
 async function generate() {
   if (S.generationSubmitting || $("btnGenerate").disabled) return;
@@ -4297,7 +4217,7 @@ async function generate() {
       toast(uiError(error), "err");
     }
     if ($("btnGenerate").disabled) return;
-    // 冻结提交参数，避免页面状态在请求发出后影响本次任务。
+    // Freeze submit parameters so page state changes after the request do not affect this task.
     const body = generationSnapshot();
     if (!body.prompt) return toast("先写提示词", "err");
     if (body.hires && !$("generationHiresScale").reportValidity()) return;
@@ -4308,7 +4228,7 @@ async function generate() {
     if (!res.ok) return toast(uiError(res), "err");
     trackGenerationJob(res.job?.mode || (body.reference_image ? "img2img" : "txt2img"), res.job?.id);
     toast(`已排队：${res.job.title}`, "ok");
-    $("seed").value = -1;              // 随机种子用完就复位，避免下次重复出同一张
+    $("seed").value = -1;              // Reset the random seed after use to avoid regenerating the same image next time.
     refreshJobs();
   } catch (err) {
     toast(uiError(err), "err");
@@ -4329,8 +4249,7 @@ function generationHistoryPool(mode) {
 }
 
 function generationResultImages(job) {
-  // Android 会先返回 gallery_ready: []，等本地缓存完成后才填入 ID。
-  // 历史展示不能因此暂时消失；远端 images 仍在时先按任务结果显示。
+  // Android initially returns an empty gallery_ready and fills IDs after local caching, so keep history visible and use remote images by task result meanwhile.
   const images = Array.isArray(job?.images) ? job.images : [];
   const ready = Array.isArray(job?.gallery_ready) ? job.gallery_ready : [];
   return images.length ? images : ready;
@@ -4388,7 +4307,7 @@ function syncGenerationHistory(jobs, session) {
   }
   if (session) S.historySession = session;
   for (const job of jobs) {
-    // 电脑会话决定归属：手机/Web发起的任务均可恢复，旧进程失败记录不混入。
+    // The computer session determines ownership, so tasks from phone or Web can recover while failed records from old processes stay excluded.
     if (job.history_current === false || (!session && job.history_current !== true)) continue;
     const mode = generationMode(job);
     if (!["txt2img", "img2img", "inpaint"].includes(mode)) continue;
@@ -4433,8 +4352,7 @@ async function refreshJobs() {
     }
     S.jobsOffline = false;
     syncGenerationHistory(jobs, history_session);
-    // 安卓断连也会成功返回空队列；只有首次在线响应才建立电脑历史基线。
-    // 请求报错或 offline:true 均不消耗基线，排队任务之后完成仍可提示。
+    // Android disconnects can also return an empty queue successfully; only the first online response establishes the PC history baseline, and errors or offline:true do not consume it so queued tasks completing later can still notify.
     if (!S.jobsLoaded && !offline) {
       jobs.filter((job) => ["done", "failed", "canceled"].includes(job.status) && !S.historyJobs.has(String(job.id)))
         .forEach((job) => S.seenDone.add(job.id));
@@ -4693,7 +4611,7 @@ async function pollProgress() {
       $("preview").src = `data:image/png;base64,${p.current_image}`;
       $("preview").hidden = false;
     }
-  } catch { /* 忽略瞬时错误 */ }
+  } catch { /* Ignore transient errors. */ }
 }
 
 function addResults(ids, mode = S.historyMode) {
@@ -4722,7 +4640,7 @@ function renderResults() {
   $("resultHint").textContent = S.results.length ? `${S.results.length} 张 · 点开可一键高清` : "";
 }
 
-/* ------------------------------------------------------------------ 图库 */
+/* Gallery */
 
 function remember(items) {
   (items || []).forEach((item) => {
@@ -4736,7 +4654,7 @@ function cardIds(item) {
   return (item?.members || [item]).filter(Boolean).map((member) => Number(member.id));
 }
 
-// 删除只更新受影响卡片，保留已加载页和滚动位置。
+// Deletion updates only affected cards, preserving loaded pages and scroll position.
 function removeGalleryImages(ids) {
   ids = ids.map(Number);
   const removed = new Set(ids);
@@ -4795,7 +4713,7 @@ async function deleteCurrentImage() {
     if (!res.ok) return toast(uiError(res.reason || res.error ? res : "删除失败"), "err");
     removeGalleryImages([dead]);
     toast("已永久删除", "ok");
-    // 请求期间可能已经返回或翻到别的图，旧删除结果不能再打开窗口。
+    // A request may return or navigate to another image meanwhile, so a stale delete result must not open a window.
     if (detailView.token !== token || detailView.id !== dead || $("modal").hidden) return;
     if (neighbor !== null && S.detailSeq.includes(neighbor)) await openDetail(neighbor, S.detailSeq, native);
     else closeModal(true);
@@ -4845,7 +4763,7 @@ function openGalleryGroup(item) {
   armModalHistory();
 }
 
-// 图库每次进入默认收起；本次展开仅保持到页面刷新。
+// The gallery starts collapsed each time, and an expansion lasts only until the page refreshes.
 function setGalleryCollapsed(collapsed) {
   document.body.classList.toggle("gallery-collapsed", collapsed);
   $("btnGalleryToggle")?.setAttribute("aria-expanded", collapsed ? "false" : "true");
@@ -4856,7 +4774,7 @@ function setGalleryCollapsed(collapsed) {
   }
 }
 
-// 确认操作统一使用应用内弹窗；Esc、返回键和取消均不执行操作。
+// Confirmation dialogs are in-app; Esc, back, and cancel perform no action.
 function uiConfirm(
   message,
   title = "确认操作",
@@ -4902,7 +4820,7 @@ function uiConfirm(
   });
 }
 
-/* ---------------------------------------------------------------- 图库多选 */
+/* Gallery multi-select. */
 
 function selectMode() {
   return document.body.classList.contains("gallery-select");
@@ -4995,7 +4913,7 @@ async function deleteGalleryChunk(ids, progress) {
       let state;
       if (!operation.id) {
         state = await api("/api/gallery/batch", {method: "POST", body: JSON.stringify({ids, action: "delete", async: true, request_id: operation.request})});
-        if (!state.operation_id) { galleryDeleteOperations.delete(key); return state; } // 旧电脑兼容。
+        if (!state.operation_id) { galleryDeleteOperations.delete(key); return state; } // Compatibility with older computers.
         operation.id = state.operation_id;
       } else if (galleryCancelRequested && !cancelled) {
         state = await api("/api/gallery/batch/cancel", {method: "POST", body: JSON.stringify({id: operation.id})});
@@ -5006,7 +4924,7 @@ async function deleteGalleryChunk(ids, progress) {
       errors = 0; progress?.(state.processed || 0);
       if (state.done) { galleryDeleteOperations.delete(key); return {...state.result, cancelled: state.cancelled}; }
     } catch (error) {
-      if (++errors >= 3) throw error; // 保留operation，重试时查询同一任务，避免重复提交。
+      if (++errors >= 3) throw error; // Keep operation so retries query the same task and avoid duplicate submission.
     }
     await new Promise(resolve => setTimeout(resolve, 300));
   }
@@ -5016,7 +4934,7 @@ async function batchAction(action) {
   const ids = [...S.picked];
   if (!ids.length) return toast("先选几张", "err");
   if (action === "delete") {
-    // 讲清楚：会删源文件；导入的历史图连 sd\out 里的原图一起永久删除
+    // State clearly that source files are deleted: imported history images also permanently delete originals under sd/out.
     const imported = ids.filter((id) => !/\\data\\images\\/i.test(S.index.get(id)?.path || "")).length;
     if (!await uiConfirm(
       "永久删除选中的 {n} 张图片及原文件？删除后无法从回收站恢复。",
@@ -5029,7 +4947,7 @@ async function batchAction(action) {
   galleryLoadController?.abort(); ++galleryLoadToken; galleryLoading = false;
   let done = 0;
   try {
-    // 有界批次让手机网关持续可响应。仅确认成功的ID从选区移除，失败/断连后可继续重试。
+    // Bounded batches keep the phone gateway responsive; remove only confirmed IDs from the selection and allow retry after failures or disconnects.
     for (let offset = 0; offset < ids.length; offset += 100) {
       if (galleryCancelRequested) break;
       const chunk = ids.slice(offset, offset + 100);
@@ -5124,7 +5042,7 @@ async function downloadGalleryPicked() {
             const state = JSON.parse(window.SDShell.gallerySaveStatus(request) || "{}");
             if (state.request === request) { lastState = Date.now(); window.SDGallerySaveProgress?.(request, state); }
             else if (Date.now() - lastState > 30000) finish(new Error("保存任务无响应，未完成图片已保留，请重试"));
-          } catch (_) { /* 推送与查询任一成功都能继续。 */ }
+          } catch (_) { /* Continue when either push or query succeeds. */ }
         }, 350);
         if (resume) window.SDGallerySaveProgress(request, existing);
         else if (!window.SDShell.saveGalleryImages(request, JSON.stringify(ids))) {
@@ -5194,7 +5112,7 @@ function bindCards(root) {
     card.addEventListener("click", () => {
       if (held) { held = false; return; }
       const item = S.index.get(id);
-      if (selectMode()) {                 // 多选态下点击 = 勾选/取消，不打开大图
+      if (selectMode()) {                 // In multi-select, tap toggles selection and does not open the large image.
         const ids = root.id === "galleryGroupGrid" ? [id] : cardIds(item || { id });
         const selected = ids.every((member) => S.picked.has(member));
         ids.forEach((member) => selected ? S.picked.delete(member) : S.picked.add(member));
@@ -5279,7 +5197,7 @@ async function loadGallery(reset = false, preserve = false) {
         data.total = page.total;
       }
     }
-    // 网络请求期间用户仍可滚动；以修改DOM前的位置为基准，不拉回请求开始时的位置。
+    // Users can still scroll during network requests; anchor to DOM position before modification rather than pulling back to the position at request start.
     if (preserve) { scrollY = window.scrollY || 0; panelScroll = panel?.scrollTop || 0; }
     S.gallery.total = data.total;
     remember(data.items);
@@ -5299,7 +5217,7 @@ async function loadGallery(reset = false, preserve = false) {
       else $("galleryGrid").innerHTML = incoming.map(cardHtml).join("");
       detailView.cache.clear();
     } else {
-      // 保留已显示节点、解码结果与滚动位置，加载更多只追加新卡片。
+      // Preserve displayed nodes, decoded results, and scroll position; loading more only appends new cards.
       $("galleryGrid").insertAdjacentHTML("beforeend", incoming.map(cardHtml).join(""));
     }
     bindCards($("galleryGrid"));
@@ -5312,7 +5230,7 @@ async function loadGallery(reset = false, preserve = false) {
     updateBatchBar();
     S.gallery.loaded = true;
     $("gallerySentinel").textContent = "";
-    renderResults();   // 图库刷新后重画结果区，卡片才能用上新图的真实长宽比
+    renderResults();   // Redraw the result area after gallery refresh so cards use the true aspect ratio of new images.
     if (preserve) { if (panel) panel.scrollTop = panelScroll; window.scrollTo?.(0, scrollY); }
     renderGalleryHint();
   } catch (error) {
@@ -5328,11 +5246,10 @@ async function loadGallery(reset = false, preserve = false) {
   }
 }
 
-// 一批图连着出完时，refreshJobs 会一张一次地要求重画整面墙 —— 几百张缩略图
-// 每次都要重新解码，手机上就是「越用越卡」。这里合并成一次，1.2 秒内的多次请求只重画一遍。
+// When a batch of images finishes, refreshJobs asks to redraw the whole wall once per image and redecodes hundreds of thumbnails each time, making phones slower; merge requests within 1.2 seconds into one redraw.
 const reloadGallerySoon = debounce(() => { if (!galleryBatchBusy) loadGallery(true, true).catch(() => {}); }, 1200);
 
-/* ------------------------------------------------------------------ 详情 */
+/* Details. */
 
 const detailView = { id: null, token: 0, controller: null, cache: new Map(), nativeViewer: false, deleting: new Set() };
 let nativeDetailsExit;
@@ -5473,8 +5390,7 @@ async function openDetail(id, seq, forceWeb = false) {
   S.detail = null;
   if (seq && seq.length) S.detailSeq = seq;
   else if (!S.detailSeq || !S.detailSeq.includes(id)) S.detailSeq = [id];
-  // 先把弹窗开出来、让图片先开始加载，再去取详情 —— 手机上点一下立刻有反应，
-  // 也不会因为详情接口慢而看着像「点不开」。
+  // Open the modal and start loading the image first, then fetch details so a tap on mobile responds immediately and a slow detail API does not look like an unresponsive tap.
   $("modalImg").src = `/api/image/${id}`;
   $("modal").hidden = false;
   $("modalTitle").textContent = `#${id}`;
@@ -5499,8 +5415,7 @@ async function openDetail(id, seq, forceWeb = false) {
     $("btnDownload").href = `/api/download/${id}`;
     $("btnFav").textContent = row.favorite ? "取消收藏" : "收藏";
     $("btnFav").setAttribute("aria-pressed", String(!!row.favorite));
-    // 左右翻页换图时，详情抽屉里的内容整体换了一份：滚回顶部，
-    // 不然停在上一张的滚动位置，看起来就像「没刷新」
+    // Switching images left or right swaps the entire detail drawer contents, so scroll back to the top or it stays at the previous image position and looks unrefreshed.
     const side = document.querySelector("#modal .modal-side");
     if (side) side.scrollTop = 0;
     wakeModalUi();
@@ -5508,11 +5423,11 @@ async function openDetail(id, seq, forceWeb = false) {
   } catch (err) {
     if (token !== detailView.token || err.name === "AbortError" || $("modal").hidden) return;
     toast(uiError(err), "err");
-    closeModal();                       // 取不到详情就别留一个空弹窗
+    closeModal();                       // If details cannot be fetched, do not leave an empty dialog.
   }
 }
 
-// 左右切换相邻图片（按打开时的那批顺序）
+// Switch to adjacent images left and right in the order of the batch when opened.
 function updateNav() {
   const seq = S.detailSeq || [];
   const i = seq.indexOf(detailView.id ?? S.detail?.id);
@@ -5550,7 +5465,7 @@ function closeModal(forceAll = false) {
   const clearImage = () => $("modalImg").removeAttribute("src");
   detailView.nativeViewer = false;
   if (nativeViewer && forceAll !== true && typeof window.SDLocal?.resumeViewer === "function") {
-    // 保留关闭抽屉的 forwards 终态，等原生看图器盖回屏幕上后再静默隐藏网页层并释放动画，避免抽屉回弹或闪出图库。
+    // Keep the closed drawer forwards end state, then silently hide the web layer and release animation only after the native viewer covers the screen, preventing drawer bounce or a gallery flash.
     cancelDetailLoad();
     detailModal.classList.add("details-closing");
     const closeToken = ++nativeCloseToken;
@@ -5599,7 +5514,7 @@ function closeModal(forceAll = false) {
   document.body.classList.remove("gallery-group-open");
   S.group = null;
   resetLibraryDrafts();
-  S.libraryTarget = "prompt";      // 词库目标回归生成页（下次从图生图打开会重新设）
+  S.libraryTarget = "prompt";      // Lexicon target returns to the generation page and is reset next time img2img opens.
   detailModal.classList.remove("sheet-open", "native-details", "details-closing");
   if ($("btnSheet")) $("btnSheet").textContent = "详情";
   sleepModalUi();
@@ -5607,11 +5522,9 @@ function closeModal(forceAll = false) {
   disarmModalHistory();
 }
 
-/* ---------------- 弹窗 与 系统返回键 ---------------- */
+/* Modal and system back key. */
 
-// 打开弹窗时往历史里塞一条记录：壳里的 onBackPressed() 会走 web.goBack()，于是 popstate
-// 触发、弹窗被关掉 —— **老壳**（没有问 SDShellBack 的那版）也能用返回键退出弹窗，
-// 而不是一按就把整个应用退了（2026-09-28 用户报的）。装了新壳则优先走 SDShellBack。
+// Push one history record when opening the dialog so onBackPressed in the shell calls web.goBack and popstate closes the dialog; this lets even old shells without SDShellBack close dialogs with back instead of exiting the whole app, while new shells prefer SDShellBack.
 let modalHistoryArmed = false;
 
 function armModalHistory() {
@@ -5621,35 +5534,33 @@ function armModalHistory() {
   try {
     history.pushState({ sdModal: true }, "");
     modalHistoryArmed = true;
-  } catch { /* 个别 WebView 不让 push，忽略 */ }
+  } catch { /* Some WebViews disallow push, so ignore it. */ }
 }
 
 function disarmModalHistory() {
   if (!modalHistoryArmed) return;
-  // 还有别的弹窗开着（比如 LoRA 库上又开了「改触发词」）就先留着那条记录
+  // Keep the record when another modal is still open, such as editing trigger tags over the LoRA library.
   if ([...document.querySelectorAll(".modal")].some((m) => !m.hidden)) return;
   modalHistoryArmed = false;
-  try { history.back(); } catch { /* 忽略 */ }
+  try { history.back(); } catch { /* Ignore. */ }
 }
 
 window.addEventListener("popstate", () => {
-  if (!modalHistoryArmed) return;          // 不是我们塞的那条，别乱关
+  if (!modalHistoryArmed) return;          // If it is not the entry we inserted, do not close it blindly.
   modalHistoryArmed = false;
   delete document.documentElement.dataset.keyboardNavigation;
   closeTopOverlay();
   if (visibleModals().length) armModalHistory();
 });
 
-// 极端情况：上一轮是在弹窗里刷新/重开页面的，历史里会留着一条我们塞过的记录
-// （state.sdModal）。把标记清掉，免得它把一次「返回」白白吃掉。
+// Edge case: if the previous round refreshed or reopened the page inside a modal, history retains a marker pushed as state.sdModal, so clear the marker to avoid swallowing one Back.
 if (history.state && history.state.sdModal) {
-  try { history.replaceState(null, ""); } catch { /* 忽略 */ }
+  try { history.replaceState(null, ""); } catch { /* Ignore */ }
 }
 
-/* ---------------- 手机：翻页箭头自动淡出 ---------------- */
+/* Mobile: page-turn arrows fade out automatically. */
 
-// 手指不动 2.5 秒就把左右箭头淡掉（它们老压在图上），碰一下屏幕又回来。
-// 桌面端不受影响：CSS 里那条规则只在 html.mobile 下生效。
+// Fade navigation arrows after 2.5 seconds without touch and restore them on tap; desktop is unaffected because the rule applies only to html.mobile.
 let uiIdleTimer = null;
 
 function wakeModalUi() {
@@ -5667,11 +5578,9 @@ function sleepModalUi() {
   if (modal) modal.classList.remove("ui-idle");
 }
 
-/* ---------------- 安卓壳的返回键 ---------------- */
+/* Android shell back button. */
 
-// 壳里 onBackPressed() 会先问这里：返回 true = 页面自己处理了（别退应用）。
-// 顺序：语言选择 → 最上层弹窗 / 详情抽屉 → 全屏创作页 → 当前编辑器 → 回到「功能」。
-// false 只表示已经到首页，由壳退到后台，不能销毁 Activity。
+// Android onBackPressed() asks here first: true means the page handled back; order is language picker, top dialog or detail drawer, full-screen creation page, current editor, then Features; false only at home so the shell can background the app without destroying the Activity.
 function visibleModals() {
   return [...document.querySelectorAll(".modal")].filter(m =>
     !m.hidden && !m.inert && !m.matches(".lora-page-mode, .lora-create-tab-mode"));
@@ -5700,7 +5609,7 @@ function closeTopOverlay() {
       } else closeQualityTagEditor();
       return true;
     }
-    // 复用取消按钮的清理逻辑，保留下面的窗口及编辑状态。
+    // Reuse the cancel button cleanup logic while keeping the window and edit state below.
     const cancel = top.querySelector("button[data-model-info-close], button[data-model-delete-close], [data-cover-close], [data-trig-close], [data-del-close], [data-lora-info-close], [data-lora-image-close], [data-reference-picker-close], #posePickClose");
     if (cancel) cancel.click();
     else {
@@ -5749,10 +5658,7 @@ window.SDShellBack = function () {
   return false;
 };
 
-/* ---------------- 大图缩放：只放大图片本身 ----------------
-   以前图库放大是靠 WebView 的「整页缩放」，结果连底部 tab 和文字一起变大，很难用。
-   这里自己在图片容器上处理触摸：双指捏合缩放（1×～8×）、放大后单指拖动、
-   双击在 1× 和 2.5× 之间切换。桌面端用鼠标不受影响（点点两侧箭头翻页）。 */
+/* Large image zoom scales only the image itself; the old WebView whole-page zoom enlarged tabs and text too, so this handles touch on the image container with 1x to 8x pinch zoom, single-finger pan when zoomed, and double-tap toggling between 1x and 2.5x, while desktop mouse users still page with the side arrows. */
 const zoom = {
   scale: 1, x: 0, y: 0,
   startScale: 1, startDist: 0,
@@ -5828,7 +5734,7 @@ function bindImageZoom() {
       return;
     }
     const first = event.changedTouches && event.changedTouches[0];
-    // 相册式：没放大时，左右滑就翻上一张 / 下一张
+    // Gallery style: when not zoomed, a left or right swipe turns to the previous or next image.
     if (first && gesture === "swipe" && zoom.scale <= 1.02) {
       const dx = first.clientX - zoom.startX;
       const dy = first.clientY - zoom.startY;
@@ -5842,7 +5748,7 @@ function bindImageZoom() {
       zoom.lastTap = 0; return;
     }
     const now = Date.now();
-    if (now - zoom.lastTap < 320) {          // 双击：放大 ↔ 复位
+    if (now - zoom.lastTap < 320) {          // Double-tap toggles zoom and reset.
       if (zoom.scale > 1.2) resetZoom();
       else { zoom.scale = 2.5; applyZoom(); }
       zoom.lastTap = 0;
@@ -5855,8 +5761,7 @@ function bindImageZoom() {
   }, { passive: true });
 }
 
-// 复用参数：默认把种子设成随机（-1），也就是「同一套配方再抽一张」。
-// 要一模一样复现就用「同种子重跑」，那边会把种子一起填回去。
+// Reuse parameters sets the seed to random by default, that is -1 for another draw with the same recipe; use rerun with same seed to reproduce exactly and fill the seed back.
 function loraNameKey(name) {
   return String(name || "").normalize("NFKC").trim()
     .replace(/\.(safetensors|ckpt|pt)$/i, "")
@@ -5868,22 +5773,19 @@ function resolveHistoryOutfit(lora, saved, row) {
   const outfits = loraOutfits(lora);
   const recorded = outfits.find((o) => o.id === saved.group);
   if (!row) return { id: recorded?.id || outfits[0]?.id || "" };
-  // prompt是实际送入后端的内容；旧group字段曾与实际提示词脱节。
+  // prompt is what is actually sent to the backend; the legacy group field could diverge from the real prompt.
   const present = new Set(splitPromptParts(row.prompt || row.prompt_original || "").map(promptTermKey));
   const candidates = outfits.filter((o) => !o.is_base && o.id !== "__base__" && (o.tags || []).length);
   const tags = (o) => [...new Set((o.tags || []).map(promptTermKey))];
   const fullMatches = candidates.filter((o) => tags(o).length > 1
     && tags(o).every((tag) => present.has(tag)));
-  // 角色基础外观可能同时满足 block-1，而当前衣装又完整命中其它 block。
-  // group 是生成时记录的明确选择；只要它自己的整组标签仍在实际提示词中，
-  // 就应保留该选择，不能让词数更多的共享外观块把它覆盖掉。
+  // Character base appearance may also satisfy block-1 while the current outfit fully matches other blocks; group is the explicit selection recorded at generation time, so keep it while its whole tag set remains in the actual prompt and do not let a shared appearance block with more words override it.
   if (recorded && fullMatches.some((o) => o.id === recorded.id)) {
     return { id: recorded.id };
   }
   const distinctiveAnchor = (token) => /[_A-Z0-9]/.test(token)
     && !/^(?:\d+\s*(?:girls?|boys?|others?)|solo)$/i.test(promptTermKey(token));
-  // 用户可能删掉当前衣装里的少量词，此时整组标签不会全命中；只要记录中的
-  // 分流 token 仍在，且没有另一套带独立 token 的分块争用，仍应保留记录选择。
+  // The user may delete a few words from the current outfit, so the whole group may not match fully; keep the recorded selection as long as the recorded split token remains and no other block with an independent token competes.
   if (recorded) {
     const tokenKey = promptTermKey(recorded.token || recorded.tags?.[0] || "");
     const sameToken = candidates.filter((o) =>
@@ -5905,7 +5807,7 @@ function resolveHistoryOutfit(lora, saved, row) {
   let actual;
   if (pool.length === 1) actual = pool[0];
   else if (pool.length > 1) {
-    // 同token的两个version按独有细节消歧，不能只匹配MikoCasual就选第一组。
+    // Disambiguate two versions with the same token by unique details instead of matching MikoCasual and picking the first group.
     const scored = pool.map((outfit) => ({ outfit, score: tags(outfit).filter((tag) =>
       present.has(tag) && !pool.some((other) => other.id !== outfit.id && tags(other).includes(tag))).length,
     })).sort((a, b) => b.score - a.score);
@@ -6040,7 +5942,7 @@ function restoreHistoryGenerationSettings(row, sameModel = true) {
     if ($(id)) $(id).value = saved[key] == null ? "" : String(saved[key]);
   }
 
-  // 复用历史参数不擅自改动用户当前是否挂载参考图：挂载就用、移除就不用，避免复用静默掉图或暗中挂回旧参考图。
+  // Reusing history parameters must not change whether a reference image is attached, avoiding silent drops or hidden reattachment of old references.
   return missing;
 }
 
@@ -6051,8 +5953,7 @@ async function reuseParams(keepSeed = false) {
   ++S.loraApplyToken;
   const loras = safeJson(row.loras) || [];
   let fresh = null;
-  // 只有在当前本地目录缺少该图引用到的 LoRA 时才刷新资源，避免每次点击都阻塞等待
-  // /api/resources?force=1（后端出图或加载大模型时可能卡住数秒甚至十几秒）。
+  // Refresh resources only when the current local directory lacks a LoRA referenced by this image, avoiding blocking every click on /api/resources?force=1 when backend generation or model loading can stall for seconds.
   const knownKeys = new Set();
   for (const lora of S.loras || []) {
     if (lora.name) knownKeys.add(loraNameKey(lora.name));
@@ -6072,14 +5973,14 @@ async function reuseParams(keepSeed = false) {
     const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
     try {
       fresh = await api("/api/resources", controller ? {signal: controller.signal} : {});
-    } catch { /* 超时或离线时继续使用现有本地目录，并明确报告缺失项。 */ }
+    } catch { /* On timeout or offline, continue with the existing local catalog and report missing items explicitly. */ }
     finally {
       if (timer) clearTimeout(timer);
       reuseBtns.forEach((b) => { b.disabled = false; });
     }
   }
   if (request !== historyReuseToken || S.detail !== row) return;
-  // 先撤销旧的来源和LoRA选择，再恢复目标快照。同步change事件和迟到的实装回调不能把旧触发词写回来。
+  // First undo old source and LoRA selection, then restore the target snapshot so sync change events and late apply callbacks cannot write old triggers back.
   S.loras.forEach(lora => { lora.selected = lora.active = false; lora.stack = []; });
   replaceHistoryPrompt(row);
   if (fresh && acceptResources(fresh)) renderLoras(fresh.loras || []);
@@ -6099,18 +6000,17 @@ async function reuseParams(keepSeed = false) {
   }
   const missingSettings = restoreHistoryGenerationSettings(row, sameModel);
   if (!sameModel) missingSettings.push(row.model);
-  // 同样保留用户当前手动配置的 ControlNet 槽位，不因复用文字参数而暗中清空或覆写参考图。
+  // Likewise keep the user current manually configured ControlNet slots instead of silently clearing or overwriting reference images when reusing text parameters.
   renderControlNet();
   const hasSeed = row.seed != null && row.seed !== "";
   $("seed").value = keepSeed && hasSeed ? row.seed : -1;
   if (keepSeed) {
     $("batchCount").value = "1";
     $("batchCount").dispatchEvent(new Event("change"));
-  } // 主动复用只针对当前单张。
+  } // Active reuse applies only to the current single image.
   const reuse = restoreLoraSelection(loras, row);
-  ++S.loraApplyToken;  // 重连若在等待资源期间捕获草稿，完成复用后必须将它作废。
-  // 只摘掉这张图记录的结构化 LoRA 标签（它们会由本次 loras 重新追加）；
-  // 图里可能还有用户手工写的其它 LoRA，保留。
+  ++S.loraApplyToken;  // If reconnect captures a draft while waiting for resources, invalidate it after reuse completes.
+  // Remove only the structured LoRA tags recorded for this image because this loras list re-adds them, while keeping any manually written LoRAs in the prompt.
   const managedNames = new Set(loras.filter(x => reuse.restored.has(loraNameKey(x.name)))
     .map((x) => String(x.name || "").toLowerCase()));
   $("prompt").value = splitPromptParts($("prompt").value).filter((part) => {
@@ -6118,11 +6018,11 @@ async function reuseParams(keepSeed = false) {
     return !(m && managedNames.has(m[1].toLowerCase()));
   }).join(", ");
   adoptAutoTriggers("prompt", $("prompt").value, row.prompt_editor);
-  syncPromptTriggers();     // 触发词按新规则重排（图里原来的顺序可能不是这样）
+  syncPromptTriggers();     // Triggers are reordered by the new rules because the original image order may differ.
   renderPromptProvenance("prompt");
   renderLoras(S.loras);
   markActiveSize();
-  if (!$("libModal").hidden) renderPickedTerms();   // 提示词被整份换掉了，已选词条跟着重算
+  if (!$("libModal").hidden) renderPickedTerms();   // The whole prompt was replaced, so recompute selected entries accordingly.
   const notice = keepSeed && hasSeed
     ? uiText("参数已填回，种子锁定在 {seed}", {seed: row.seed})
     : uiText("参数已填回，种子设为随机");
@@ -6172,18 +6072,11 @@ async function doHires() {
   }
 }
 
-/* ------------------------------------------------------------------ 事件 */
+/* Events */
 
-/* ------------------------------------------------------------------ 提示词库 */
+/* Prompt lexicon. */
 
-// 词库左边分类的显示顺序，按「写提示词的先后」排：
-//   主体外形 → 表情 → 服装 → 姿势动作 → 行为 → 场景 → 镜头构图
-// 跟课程笔记里的清单一致（质量 → 主体 → 外观 → 表情 → 服装 → 姿势 → 场景 → 镜头）。
-// 没列到的分类按原顺序排在后面。
-// 人物保留身体特征；衣着收纳衣物、饰品、随身物品和服装细节。
-// 仅衣着页提供修饰语组合；动作页承接姿势、互动和亲密行为，构图页收纳镜头、
-// 画面、特殊效果、情境和背景。一个概念只保留一个分类名。
-// 一个分类只出现在一页里；以后新增、还没归类的分类落在最后一页的「其它」，不会凭空消失。
+// Order lexicon categories by prompt-writing flow from subject appearance and expression through clothing, pose, action, scene, and camera composition, keep one category per page and one name per concept, and place new unassigned categories under Other on the last page.
 const LIB_PAGES = [
   {
     name: "人物",
@@ -6218,13 +6111,10 @@ const LIB_PAGES = [
 
 const CATEGORY_ORDER = LIB_PAGES.flatMap((p) => p.categories);
 
-/* 修饰语（颜色・花纹・材质，来自 web\prompt_modifiers.json）
-   —— 不再复制进每个服装分类（那样每类都要翻一遍，太累），改成词库里单独一块面板：
-   点修饰语 → 和当前那件衣服**合成一个标签**（hoodie + white → white hoodie），
-   而不是往提示词里丢两个独立标签。发色用户明确不要，清单里没有。 */
+/* Modifiers such as color, pattern, and material come from web prompt_modifiers.json and are now a separate wordbook panel instead of being copied into every clothing category; clicking a modifier merges it with the current garment into one tag such as white hoodie rather than adding two separate tags, and hair color is intentionally excluded. */
 const MOD_GROUPS = [["colors", "颜色"], ["patterns", "花纹"], ["materials", "材质"], ["decorations", "装饰"], ["cuts", "版型"]];
 
-// 哪些分类算「衣服」：点这些分类里的词会被记成当前主语，修饰语拼在它前面
+// Categories considered clothing: clicking a term there records it as the current subject and places modifiers before it.
 const CLOTHING_CATS = new Set(LIB_PAGES.find((page) => page.name === "衣着").categories);
 
 function sortCategories(categories) {
@@ -6232,15 +6122,13 @@ function sortCategories(categories) {
     const i = CATEGORY_ORDER.indexOf(name);
     return i < 0 ? CATEGORY_ORDER.length : i;
   };
-  return [...categories].sort((a, b) => rank(a.zh) - rank(b.zh));   // sort 是稳定的，未知分类保持原序
+  return [...categories].sort((a, b) => rank(a.zh) - rank(b.zh));   // sort is stable, so unknown categories keep their original order.
 }
 
-// 把两份词库文件和修饰语清单读进来。不打开弹窗也要用 ——
-// 排序要知道分类顺序，所以启动时会预取一次（失败就等打开词库时再试）。
+// Load the two vocabulary files and the modifier list; this is needed even without opening the dialog because sorting needs category order, so prefetch once at startup and retry when the vocabulary opens if it fails.
 async function loadLibraryData() {
   if (S.library) return S.library;
-  // 两个来源：romptn 的通用词库 + Notion 的构图/机位章节（后者单独放，
-  // 重建前者时不会把它冲掉）
+  // Two sources: the generic Promptn lexicon plus Notion composition and camera chapters; the latter is kept separate so rebuilding the former does not overwrite it.
   const load = async (name) => {
     const res = await fetch(`/static/${name}`);
     if (!res.ok) return { categories: [] };
@@ -6249,11 +6137,10 @@ async function loadLibraryData() {
   const [base, extra, mods, community] = await Promise.all([
     load("prompt_library.json"),
     load("prompt_library_extra.json"),
-    load("prompt_modifiers.json"),        // 修饰语（颜色・花纹・材质）：单独一块面板，不占分类
+    load("prompt_modifiers.json"),        // Modifiers for color, pattern, and material use a separate panel outside categories.
     load("library_community_labels.json"),
   ]);
-  // 两份文件可能出现同名分类（如「表情」）：通用词库（extra）排前、补充/成人词库（base）排后，
-  // 条目去重且分类整体顺序仍由 CATEGORY_ORDER 统一控制。
+  // Both files may define categories with the same name such as expression; the generic extra wordbook comes before the supplement or adult base wordbook, entries are deduplicated, and CATEGORY_ORDER still controls the overall category order.
   const merged = new Map();
   [...(extra.categories || []), ...(base.categories || [])].forEach((cat) => {
     const hit = merged.get(cat.zh);
@@ -6278,7 +6165,7 @@ async function loadLibraryData() {
     categories: sortCategories(labels.categories),
   };
   S.libDuplicateStats = labels.stats;
-  // 修饰语：三组词 + 一张「英文 -> 含义」索引，用来合成标签和显示含义
+  // Modifiers: three word groups plus an English-to-meaning index used to compose tags and show meanings.
   S.mods = mods.clothes || {};
   S.modIndex = new Map();
   MOD_GROUPS.forEach(([key]) => {
@@ -6286,12 +6173,12 @@ async function loadLibraryData() {
       if (m?.en) S.modIndex.set(String(m.en).toLowerCase(), { ...m, jp: m.jp || "", group: key });
     });
   });
-  S.libIndex = null;                 // 词库换了，索引重建
+  S.libIndex = null;                 // Lexicon changed, so rebuild the index.
   if (!S.library.categories.length) throw new Error("词库是空的");
   return S.library;
 }
 
-// 自定义词条每次打开词库都重新取一次，改完立刻能看见
+// Fetch custom entries again each time the vocabulary opens so edits are visible immediately.
 async function refreshCustomLibrary() {
   try {
     S.custom = (await api("/api/library/custom")).items || [];
@@ -6301,8 +6188,7 @@ async function refreshCustomLibrary() {
   return S.custom;
 }
 
-// 词库当前往哪个提示词框写词。生成页 / 图生图（10-01 加）/ 局部重绘（10-03 加）
-// 共用一个词库，谁打开的就写给谁；弹窗关掉后回到生成页那个框。
+// Which prompt box the lexicon currently writes to: generation, img2img (added 10-01), and inpaint (added 10-03) share one lexicon and write to whichever opened it; closing the dialog returns to the generation box.
 function libraryBox() {
   return $({ i2iPrompt: "i2iPrompt", rpPrompt: "rpPrompt" }[S.libraryTarget] || "") || $("prompt");
 }
@@ -6332,7 +6218,7 @@ async function openLibrary(target) {
   $("libSearch").value = "";
   fadeLibrary(true);
   armModalHistory();
-  sortPromptTerms();             // 打开词库时把已有词条也排一遍（旧顺序自动理顺）
+  sortPromptTerms();             // Sort existing entries when opening the lexicon to normalize old ordering.
   renderLibrary();
   renderPickedTerms();
   resetCategoryStripScroll();
@@ -6340,8 +6226,7 @@ async function openLibrary(target) {
   if (!document.documentElement.classList.contains("mobile")) $("libSearch").focus({preventScroll: true});
 }
 
-// 换大类（人物 ↔ 情景）时整条分类栏都换了一批按钮，滚动位置要回到开头，
-// 否则新一批分类会继承上一批的偏移（手机上横向也一样）。
+// Switching between person and scene replaces the whole category bar, so reset its scroll position to the start or the new categories inherit the old offset, including horizontal scrolling on phones.
 function resetCategoryStripScroll() {
   const cats = $("libCats");
   if (cats) {
@@ -6350,7 +6235,7 @@ function resetCategoryStripScroll() {
   }
 }
 
-// 桌面滚词条列表，安卓滚外层面板。切换大分类时清空两处偏移。
+// Desktop scrolls the term list and Android scrolls the outer panel; reset both offsets when switching top-level categories.
 function resetTermListScroll() {
   const modal = $("libModal");
   for (const el of [$("libList"), modal?.querySelector(".lib-main"), modal?.querySelector(".lib-body")]) {
@@ -6358,9 +6243,9 @@ function resetTermListScroll() {
   }
 }
 
-/* ---------------------------------------------------------------- 已选词条 */
+/* Selected entries. */
 
-// 词库是「分类 -> 条目」的嵌套结构，摊平成 英文词 -> 含义 的索引（只建一次）
+// Flatten the nested category to entry vocabulary structure into an English-word to meaning index once.
 function libraryIndex() {
   if (S.libIndex) return S.libIndex;
   const map = new Map();
@@ -6368,7 +6253,7 @@ function libraryIndex() {
     (cat.items || []).forEach((it, itemIndex) => {
       const key = String(it.en || "").trim().toLowerCase();
       if (key && !map.has(key)) {
-        // catIndex / itemIndex 是给排序用的：词条最终按词库分类的先后排，不按点击先后
+        // catIndex and itemIndex are for sorting: final items follow lexicon category order, not click order.
         map.set(key, {
           jp: it.jp_display || it.jp || "",
           jpRaw: it.jp || "",
@@ -6443,7 +6328,7 @@ function rememberCustomGroup(item, addedParts) {
   S.customGroups[target] = groups;
 }
 
-// 当前提示词里，哪些词是从词库（或自定义词库）来的 —— 按逗号切开逐项比对
+// Identify lexicon or custom-lexicon terms in the current prompt by splitting on commas and comparing each item.
 function pickedTerms() {
   const index = libraryIndex();
   const custom = S.custom || [];
@@ -6459,7 +6344,7 @@ function pickedTerms() {
       out.push({ text: part, meaning: hit.jp, cat: hit.cat });
       return;
     }
-    // 修饰语拼出来的标签（white hoodie）：含义 = 修饰语日文 + 主语日文
+    // A modifier tag such as white hoodie means modifier Japanese plus subject Japanese.
     const combo = S.comboTags.get(key);
     if (combo) {
       const baseHit = index.get(String(combo.base).toLowerCase());
@@ -6478,15 +6363,13 @@ function pickedTerms() {
       out.push({ text: part, meaning: own.name || "自定义", cat: "自定义" });
       return;
     }
-    // 未登记句式、词库、修饰语或自定义来源的内容，保守归为手写。
-    // 也列出来，这样每一段都能用 ✕ 撤回（以前这类词在面板里看不见，插错了只能手改提示词框）。
+    // Content from unknown syntax, lexicon, modifier, or custom sources is conservatively treated as handwritten and listed so every segment can be removed with its control instead of editing the prompt manually.
     out.push({ text: part, meaning: "", cat: "手写", raw: true });
   });
   return out;
 }
 
-// 已选词条区的视觉分组。底层 prompt 不做任何合并：每个原子仍按原规则排序，
-// 这里只把同一个自定义组合贡献的 tag 聚成一行。
+// Visual grouping for the selected-entry area, while the underlying prompt does no merging because each atom still sorts by original rules and only tags contributed by the same custom combination are grouped into one row here.
 function pickedDisplayTerms(items) {
   const present = new Set(items.map((item) => promptTermKey(item.text)));
   const groups = customGroupsFor(S.libraryTarget, present);
@@ -6513,7 +6396,7 @@ function pickedDisplayTerms(items) {
   return out;
 }
 
-// LoRA 触发词：按当前实装 LoRA 的顺序编号，供统一排序用
+// Number LoRA trigger words in the order of currently installed LoRAs for unified sorting.
 function triggerOrder() {
   const map = new Map();
   let next = 0;
@@ -6525,7 +6408,7 @@ function triggerOrder() {
       });
     });
   });
-  // 受管、但这次没写进提示词的触发词：排在这一档的最后
+  // Managed triggers not written into this prompt are placed last in this tier.
   managedTriggerTags().forEach((tag) => {
     const key = String(tag).trim().toLowerCase();
     if (key && !map.has(key)) map.set(key, next++);
@@ -6533,12 +6416,11 @@ function triggerOrder() {
   return map;
 }
 
-// 提示词统一排序：LoRA 触发词 → 自定义词条 → 词库词（档内各有各的顺序）；
-// 触发词如果本身也是词库词，按词库词的位置算；手写的词留在原来的位置不动。
+// Sort prompts as LoRA triggers then custom terms then lexicon terms, preserving each tier order and original positions of hand-written terms, with triggers that are lexicon terms ranked as lexicon terms.
 function sortPromptTerms(box) {
   const target = box || libraryBox();
   const order = window.SDLibOrder;
-  if (!target || !order) return false;            // 老页面 + 新后端时不硬报错
+  if (!target || !order) return false;            // Do not hard error for an old page with a new backend.
   const parts = splitPromptParts(target.value);
   const sorted = order.sortTerms(parts, libraryIndex(), S.comboTags, S.custom || [],
                                  triggerOrder());
@@ -6550,8 +6432,7 @@ function sortPromptTerms(box) {
 function renderPickedTerms() {
   const box = $("libPickedList");
   if (!box) return;
-  // 已选面板一长一短会改变下面列表的高度，浏览器会把列表的滚动位置冲掉（实测：点一次词就跳回顶部）。
-  // 这里显式记住再放回去，选词时列表就不会乱跳。
+  // A long or short selected panel changes the list height and causes the browser to lose scroll position, so remember and restore it explicitly to prevent jumps when picking terms.
   const list = $("libList");
   const keep = list ? list.scrollTop : 0;
   const items = pickedDisplayTerms(pickedTerms());
@@ -6573,7 +6454,7 @@ function renderPickedTerms() {
   }
 }
 
-// 取消一个词：只从提示词框里拿掉，词库本身不动
+// Removing a word takes it only out of the prompt box without touching the lexicon itself.
 function removeTerm(text) {
   const boxEl = libraryBox();
   const parts = splitPromptParts(boxEl.value);
@@ -6591,7 +6472,7 @@ function removeTerm(text) {
   if (typeof renderPromptProvenance === "function") {
     renderPromptProvenance(S.libraryTarget);
   }
-  // 列表里的「已选」标记跟着更新（不重画整个列表，免得滚动位置乱跳）
+  // Update selected marks in the list without redrawing the entire list to avoid jumping scroll position.
   const picked = new Set(pickedTerms().map((p) => promptTermKey(p.text)));
   $("libList").querySelectorAll(".lib-row").forEach((row) => {
     row.classList.toggle("picked", picked.has(String(row.dataset.en || "").toLowerCase()));
@@ -6613,8 +6494,7 @@ function removeCustomGroup(key) {
   const remove = new Set();
   for (const part of group.owned) {
     if (!present.has(part)) continue;
-    // 另一个仍然存在的自定义组合也依赖这个原子时，把贡献权转给它，
-    // 这样先删 A 不会把仍被 B 使用的公共 tag 一并删掉。
+    // If another existing custom combination still depends on this atom, transfer contribution ownership to it so deleting A first does not remove a shared tag still used by B.
     const keeper = others.find((entry) => entry.components.includes(part));
     if (keeper) {
       if (!keeper.owned.includes(part)) keeper.owned.push(part);
@@ -6751,7 +6631,7 @@ function animateLibraryPage(direction, render) {
     enterAnim.onfinish = cleanup;
   };
 
-  // 若外层容器（如手机端 .lib-main）已下滑使列表占满屏幕，先平滑复位回初始顶部，再对下方列表执行横向翻页
+  // If the outer container such as mobile .lib-main has scrolled so the list fills the screen, smoothly reset to the top before horizontal paging.
   const scroller = (main && main.scrollTop > 1)
     ? main
     : (drawer.scrollTop > 1 ? drawer : null);
@@ -6773,7 +6653,7 @@ function animateLibraryPage(direction, render) {
     }
     scroller.scrollTop = 0;
     rafId = 0;
-    // 等浏览器应用回顶后的布局再采样下方列表区域并翻页
+    // Wait for the browser layout after applying scroll-to-top, then sample the lower list area and paginate.
     rafId = requestAnimationFrame(() => {
       rafId = 0;
       runSlide();
@@ -6787,8 +6667,7 @@ function selectLibraryPage(nextPage) {
   if (!Number.isInteger(next) || next < 0 || next >= LIB_PAGES.length) return;
   const previous = S.libPage;
   const selected = S.libSel[next] ?? "";
-  // 点当前页页签时，从「自定义」或跨页「全部」回到本页全部；
-  // 已在本页某个具体分类时保持现有选择，避免误丢掉分类上下文。
+  // Clicking the current page tab returns to all items on that page from Custom or cross-page All, while keeping a specific category selection unchanged to avoid losing context.
   if (next === previous && selected && selected !== "__custom") return;
   highlightPendingLibraryTarget("page", next);
   const render = () => {
@@ -6802,7 +6681,6 @@ function selectLibraryPage(nextPage) {
 }
 
 function renderCustomLibrary() {
-  $("libJpHint").textContent = "";
   const items = S.custom || [];
   const editing = items.find((item) => item.id === S.customEditId);
   $("libTitle").textContent = "自定义提示词";
@@ -6844,7 +6722,7 @@ function renderCustomLibrary() {
       if (!res.ok) return toast(uiError(res), "err");
       S.custom = res.items || [];
       S.customEditId = "";
-      renderLibrary();                  // 连分类上的计数一起重画
+      renderLibrary();                  // Redraw together with the counts on categories.
       toast(`${editingId ? "已保存修改" : "已加入自定义"}：${name || text.slice(0, 16)}`, "ok");
     } catch (err) { toast(uiError(err), "err"); }
   });
@@ -6867,7 +6745,7 @@ async function deleteCustomTerm(id) {
   } catch (err) { toast(uiError(err), "err"); }
 }
 
-// 词库只往正向提示词里加词（加到哪个框由 S.libraryTarget 决定）
+// The vocabulary only adds words to the positive prompt, and the target field is determined by S.libraryTarget.
 function pickCustomTerm(item) {
   if (!item) return;
   return addTerm(item.text, { customItem: item });
@@ -6876,8 +6754,7 @@ function pickCustomTerm(item) {
 function addTerm(text, options = {}) {
   const box = libraryBox();
   const parts = splitPromptParts(box.value);
-  // 自定义词条是一整段（逗号分隔的多个词），要逐项比对，
-  // 否则整段字符串永远匹配不上，点两次就会插两遍。
+  // Custom entries are whole comma-separated strings and must be compared item by item; otherwise the whole string never matches and two clicks insert twice.
   const incoming = splitPromptParts(text);
   const seen = new Set(parts.map(promptTermKey));
   const missing = incoming.filter((t) => {
@@ -6892,19 +6769,19 @@ function addTerm(text, options = {}) {
   }
   box.value = [...parts, ...missing].join(", ");
   if (options.customItem) rememberCustomGroup(options.customItem, missing);
-  sortPromptTerms();                   // 触发词 → 自定义 → 词库词，不按点击先后
-  renderPickedTerms();                 // 已选词条面板立刻反映
+  sortPromptTerms();                   // Order triggers then custom then lexicon terms, regardless of click order.
+  renderPickedTerms();                 // The selected-entries panel reflects changes immediately.
   if (typeof renderPromptProvenance === "function") {
     renderPromptProvenance(S.libraryTarget);
   }
   toast(uiText("已加入") + "：" + text, "ok");
 }
 
-/* ---------------------------------------------------------------- 修饰语 */
+/* Modifiers. */
 
-// 当前修饰语 + 主语 → 合成**一个**标签（white + hoodie → "white hoodie"，不是两个标签）
+// Current modifier plus subject combines into one tag, so white plus hoodie becomes white hoodie rather than two tags.
 function comboText(base) {
-  // 修饰语固定按「颜色 → 花纹 → 材质」拼，和点击先后无关（white lace hoodie）
+  // Always join modifiers in color, pattern, material order regardless of click order, producing white lace hoodie.
   const order = window.SDLibOrder;
   const mods = order ? order.orderedMods(S.modPick, S.modIndex, MOD_GROUPS) : S.modPick;
   if (window.SDClothingMods) {
@@ -6921,7 +6798,7 @@ function rememberCombo(text, base) {
   }
 }
 
-// 普通选词始终只插入原词，不读取组合草稿。
+// Normal word selection always inserts only the original word and does not read combination drafts.
 function pickTerm(text, cat) {
   return addTerm(text);
 }
@@ -6947,7 +6824,7 @@ function startCombo(text) {
   $("libMods").scrollIntoView({ block: "nearest" });
 }
 
-// 勾选只更新草稿和预览；不会查找、替换提示词里已经输入的词。
+// Toggling updates only the draft and preview without finding or replacing terms already typed in the prompt.
 function toggleMod(en) {
   if (!S.modBase) return toast("先点服装词旁的「组合」选择对象");
   const low = String(en).toLowerCase();
@@ -6972,16 +6849,11 @@ function insertCombo() {
   renderMods();
 }
 
-/* ---------------------------------------------------------------- 组合预输入 */
+/* Combination pre-input. */
 
-// 只有本次打开期间的草稿；不恢复旧页面的选择，也不接管已插入的词。
+// Draft only lasts for this open session and does not restore old selections or take over inserted terms; negative prompts and sources.
 
-// ---------------------------------------------------------------- 负面词与来源
-
-/* 提示词来源 / 最终发送预览。只显示能从当前状态证明的来源：
-   - autoTriggers 记录的是本函数真正写入的词；未记录的同形词算手写，不伪猜。
-   - LoRA 基础词/当前衣装来自 selectedTriggerTags 的结构化来源。
-   - 负面只显示输入框里的最终文本，不再拆出隐藏的固定词。 */
+/* Prompt source and final send preview show only sources provable from the current state: autoTriggers records words actually written by this function and unrecorded identical words count as handwritten without guessing, LoRA base words and current outfit come from the structured selectedTriggerTags source, and negative shows only the final input text without splitting out hidden fixed words. */
 function promptSourceIds(key) {
   if (key === "i2iPrompt") {
     return { box: "i2iPrompt", neg: "i2iNegative", auto: "i2iSrcAuto",
@@ -7160,8 +7032,7 @@ function renderPromptProvenance(key, options = {}) {
   if (!options.skipAnalysis) scheduleAttentionAnalysis(key);
 }
 
-// 后端探测结果：显示在「目录与后端设置」弹窗顶部。
-// 换台电脑、或者自动探测找错了，用户在这里一眼能看到客户端到底在用哪个后端。
+// Show backend probe results at the top of the Directory and Backend Settings dialog so users can see at a glance which backend the client is using after switching computers or a wrong auto-probe.
 async function renderBackendInfo() {
   const el = $("backendInfo");
   if (!el) return;
@@ -7214,8 +7085,7 @@ async function renderBackendInfo() {
   }
 }
 
-// 版本与自更新：检查更新只是「问一下」，装不装由人点。
-// 升级前服务端会先把当前版本整包备份到 data\backup\，升完要重启客户端才生效。
+// Version and self-update: checking only asks, and the user decides whether to install; before upgrading, the server backs up the whole current version to data/backup/, and the client must restart afterward to apply it.
 async function renderUpdateInfo(force = false) {
   const el = $("updateInfo");
   if (!el) return null;
@@ -7223,7 +7093,7 @@ async function renderUpdateInfo(force = false) {
   el.textContent = "检查中…";
   try {
     const info = await api(`/api/update/check${force ? "?force=1" : ""}`);
-    // 界面只显示公开版本；内部号放在括号里，升级判断仍由后端按内部号做。
+    // Show only public versions in the UI, keep internal numbers in parentheses, and let the backend decide upgrades by internal number.
     const currentPublic = info.current_public || info.current || "?";
     const remotePublic = info.public_version || info.remote;
     const internalBuild = info.current && info.current !== currentPublic
@@ -7302,7 +7172,7 @@ async function saveDirSettings() {
     const n = (fresh.sync?.linked?.length || 0) + (fresh.sync?.copied?.length || 0);
     if (accepted) renderLoras(fresh.resources.loras);
     if (backendBefore !== backendNow) {
-      // 路径是启动时算一次的，所以这里只能提示重启 —— 别让人以为点了没反应
+      // The path is computed once at startup, so only suggest a restart instead of making the button seem to do nothing.
       toast("后端目录已保存，重启客户端后生效", "ok");
     } else {
       toast(n ? `已保存，自动链接 ${n} 个 LoRA` : "已保存并刷新", "ok");
@@ -7367,7 +7237,7 @@ function bindEvents() {
     el.addEventListener("click", closeQualityTagEditor);
   });
   $("btnModelPresetReset")?.addEventListener("click", resetModelGenerationPreset);
-  // 参考图（ControlNet）：槽位是 renderControlNet() 现搭的，这里只接全局那几个
+  // Reference image ControlNet: slots are built by renderControlNet, so only attach those global ones here.
   $("cnAdd").addEventListener("click", () => {
     S.controlnets.push(newControlNetSlot(defaultControlNetType()));
     renderControlNet();
@@ -7375,11 +7245,11 @@ function bindEvents() {
   $("cnFile").addEventListener("change", (e) => {
     pickControlNetFile(e.target.files?.[0], S.cnPickTarget)
       .catch((err) => toast(uiError(err), "err"));
-    e.target.value = "";              // 同一张图能再选一次
+    e.target.value = "";              // The same image can be selected again.
   });
   $("posePickClose").addEventListener("click", closePosePicker);
   $("posePickModal").querySelector(".modal-bg").addEventListener("click", closePosePicker);
-  // 直接把图拖进窗口也能当参考图（电脑上比点两次文件框快）：挂到第一个空槽
+  // Drop an image directly onto the window to use it as a reference, faster than two file-dialog clicks on desktop, and attach it to the first empty slot.
   document.addEventListener("dragover", (e) => { if (e.dataTransfer) e.preventDefault(); });
   document.addEventListener("drop", (e) => {
     const file = e.dataTransfer?.files?.[0];
@@ -7409,7 +7279,7 @@ function bindEvents() {
     try { await api("/api/interrupt", { method: "POST" }); toast("已发送中断"); }
     catch (err) { toast(uiError(err), "err"); }
   });
-  // 「启动后端」：电脑顶栏那个按钮走这一套；手机页面上没有它，走壳的 ⋮ 菜单
+  // Start backend: the desktop top-bar button uses this path; mobile has no such button and uses the shell three-dot menu.
   async function startBackend(btn) {
     const label = btn.textContent;
     btn.disabled = true;
@@ -7429,7 +7299,7 @@ function bindEvents() {
     refreshStatus();
   }
   $("btnStartBackend").addEventListener("click", () => startBackend($("btnStartBackend")));
-  // 「关闭后端」只停当前后端，不退出客户端；再次生成前需要点「启动后端」。
+  // Close Backend stops only the current backend without exiting the client, and Start Backend is required before generating again.
   async function stopBackend() {
     if (S.restart?.running) return toast(uiText("后端正在重启，不能关闭"), "err");
     if (!await uiConfirm("关闭后端？正在生成的任务会中断。")) return;
@@ -7455,7 +7325,7 @@ function bindEvents() {
       refreshStatus();
     }
   }
-  // 「重启后端」：电脑顶栏、目录弹窗和手机入口共用同一套应用内确认弹窗。
+  // Restart backend uses the same in-app confirmation dialog from the desktop top bar, directory dialog, and phone entry.
   async function restartBackend() {
     if (S.restart?.running) return toast("后端已经在重启中");
     if (!await uiConfirm("重启后端？正在生成的任务会中断。")) {
@@ -7475,11 +7345,11 @@ function bindEvents() {
   $("btnRestartBackend2")?.addEventListener("click", restartBackend);
   $("btnStopBackend")?.addEventListener("click", stopBackend);
   bindImageZoom();
-  // 手机上看大图：碰屏幕就唤醒翻页箭头，停手 2.5 秒再淡掉
+  // Tap to wake page arrows when viewing large images on phone and fade them after 2.5 seconds idle.
   ["pointerdown", "touchstart", "wheel"].forEach((evt) =>
     $("modal").addEventListener(evt, wakeModalUi, { passive: true }));
 
-  // 手机上把「宽高数字框」收起来：预设 chips 已经覆盖常用比例，需要精确尺寸时再展开
+  // Collapse the width and height number inputs on mobile because preset chips cover common ratios, expanding only for exact sizes.
   if (document.documentElement.classList.contains("mobile")) {
     const sizeBtn = $("btnCustomSize");
     if (sizeBtn) {
@@ -7491,7 +7361,7 @@ function bindEvents() {
     }
   }
 
-  // 手机版：底部 tab 切换。电脑上 html 没有 .mobile 这个 class，这段等于不存在。
+  // Mobile version: bottom tab switching; on desktop, html lacks the .mobile class so this block does not exist.
   const tabBar = document.getElementById("mobileTabs");
   if (tabBar && document.documentElement.classList.contains("mobile")) {
     const showTab = (name) => {
@@ -7501,9 +7371,9 @@ function bindEvents() {
         btn.classList.toggle("on", btn.dataset.tab === name);
       }
       window.scrollTo(0, 0);
-      // 重绘页（2026-10-03 起取代「姿势」tab）：缩略图和画布尺寸都要现算
+      // Inpaint page (replaced the Pose tab from 2026-10-03): thumbnails and canvas size are computed on the fly.
       if (name === "rp" && window.SDRepaint && SDRepaint.refresh) SDRepaint.refresh();
-      // 姿势库是页面加载时的快照，切回姿势页时重拉一次，免得看到旧列表
+      // The pose library is a page-load snapshot and refetches on returning to the pose page to avoid stale lists.
       if (name === "pose" && window.SDPose && SDPose.refresh) SDPose.refresh();
     };
     for (const btn of tabBar.querySelectorAll("button")) {
@@ -7515,11 +7385,11 @@ function bindEvents() {
       });
     }
     S.showTab = showTab;
-    // App 或整个页面重新进入时固定在模型页；生成页由中央加号独立打开。
+    // Re-entering the app or whole page always lands on the model page, while the generator page opens separately from the center plus button.
     showTab("models");
   }
 
-  // 手机配对页：通道开关、配对码、设备名单、壳 APK 分发都在那一页
+  // Phone pairing page contains channel toggle, pairing code, device list, and shell APK distribution.
   $("btnPair").addEventListener("click", () => {
     if(window.SDLocal?.active && typeof window.SDShell?.pair === "function")window.SDShell.pair();
     else location.href = "/pair";
@@ -7544,9 +7414,8 @@ function bindEvents() {
       toast(uiError(error), "err");
       return;
     }
-    // 顺手把窗口也关掉。独立窗口（--app 模式）通常允许；普通标签页浏览器会拒绝，
-    // 那就留着下面这段提示文字让人手动关 —— 托盘那边还有一道兜底。
-    setTimeout(() => { try { window.close(); } catch (error) { /* 浏览器不允许就算了 */ } }, 600);
+    // Also close the window: standalone window in - -app mode usually allows it while regular browser tabs refuse, so leave the hint text below for manual closing and keep the tray fallback.
+    setTimeout(() => { try { window.close(); } catch (error) { /* If the browser disallows it, allow skipping it. */ } }, 600);
     document.body.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:center;height:100vh;
         color:#8b93a7;font:14px system-ui;text-align:center;line-height:1.9">
@@ -7555,14 +7424,13 @@ function bindEvents() {
           <div>${escapeHtml(uiText("再次双击 SD Studio 后，此页面会自动重新连接。"))}</div>
         </div>
       </div>`;
-    // 退出之后服务是停的，这个页面留着没用。等下次双击启动器把服务拉起来，
-    // 自己刷新回界面 —— 这样就不会多堆一个窗口出来。
+    // After exit the service is stopped and this page is useless; on next launcher start it reconnects and refreshes to the UI without stacking an extra window.
     const timer = setInterval(async () => {
       try {
         await api("/api/status");
         clearInterval(timer);
         location.reload();
-      } catch { /* 服务还没回来，继续等 */ }
+      } catch { /* The service has not returned yet, keep waiting. */ }
     }, 1500);
   });
   $("btnRefreshRes").addEventListener("click", async () => {
@@ -7584,7 +7452,7 @@ function bindEvents() {
 
   $("btnApplyLoras").addEventListener("click", applyLoras);
   $("btnClearLoras").addEventListener("click", clearLoras);
-  // 手机上选 LoRA 走那个全屏弹窗；生成页那份列表默认收着，想摊开看全部再点「展开全部」
+  // Selecting a LoRA on phone uses the full-screen dialog, and the generator list stays collapsed until Expand all is clicked.
   $("btnLoraPick")?.addEventListener("click", openLoraGallery);
   $("btnLoraToggle")?.addEventListener("click", () => {
     S.loraExpandAll = !S.loraExpandAll;
@@ -7713,12 +7581,12 @@ function bindEvents() {
   $("btnCoverClear").addEventListener("click", () => {
     if (S.coverTarget !== null && S.coverTarget !== undefined) clearCover(S.coverTarget);
   });
-  // 封面弹窗是叠在 LoRA 库上面的：关它只关自己，别把 LoRA 库一起收掉
+  // The cover dialog overlays the LoRA library and closing it must not close the library.
   $("coverModal").querySelectorAll("[data-cover-close]").forEach((el) => {
     el.addEventListener("click", () => { $("coverModal").hidden = true; disarmModalHistory(); });
   });
   $("delLoraConfirm").addEventListener("change", (e) => {
-    $("btnDelLoraGo").disabled = !e.target.checked;      // 必须手动勾一下才给删
+    $("btnDelLoraGo").disabled = !e.target.checked;      // Deletion requires a manual check first.
   });
   $("btnDelLoraGo").addEventListener("click", confirmDeleteLora);
   $("delLoraModal").querySelectorAll("[data-del-close]").forEach((el) => {
@@ -7788,9 +7656,7 @@ function bindEvents() {
     renderLibrary();
     if ($("libList")) $("libList").scrollTop = 0;
   }, 200));
-  // 修饰语面板的初始状态：安卓默认收起（用户要求：手机上直接进词表不用先划过去），
-  // 桌面默认展开；用户手动开合过就按记住的状态来。
-  // 修饰语面板：每次刷新都默认叠起（展开状态只在本次会话里有效，不写 localStorage）
+  // Initial modifier panel state: collapsed by default on Android per the user request to enter the word list without swiping, expanded by default on desktop, and remembered after manual toggles; the modifier panel resets to collapsed on each refresh because expanded state is session-only and not written to localStorage.
   S.modsOpen = false;
   $("btnModsToggle").addEventListener("click", () => {
     const nextOpen = !S.modsOpen;
@@ -7804,7 +7670,7 @@ function bindEvents() {
     resetLibraryDrafts();
     renderMods();
   });
-  // 手改提示词（或别的按钮改了它）时，已选词条/来源预览也跟着更新
+  // Editing the prompt manually or through other buttons updates selected entries and source preview too.
   $("prompt").addEventListener("input", debounce(() => {
     if (!$("libModal").hidden) renderPickedTerms();
     renderPromptProvenance("prompt");
@@ -7858,7 +7724,7 @@ function bindEvents() {
   }, true);
   document.addEventListener("keydown", (e) => {
     if ($("modal").hidden || $("galleryUpscale")?.open) return;
-    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target?.tagName)) return;   // 别抢输入框的方向键
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target?.tagName)) return;   // Do not steal arrow keys from input fields.
     if (e.key === "ArrowLeft") { e.preventDefault(); gotoAdjacent(-1); }
     if (e.key === "ArrowRight") { e.preventDefault(); gotoAdjacent(1); }
   });
@@ -7887,7 +7753,7 @@ function bindEvents() {
   });
   $("btnPrevImg").addEventListener("click", () => gotoAdjacent(-1));
   $("btnNextImg").addEventListener("click", () => gotoAdjacent(1));
-  // 相册式大图：详情抽屉的开关（手机底部那排按钮）
+  // Album-style large image toggles the detail drawer from the bottom button row on phones.
   $("btnSheet").addEventListener("click", () => {
     if ($("modal").classList.contains("sheet-open")) { collapseDetails(); return; }
     const open = $("modal").classList.toggle("sheet-open");
@@ -7903,7 +7769,7 @@ function bindEvents() {
       toast(uiError(err), "err");
     }
   });
-  // 打开图片存放目录（data\images）：桌面端专用；接口也只认本机请求
+  // Open the image storage directory data/images; desktop only and the endpoint accepts local requests only.
   if ($("btnOpenFolder")) {
     $("btnOpenFolder").addEventListener("click", async () => {
       try {
@@ -7968,7 +7834,7 @@ function debounce(fn, wait) {
   };
 }
 
-/* ------------------------------------------------------------------ 启动 */
+/* Startup. */
 
 const GENERATION_RESET_IDS = [
   "width", "height", "steps", "cfg", "seed", "batchCount", "directFinish",
@@ -8003,7 +7869,7 @@ function resetGenerationFormControls() {
   window.SDI2I?.resetForBackend?.();
   window.SDRepaint?.resetState?.("");
   S.controlnets = [];
-  try { localStorage.removeItem(CN_STORE_KEY); } catch { /* 忽略存储异常 */ }
+  try { localStorage.removeItem(CN_STORE_KEY); } catch { /* Ignore storage errors. */ }
   renderControlNet();
 }
 
@@ -8052,7 +7918,7 @@ async function init() {
 
   resetPositivePrompts();
   resetGenerationFormControls();
-  // 浏览器可能在脚本执行后恢复表单值；仅在用户尚未操作前于 pageshow 重置一次，绝不覆写用户刚挂载的参考图或参数。
+  // Browsers may restore form values after script execution; reset once on pageshow only before user interaction and never overwrite a just-mounted reference image or parameters.
   window.addEventListener("pageshow", event => {
     if (!event.persisted && !startupUserInteracted) {
       resetPositivePrompts();
@@ -8064,15 +7930,15 @@ async function init() {
     }
   });
   bindEvents();
-  renderSizeChips();                 // 先画默认画幅，别让左栏空着等资源扫描
-  setGalleryCollapsed(true);   // 每次进入默认收起，旧的展开记录不覆盖此默认值
+  renderSizeChips();                 // Draw the default canvas first so the left pane does not stay empty during resource scanning.
+  setGalleryCollapsed(true);   // Collapsed by default on each entry, and old expanded records do not override this default.
 
-  // 能立刻拿到的东西先出：图库读 SQLite 最快，状态和队列放后台
+  // Emit fast-available data first: gallery reads SQLite fastest while status and queue load in the background.
   loadGallery(true).catch((err) => toast(`${uiText("图库读取失败")}：${uiError(err)}`, "err"));
-  refreshStatus().catch(() => { /* 状态栏下次轮询会补上 */ });
-  refreshJobs().catch(() => { /* 同上 */ });
-  // 页面可能是下载中途打开的（或者刚刷新过），先查一次下载状态再接上轮询
-  pollDownloads().catch(() => { /* 后端旧版本时忽略 */ });
+  refreshStatus().catch(() => { /* The status bar fills this in on the next poll. */ });
+  refreshJobs().catch(() => { /* Same as above. */ });
+  // The page may open mid-download or after a refresh; check download status once before starting polling.
+  pollDownloads().catch(() => { /* Ignore on older backend versions. */ });
 
   try {
     S.settings = await api("/api/settings");
@@ -8082,7 +7948,7 @@ async function init() {
     if ($("attnPreserve")) {
       $("attnPreserve").checked = S.settings.attention_preserve !== false;
     }
-  } catch { /* 用页面默认值 */ }
+  } catch { /* Use the page default. */ }
 
   try {
     await loadResources();
@@ -8090,18 +7956,18 @@ async function init() {
     toast(`${uiText("资源扫描失败")}：${uiError(err)}`, "err");
   }
 
-  // 每次重启保持干净默认状态，不恢复旧会话的 ControlNet 槽位或旧草稿参数。
+  // Each restart keeps clean defaults and does not restore old ControlNet slots or draft parameters.
   S.controlnets = [];
-  try { localStorage.removeItem(CN_STORE_KEY); } catch { /* 忽略存储异常 */ }
+  try { localStorage.removeItem(CN_STORE_KEY); } catch { /* Ignore storage exceptions. */ }
   renderControlNet();
   await window.SDLocal?.restoreDraft();
   selectTopSelectableModel({force: true});
   onModelChange();
   refreshModelControls();
   markActiveSize();
-  loadControlNet().catch(() => { /* 后端旧版本没有这个接口，忽略 */ });
+  loadControlNet().catch(() => { /* Ignore this missing endpoint on older backend versions. */ });
 
-  // 词库数据后台预取：排序要知道分类顺序，不打开词库也要能排对
+  // Prefetch lexicon data in the background so sorting knows category order even before opening the lexicon.
   loadLibraryData().then(() => refreshCustomLibrary()).catch(() => {});
 
   setInterval(refreshStatus, 3000);

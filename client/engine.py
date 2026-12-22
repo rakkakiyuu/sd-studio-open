@@ -1,9 +1,4 @@
-"""A1111 后端的生命周期管理：状态探测、启动、GPU 与训练占用检测。
-
-启动方式照着 lora_pipeline\\start_webui.ps1 来：直接用 venv 里的 python.exe 调
-launch.py。原因记在那份脚本里 —— 这台机器的 `py` 启动器在受限账户下找不到
-Python，走 webui-user.bat 会直接失败。
-"""
+"""Manage the A1111 backend lifecycle with status probing, startup, and GPU and training usage checks, starting it through the venv python.exe invoking launch.py as in lora_pipeline/start_webui.ps1 because the py launcher fails under restricted accounts and webui-user.bat fails directly."""
 
 from __future__ import annotations
 
@@ -27,28 +22,22 @@ from paths import (A1111_DIR, A1111_MODELS, A1111_PY, BACKEND, BACKEND_API, BACK
 
 _CREATE_NEW_PROCESS_GROUP = 0x00000200
 
-# 客户端跑在 pythonw.exe 下，自己本来就没有控制台；这时再调 nvidia-smi /
-# powershell 这类控制台程序，Windows 会给子进程新分配一个控制台窗口。Win11 的
-# 默认终端是 Windows Terminal，于是每轮轮询都闪出一个黑框。带上这个标志即可。
+# The client runs under pythonw.exe without a console, so launching nvidia-smi or powershell would make Windows allocate a console window and Windows Terminal would flash a black box each poll; pass this flag to prevent it.
 _CREATE_NO_WINDOW = 0x08000000
 
-# 后端生命周期只允许一个线程同时操作。重启会先停再起，不能让两个请求交叉执行。
+# Only one thread may operate the backend lifecycle at a time; restart stops first and then starts so two requests cannot interleave.
 _backend_lifecycle_lock = threading.RLock()
 _backend_process: subprocess.Popen | None = None
 _workspace_process: subprocess.Popen | None = None
 _client_exiting = False
 _BACKEND_PORT_SPAN = 5
 
-# 训练状态缓存（10 秒），避免前端 3 秒一次轮询时反复起 PowerShell
+# Training status cache (10 seconds) avoids repeated PowerShell launches from 3-second frontend polling.
 _train_cache: dict = {}
 
 
 def port_open(port: int | None = None, host: str | None = None, timeout: float = 1.0) -> bool:
-    """后端端口通不通。
-
-    port / host 不写进参数默认值：默认值在 import 时就定死了，改了 WEBUI_PORT
-    也不会生效（自检脚本把后端换到空闲端口时踩过这个）。
-    """
+    """Check whether the backend port is reachable, with port and host not default arguments because defaults are fixed at import time and would ignore WEBUI_PORT changes."""
     if port is None:
         port = comfy_compat.port() if comfy_compat.enabled() else WEBUI_PORT
     host = WEBUI_HOST if host is None else host
@@ -58,7 +47,7 @@ def port_open(port: int | None = None, host: str | None = None, timeout: float =
 
 
 def webui_alive(timeout: float = 2.0) -> bool:
-    """端口开着并且 API 有响应。加载模型期间会短暂返回 False。"""
+    """Return true when the port is open and the API responds, briefly returning false while a model is loading."""
     return port_open() and a1111.is_alive(timeout)
 
 
@@ -70,7 +59,7 @@ def _log_paths() -> tuple:
 
 
 def _backend_args() -> list[str]:
-    """A1111 必须固定端口；否则 7860 被旧实例短暂占用时会自动落到 7861。"""
+    """Uses a fixed port for A1111 so a brief old-instance occupation of 7860 cannot silently fall back to 7861."""
     args = list(WEBUI_ARGS)
     is_a1111_launch = any(Path(str(arg)).name.lower() == "launch.py" for arg in args)
     if not is_a1111_launch:
@@ -91,11 +80,7 @@ def _backend_args() -> list[str]:
 
 
 def _backend_listeners() -> dict[str, set[int]]:
-    """当前占用本后端端口段的可疑监听者。
-
-    主端口只接受 python；相邻端口只接受命令行明确带 launch.py 的 A1111，
-    避免误动用户其它服务。
-    """
+    """List suspicious listeners occupying the backend port range, accepting only python on the main port and A1111 with launch.py in the command line on adjacent ports to avoid disrupting other user services."""
     ports = [WEBUI_PORT + offset for offset in range(_BACKEND_PORT_SPAN)]
     found = detect.listening_pids(ports)
     out: dict[str, set[int]] = {}
@@ -122,14 +107,13 @@ def start_webui() -> dict:
 
 
 def _start_webui() -> dict:
-    """拉起 A1111。已经在跑就什么都不做。"""
+    """Start A1111, doing nothing if it is already running."""
     global _backend_process
     if _client_exiting:
         return {"started": False, "reason": "客户端正在退出"}
     if webui_alive():
         return {"started": False, "reason": "后端已经在运行"}
-    # 端口出现之前仍属于同一次冷启动。进程句柄比缓存 PID 更可靠，
-    # 不会因端口尚未监听或 PID 复用而重复拉起另一份 GPU 后端。
+    # Until the port appears it is still the same cold start; a process handle is more reliable than a cached PID and avoids launching a second GPU backend on PID reuse.
     if _backend_process is not None and _backend_process.poll() is None:
         return {"started": False, "starting": True, "pid": _backend_process.pid,
                 "reason": "后端启动中…"}
@@ -156,8 +140,7 @@ def _start_webui() -> dict:
                 "reason": f"检测到残留后端实例 {stale}，先清理再启动"}
 
     log, err = _log_paths()
-    # 后端继承的用户 TEMP 可能不存在或对当前启动身份不可写。
-    # 独立工作目录先实际探写，再仅为本次子进程设置，避免导入依赖时才退出。
+    # The inherited user TEMP may not exist or be writable by the current startup identity; probe an independent working directory first and set it only for this child process so imports do not fail.
     temp_dir = LOGS_DIR / "backend-tmp"
     try:
         import tempfile
@@ -169,8 +152,7 @@ def _start_webui() -> dict:
     env = os.environ.copy()
     env["TEMP"] = str(temp_dir)
     env["TMP"] = str(temp_dir)
-    # 后端安装目录可能只读，diskcache 会在导入时写 SQLite。
-    # 使用客户端数据目录的新缓存，不搬动或修改安装目录中的旧数据库。
+    # Backend install directory may be read-only while diskcache writes SQLite on import; use a new cache in the client data directory without moving or changing old databases in the install directory.
     cache_dir = LOGS_DIR / "backend-cache"
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -192,7 +174,7 @@ def _start_webui() -> dict:
         out.write(f"\n===== {datetime.now():%Y-%m-%d %H:%M:%S} 客户端拉起后端 =====\n".encode("utf-8"))
         out.flush()
         args = _backend_args()
-        # 参数已由客户端写入成品 PNG；无需向只读后端安装目录另写 params.txt。
+        # Parameters are already written by the client into the finished PNG, so no params.txt needs to be written into the read-only backend install directory.
         if "--no-prompt-history" not in args:
             args.append("--no-prompt-history")
         proc = subprocess.Popen(
@@ -219,7 +201,7 @@ def _comfy_root() -> Path:
 
 
 def _comfy_model_paths() -> dict:
-    """只暴露 ComfyUI 统一模型根目录；训练 LoRA 由启动时硬链接进来。"""
+    """Expose only the ComfyUI unified model root directory, with training LoRAs hard-linked in at startup."""
     models = A1111_MODELS
     values = {
         "checkpoints": [models / "checkpoints"],
@@ -276,7 +258,7 @@ def comfy_workspace_port() -> int:
 
 
 def start_comfy_workspace() -> int:
-    """用相同模型目录运行独立的 ComfyUI 编辑工作区。"""
+    """Runs an independent ComfyUI editing workspace against the same model directory."""
     global _workspace_process
     from comfy_backend import ComfyBackend, ComfyError
 
@@ -311,7 +293,7 @@ def _launch_comfy(scratch: Path, port: int, log: Path) -> subprocess.Popen:
     for name in ("input", "output", "user", "temp"):
         (scratch / name).mkdir(parents=True, exist_ok=True)
     config = scratch / "model-paths.yaml"
-    # JSON 可直接作为 YAML 读取，也能保留 Windows 路径中的空格。
+    # JSON can be read directly as YAML and preserves spaces in Windows paths.
     config.write_text(json.dumps({"sd_studio": _comfy_model_paths()},
                                  ensure_ascii=False), encoding="utf-8")
     args = [
@@ -330,7 +312,7 @@ def _launch_comfy(scratch: Path, port: int, log: Path) -> subprocess.Popen:
 
 
 def wait_ready(timeout: float = 300.0, interval: float = 2.0) -> bool:
-    """等后端 API 起来。A1111 冷启动实测约 56 秒。"""
+    """Wait for the backend API to come up, with A1111 cold start measured at about 56 seconds."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         if a1111.is_alive(2.0):
@@ -339,21 +321,11 @@ def wait_ready(timeout: float = 300.0, interval: float = 2.0) -> bool:
     return False
 
 
-# ---------------------------------------------------------------- 停 / 重启
+# Stop / restart.
 #
-# 为什么要有这一段：A1111 跑久了会出各种「重启一下就好」的状态 —— 显存没释放、
-# 装了新扩展、出图卡死。以前只能去任务管理器结束进程再点「启动后端」。
+# This restart path handles A1111 states fixed by a restart such as unreleased VRAM, new extensions, or hung generation, avoiding manual Task Manager kills.
 #
-# 两条路：
-#   1. 优雅：POST /sdapi/v1/server-restart，让 A1111 自己重启（需要启动参数里有
-#      --api-server-stop，本机的启动参数一直带着它）。判定成功的标准是「端口真的
-#      下去过」—— 老版本没这个接口时会一直开着，那时走第 2 条。另外，后端那个
-#      python.exe 是 venv 转发壳时这条一定坏（见 python_is_redirector），直接跳过。
-#   2. 硬停：netstat 找出监听端口的 pid，确认进程名是 python 再 taskkill /T /F，
-#      然后按「启动后端」那套重新拉起来。端口被别的程序占着时只报错，绝不误杀。
-
-# 重启是个慢动作（停 + 冷启动约 1 分钟），接口层不能把请求挂在那里等，
-# 所以状态放这里：后台线程更新，界面轮询 /api/status 的 restart 字段。
+# Restart in two ways: gracefully POST to /sdapi/v1/server-restart and confirm the port actually went down, skipping the venv python.exe redirector case, or force stop the listening python process found via netstat after checking its name, then start it again; never kill another program holding the port, and track the slow restart in a background thread with status polled through /api/status.
 _restart_lock = threading.Lock()
 _restart_state: dict = {
     "running": False, "phase": "", "message": "", "ok": None,
@@ -362,16 +334,13 @@ _restart_state: dict = {
 
 
 def restart_state() -> dict:
-    """给界面看的重启进度。没在重启时也有值（running=False）。"""
+    """Restart progress for the UI, always having a value with running=False when idle."""
     with _restart_lock:
         return dict(_restart_state)
 
 
 def begin_restart() -> dict:
-    """发起一次重启，立刻返回；真正的活儿在后台线程里。
-
-    正在重启时重复点只认第一次，不会排队第二次。
-    """
+    """Trigger a restart and return immediately while the work runs in a background thread, ignoring repeated clicks during an ongoing restart."""
     with _restart_lock:
         if _restart_state["running"]:
             return {"restarting": True, "already": True,
@@ -391,7 +360,7 @@ def _restart_worker() -> None:
 
     try:
         result = restart_webui(note=note)
-    except Exception as exc:                       # noqa: BLE001 - 线程不能悄悄死掉
+    except Exception as exc:                       # Ignore broad exception warnings here because threads must not die silently.
         result = {"ok": False, "reason": f"重启时出错：{exc}"}
     ok = bool(result.get("ok"))
     with _restart_lock:
@@ -404,11 +373,7 @@ def _restart_worker() -> None:
 
 
 def backend_pids() -> list[int]:
-    """当前握着后端端口的进程号。
-
-    不用 data\\logs\\webui.pid 当主依据：A1111 自己会 spawn 子进程，真正监听的是
-    子进程（README 记过这个坑），而且后端也可能是别的入口拉起来的。
-    """
+    """Returns the process ID holding the backend port rather than relying primarily on data/logs/webui.pid because A1111 spawns the actual listening child process and other entry points may start the backend."""
     if comfy_compat.enabled():
         owned = _backend_process
         return [owned.pid] if owned and owned.poll() is None else []
@@ -417,7 +382,7 @@ def backend_pids() -> list[int]:
 
 
 def _kill_process_tree(pid: int) -> None:
-    """先 taskkill 整棵树；沙箱/权限拒绝时再用 PowerShell 补一次。"""
+    """Kill the whole process tree with taskkill first, then retry via PowerShell if sandbox or permissions deny it."""
     try:
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
                        capture_output=True, timeout=30, check=False,
@@ -431,7 +396,7 @@ def _kill_process_tree(pid: int) -> None:
 
 
 def _owned_comfy_orphans(scratch: Path, port: int, pid_file: Path | None = None) -> set[int]:
-    """客户端重启后，用本实例生成的配置路径识别遗留的 ComfyUI。"""
+    """Identify a leftover ComfyUI instance after client restart using the config path generated by this instance."""
     candidates = {int(pid) for pids in detect.listening_pids([port]).values() for pid in pids}
     if pid_file:
         try:
@@ -514,11 +479,7 @@ def stop_webui(timeout: float = 30.0) -> dict:
 
 
 def _stop_webui(timeout: float = 30.0) -> dict:
-    """停掉后端，连带它的子进程。找不到就当作已经停了。
-
-    只动「进程名里带 python」的目标 —— 端口被别的程序占着时宁可报错，
-    也不能顺手把它杀了。
-    """
+    """Stop the backend and its child processes, treating a missing process as already stopped and only targeting processes whose name contains python so unrelated services on the port are never killed."""
     if comfy_compat.enabled():
         result = _stop_owned_backend(timeout)
         if not result["pids"] and port_open():
@@ -542,7 +503,7 @@ def _stop_webui(timeout: float = 30.0) -> dict:
     for pid in sorted(pids):
         name = process_name(pid)
         if not name:
-            continue                              # 进程早没了，只是 pid 文件还留着
+            continue                              # The process is long gone and only the pid file remains.
         if "python" in name.lower():
             targets.append(pid)
         else:
@@ -569,7 +530,7 @@ def _stop_webui(timeout: float = 30.0) -> dict:
 
 
 def _graceful_restart(note, wait_down: float = 40.0) -> bool:
-    """让 A1111 自己重启。成功 = 端口真的下去过（老后端没这接口时会一直开着）。"""
+    """Restarts A1111 itself, succeeding only when the port actually went down and remaining open on older backends without the endpoint."""
     if not a1111.is_alive(2.0):
         return False
     note("stopping", "正在让后端自己重启…")
@@ -589,18 +550,7 @@ _redirector_cache: dict = {}
 
 
 def python_is_redirector(py) -> bool:
-    """这个 python.exe 是不是「转发壳」（venv 里常见：真解释器是它拉起的子进程）。
-
-    为什么要问这个：A1111 自带的 server-restart 是用
-    `os.execl(sys.executable, sys.executable, *sys.argv)` 重启的。转发壳上这条会坏 ——
-    壳把 argv 原样转给真解释器，真解释器就把「壳自己的路径」当成脚本去开，
-    报一句 `can't open file ...venv\\Scripts\\python.exe` 然后退出，后端再也起不来
-    （2026-10-04 在这台机器上实测：本机 A1111 的 venv 就是转发壳）。
-    所以这种环境不走优雅重启，直接硬停再拉起。
-
-    判据就是直接试一次：起个一次性进程打印自己的 pid，和 Popen 给的 pid 不一样
-    就是壳。结果按路径缓存 —— 一次重启只探一遍。
-    """
+    """Detect whether this python.exe is a forwarding shell whose real interpreter is a child process, because the A1111 server-restart via os.execl breaks under such shells; detect it by comparing a one-off process PID with the Popen PID, cache by path, and hard-stop then relaunch instead of graceful restart for these environments."""
     key = str(py)
     if key in _redirector_cache:
         return _redirector_cache[key]
@@ -612,7 +562,7 @@ def python_is_redirector(py) -> bool:
         out, _ = proc.communicate(timeout=30)
         redirector = int(out.decode("ascii", "replace").strip()) != proc.pid
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        redirector = False                          # 探不出来就当正常，还能靠兜底
+        redirector = False                          # Treat an inconclusive probe as normal and rely on the fallback.
     _redirector_cache[key] = redirector
     return redirector
 
@@ -623,10 +573,7 @@ def restart_webui(note=None, ready_timeout: float = 300.0) -> dict:
 
 
 def _restart_webui(note=None, ready_timeout: float = 300.0) -> dict:
-    """重启后端。整个过程一两分钟，调用方要放在后台线程里跑。
-
-    后端没在跑的时候重启 = 启动（点「重启」时后端是死的也很常见）。
-    """
+    """Restart the backend, taking one or two minutes so callers must run it in a background thread, and treat restarting a stopped backend as starting it."""
     if _client_exiting:
         return {"ok": False, "reason": "客户端正在退出"}
     note = note or (lambda phase, message: None)
@@ -635,7 +582,7 @@ def _restart_webui(note=None, ready_timeout: float = 300.0) -> dict:
         note("loading", "后端已自己重启，正在等它加载完…")
         if wait_ready(timeout=min(ready_timeout, 180.0)):
             return {"ok": True, "mode": "graceful", "ready": True}
-        # 它自己没回来（扩展报错、端口没抢回来…）：别把后端留在死状态，走兜底
+        # If it does not come back (extension error, port not reclaimed, and so on), do not leave the backend dead; use the fallback.
         note("starting", "它自己没起来，正在按「停掉再拉起」兜底…")
 
     stop = stop_webui()
@@ -669,7 +616,7 @@ def _run(cmd: list[str], timeout: float = 10.0, encoding: str = "utf-8") -> str:
 
 
 def gpu_status() -> dict:
-    """读显卡状态。nvidia-smi 不在或失败时返回 available=False。"""
+    """Read GPU status, returning available=False when nvidia-smi is missing or fails."""
     raw = _run([
         "nvidia-smi",
         "--query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu",
@@ -700,7 +647,7 @@ def gpu_status() -> dict:
 
 
 def gpu_processes() -> list[dict]:
-    """当前占用显卡的计算进程。"""
+    """Returns the compute processes currently occupying the GPU."""
     raw = _run([
         "nvidia-smi",
         "--query-compute-apps=pid,process_name,used_memory",
@@ -719,11 +666,7 @@ def gpu_processes() -> list[dict]:
 
 
 def emergency_stop_memory() -> dict:
-    """中断未释放提交量时只停本机已确认归属的 A1111；不启动替代进程。
-
-    不等 GPU 互斥（生成请求可能正卡在其中），也不信任过期 pid 文件。
-    端口与 pid 文件仅提供候选，命令行必须同时匹配本后端目录和 launch.py。
-    """
+    """When interrupted with unleased submissions, stop only local A1111 instances confirmed owned by this backend without starting replacements, skip waiting on the GPU mutex or stale pid files, and require both the backend directory and launch.py in the command line for port and pid candidates."""
     if WEBUI_HOST not in {"127.0.0.1", "localhost", "::1"}:
         return {"stopped": False, "reason": "远端后端不执行紧急停止"}
     if not _backend_lifecycle_lock.acquire(blocking=False):
@@ -754,11 +697,7 @@ def emergency_stop_memory() -> dict:
 
 
 def process_alive(pid: int) -> bool:
-    """判断进程是否还在。
-
-    这台机器的受限账户下 `tasklist` 会返回「拒绝访问」，所以优先走 PowerShell
-    的 Get-Process（实测可用），tasklist 只作为兜底。
-    """
+    """Check whether a process is alive, preferring PowerShell Get-Process because tasklist may return access denied under restricted accounts, with tasklist only as fallback."""
     if not pid:
         return False
     out = _run(["powershell", "-NoProfile", "-Command",
@@ -772,7 +711,7 @@ def process_alive(pid: int) -> bool:
 
 
 def process_name(pid: int) -> str:
-    """取进程名。取不到返回空串。"""
+    """Return the process name, or an empty string when it cannot be retrieved."""
     if not pid:
         return ""
     out = _run(["powershell", "-NoProfile", "-Command",
@@ -782,7 +721,7 @@ def process_name(pid: int) -> str:
 
 
 def process_commandline(pid: int) -> str:
-    """取进程命令行；相邻端口清理只针对明确的 launch.py A1111。"""
+    """Returns a process command line for cleanup, targeting only explicit launch.py A1111 instances on adjacent ports."""
     if not pid:
         return ""
     out = _run(["powershell", "-NoProfile", "-Command",
@@ -793,14 +732,7 @@ def process_commandline(pid: int) -> str:
 
 
 def training_status() -> dict:
-    """训练状态 -> {"running": [...], "stale": [...]}。
-
-    只看「PID 存在」会误报 —— 训练进程退出后 PID 会被系统回收给别的进程
-    （实测遇到一个 pid 文件指向 msedge，界面就一直喊着「训练中」）。所以两道关：
-      1. 训练日志还在更新（10 分钟内有写入）—— kohya 每步都写日志，最可靠；
-      2. 进程名是 python —— 不是的话就是 PID 被复用了。
-    先查日志（只读文件时间，几乎零成本），过了这关才去查进程（要起 PowerShell）。
-    """
+    """Map training status to running and stale lists using two checks: training logs updated within 10 minutes, checked first as read-only file times, and the process name being python, verified via PowerShell only if the log check passes to avoid reused-PID false positives."""
     cached = _train_cache.get("data")
     if cached is not None and time.time() - _train_cache.get("at", 0) < 10:
         return cached
@@ -813,7 +745,7 @@ def training_status() -> dict:
                 pid = int(pid_file.read_text(encoding="ascii").strip())
             except (ValueError, OSError):
                 continue
-            # 日志：优先 kohya 的 output\logs\<名字>.log，其次 out\<名字>.out.log
+            # Logs prefer kohya output/logs/name.log, then out/name.out.log.
             short = pid_file.stem[len("train_"):] if pid_file.stem.startswith("train_") else pid_file.stem
             log_age = None
             for candidate in (TRAIN_LOG_DIR / f"{short}.log", OUT_DIR / f"{pid_file.stem}.out.log"):
@@ -840,12 +772,12 @@ def training_status() -> dict:
 
 
 def training_jobs() -> list[dict]:
-    """只返回真的在跑的训练（给自检脚本用）。"""
+    """Return only training jobs that are actually running, for self-check scripts."""
     return training_status()["running"]
 
 
 def status(ready_timeout: float = 2.0) -> dict:
-    """给界面用的整体状态快照。"""
+    """Return the overall status snapshot for the interface."""
     alive = port_open() and a1111.is_alive(ready_timeout)
     info: dict = {
         "webui": {
@@ -854,7 +786,7 @@ def status(ready_timeout: float = 2.0) -> dict:
             "port": comfy_compat.port() if comfy_compat.enabled() else WEBUI_PORT,
             "dir": str(A1111_DIR),
         },
-        # 后端是怎么找到的、用的是哪套 API —— 换机器出问题时先看这里
+        # Where the backend was found and which API it uses, for troubleshooting on another machine.
         "backend": {
             "kind": BACKEND_KIND,
             "api": BACKEND_API,

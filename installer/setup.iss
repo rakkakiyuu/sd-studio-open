@@ -1,4 +1,4 @@
-; 对外版本与内部更新编号分别保存。大权重由安装过程逐文件校验下载。
+; External version and internal update build are stored separately, and large weights are verified per file during installation and download.
 #ifndef StageDir
   #error StageDir is required
 #endif
@@ -7,17 +7,17 @@
 #endif
 
 #ifndef InternalBuild
-  #define InternalBuild "1.8.177"
+  #define InternalBuild "1.8.178"
 #endif
 
 [Setup]
 AppId={{5683ED87-247A-41C4-A810-4E40FC576DB9}
 AppName=SD Studio
-AppVersion=1.0.3
-AppVerName=SD Studio 1.0.3
+AppVersion=1.0.4
+AppVerName=SD Studio 1.0.4
 AppPublisher=SD Studio
-VersionInfoVersion=1.0.3.39
-VersionInfoDescription=SD Studio 1.0.3 - internal build {#InternalBuild}
+VersionInfoVersion=1.0.4.40
+VersionInfoDescription=SD Studio 1.0.4 - internal build {#InternalBuild}
 DefaultDirName={code:DefaultDirectory}
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
@@ -28,7 +28,7 @@ CreateUninstallRegKey=no
 UninstallFilesDir={app}\installer
 UninstallDisplayIcon={app}\client\assets\tray.ico
 OutputDir={#OutputDir}
-OutputBaseFilename=SD-Studio-1.0.3-Core
+OutputBaseFilename=SD-Studio-1.0.4-Core
 SetupIconFile={#StageDir}\client\assets\tray.ico
 WizardStyle=modern
 WizardSizePercent=110

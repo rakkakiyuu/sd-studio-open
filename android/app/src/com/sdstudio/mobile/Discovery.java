@@ -41,28 +41,16 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-/**
- * 在手机当前所在的 Wi-Fi 网段里找出图台。
- *
- * 和旧版 scanForPc 的三个关键区别：
- * 1. 先问 ConnectivityManager 要「真实的 Wi-Fi 网络」，VPN 网络直接不要；
- * 2. 拿不到时才回退枚举网卡，并且排除 tun/tap/ppp/loopback/virtual；
- * 3. TCP 端口开着不算找到 —— 必须再请求 https://<ip>:<port>/api/version，
- *    并校验出图台返回的 JSON 结构。
- *
- * 这里的「信任所有证书」只用于发现阶段的 /api/version 探测：第一次见面还没有
- * 拿到 CA，只能 TOFU。它不会写进 Store，也不会被 Pairing.claim 或已配对连接
- * 使用 —— 那两处的证书 / hostname 校验保持原样。
- */
+/* Trust-all certificates only for discovery /api/version TOFU probing, never stored or used by Pairing.claim or paired connections whose certificate and hostname checks stay intact. */
 final class Discovery {
 
     static final int DEFAULT_PORT = 7871;
 
-    /** 单次 TCP 探测的超时：只是看端口开没开，越短越好。 */
+    /* Timeout for one TCP probe, which only checks whether the port is open, so shorter is better. */
     private static final int TCP_TIMEOUT_MS = 320;
     private static final int HTTP_CONNECT_TIMEOUT_MS = 1200;
     private static final int HTTP_READ_TIMEOUT_MS = 1800;
-    /** 一次自动搜索的总预算：到点就取消剩余任务，绝不让用户干等。 */
+    /* Total budget for one auto-search run: cancel remaining tasks at timeout so users never wait indefinitely. */
     private static final int TOTAL_BUDGET_MS = 12000;
     private static final int WORKERS = 48;
     private static final int MAX_VERSION_BYTES = 65536;
@@ -98,7 +86,7 @@ final class Discovery {
             return host != null && !host.isEmpty();
         }
 
-        /** 给用户看的失败诊断：能区分「没 Wi-Fi」和「探测失败」，不输出任何秘密。 */
+        /* User-facing failure diagnostics distinguish no Wi-Fi from probe failure without exposing any secrets. */
         String diagnostics() {
             StringBuilder text = new StringBuilder();
             if (!wifiSubnets.isEmpty()) {
@@ -223,11 +211,7 @@ final class Discovery {
         }
     }
 
-    /**
-     * 自动搜索。阻塞直到找到 / 预算用完，调用方必须放在后台线程。
-     *
-     * @param savedHost 当前保存的地址，只用于在诊断里提示「这像是旧的 VPN 地址」。
-     */
+    /* Auto-search blocks until found or budget is exhausted, so callers must run it on a background thread; savedHost is only used to hint in diagnostics that it looks like an old VPN address. */
     static Result scan(Context context, int port, String savedHost) {
         long started = System.currentTimeMillis();
         Result result = new Result();
@@ -359,7 +343,7 @@ final class Discovery {
         }
 
         for (Future<Probe> future : futures) {
-            future.cancel(true);                 // 预算到点：先中断，别再开新连接
+            future.cancel(true);                 // Budget exhausted: abort first and do not open new connections.
         }
         pool.shutdownNow();
         try {
@@ -406,7 +390,7 @@ final class Discovery {
                 }
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
                         || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
-                    continue;                    // VPN 盖在 Wi-Fi 上时，别拿 VPN 的地址去扫
+                    continue;                    // Do not scan the VPN address when a VPN overlays Wi-Fi.
                 }
                 LinkProperties link = manager.getLinkProperties(network);
                 if (link == null) {
@@ -470,7 +454,7 @@ final class Discovery {
         }
     }
 
-    /** 当前机器上属于 VPN / 虚拟网卡的 IPv4，用于提示旧的 VPN 候选。 */
+    /* IPv4 addresses of VPN or virtual adapters on this machine, used to hint at old VPN candidates. */
     static List<String> virtualAddresses() {
         Set<String> found = new LinkedHashSet<>();
         try {
@@ -492,18 +476,12 @@ final class Discovery {
                 }
             }
         } catch (Exception ignored) {
-            // 只是提示，拿不到就算了
+            // Hint only; skip it if unavailable.
         }
         return new ArrayList<>(found);
     }
 
-    /**
-     * 保存的地址看起来像 VPN 候选时给一句提示。
-     *
-     * 只提示、不拦：172.16/12 也可能是真实 LAN（比如 172.19.x 的家用路由器），
-     * 所以不能看到 172 就禁止。只有 198.18/15 或「确实出现在虚拟网卡上」的地址
-     * 才明确提醒。
-     */
+    /* Warn but never block when a saved address looks like a VPN candidate, since 172.16/12 can be a real LAN; only flag 198.18/15 or addresses actually seen on a virtual interface. */
     static String vpnHint(String host) {
         if (host == null || host.isEmpty()) {
             return null;
@@ -539,14 +517,7 @@ final class Discovery {
         return new Probe(host, true, false, version.error);
     }
 
-    /**
-     * 只认「出图台结构」的 /api/version：
-     * ok=true、api>0、shell_min>0、mobile.port>0。少一个都不算找到。
-     *
-     * 这是发现阶段的 TOFU 探测：还不知道本机 CA，只能先接受自签证书；
-     * hostname 仍由 HttpsURLConnection 的默认校验器核对，而且这里不发送任何
-     * 配对码 / 客户端证书，所以不能拿它替代真正的配对。
-     */
+    /* Accepts only the image-station /api/version shape: ok=true, api>0, shell_min>0, and mobile.port>0; this discovery-time TOFU probe accepts self-signed certificates before the local CA is known, still checks hostname via the default HttpsURLConnection verifier, and sends no pairing code or client certificate, so it cannot replace real pairing. */
     private static VersionProbe fetchVersion(String host, int port, SSLSocketFactory factory) {
         HttpsURLConnection conn = null;
         try {
@@ -593,7 +564,7 @@ final class Discovery {
 
             @Override
             public void checkServerTrusted(X509Certificate[] chain, String authType) {
-                // 仅发现阶段：第一次见面前没有 CA，先接受自签证书；不保存这条信任。
+                // Discovery phase only: before first contact there is no CA, so accept the self-signed certificate without persisting trust.
             }
 
             @Override

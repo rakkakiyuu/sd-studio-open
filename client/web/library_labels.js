@@ -1,6 +1,4 @@
-/* 社区名称展示层：不拼类别、英文、编号或解释性后缀。
-   仅采用带来源的已复核标签；没有可靠对应的重名保留原文并统计待核实。
-   原始词库与生成用英文均不改写。 */
+/* Community name display: show no category, English, number, or explanatory suffix; use only reviewed labels with sources, keep the original text for duplicates without reliable matches and count them for review, and never rewrite the raw vocabulary or the English used for generation. */
 (function (global) {
   "use strict";
 

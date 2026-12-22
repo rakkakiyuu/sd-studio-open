@@ -1,8 +1,4 @@
-"""生成任务队列。
-
-串行执行：一次只发一个 A1111 请求。8GB 显存上并发只会把耗时拖成两三倍
-（实测同参数出现过 80 秒和 200 秒两种结果），排队反而更快。
-"""
+"""Run generation tasks in a serial queue sending one A1111 request at a time because concurrency on 8GB VRAM pushes latency to two or three times higher and queuing is faster."""
 
 from __future__ import annotations
 
@@ -31,8 +27,7 @@ import submission_identity
 from paths import LOGS_DIR, UPLOADS_DIR
 from negative_prompts import generation_conditioning
 
-# 进程内最多保留多少条任务记录。params 在任务结束/取消时已经清空，这里再给
-# 成功/取消历史记录一个上限；失败记录保留，供跨重启排查和显式重试。
+# Maximum in-process task records; params are cleared when a task ends or is canceled, this caps successful and canceled history while failures are kept for cross-restart diagnosis and explicit retry.
 MAX_RETAINED_JOBS = 200
 AUDIT_LOG = LOGS_DIR / "generation-audit.jsonl"
 _AUDIT_MAX_BYTES = 2 * 1024 * 1024
@@ -92,7 +87,7 @@ def pause(reason: str) -> None:
 
 
 def resume() -> dict:
-    """显式恢复；不启动/重启后端，不自动重试失败项。"""
+    """Perform explicit recovery without starting or restarting the backend or automatically retrying failed items."""
     global _pause_reason
     try:
         with safety.gpu_slot():
@@ -118,13 +113,13 @@ def _now() -> str:
 
 
 def _public(job: dict) -> dict:
-    """轮询只返回状态；GPU 请求体可能包含多张 base64，绝不能重复 JSON 序列化。"""
+    """Poll and return status only, never re-serializing the GPU request body because it may contain multiple base64 images."""
     return {key: value for key, value in job.items()
             if key not in ("params", "_recovered_this_session")}
 
 
 def _prune_finished_locked() -> None:
-    """只裁成功和取消记录，保留失败历史及排队/运行中的任务。"""
+    """Prunes only succeeded and cancelled records while keeping failure history and queued or running tasks."""
     if len(_jobs) <= MAX_RETAINED_JOBS:
         return
     keep: list[str] = []
@@ -141,7 +136,7 @@ def _prune_finished_locked() -> None:
 
 
 def _record_audit(job_id: str, audit: dict) -> None:
-    """保存可审计摘要并写 JSONL；只写哈希/摘要，不写完整提示词。"""
+    """Save an auditable summary to JSONL with only hashes and summaries, never full prompts."""
     payload = {**audit, "at": _now()}
     _set(job_id, request_audit=payload)
     try:
@@ -156,7 +151,7 @@ def _record_audit(job_id: str, audit: dict) -> None:
                 handle.write(json.dumps(payload, ensure_ascii=False,
                                         sort_keys=True, separators=(",", ":")) + "\n")
     except OSError:
-        # 审计写盘失败不能影响已完成的图；任务状态里仍保留 request_audit。
+        # Audit write failures must not affect completed images; request_audit stays in task status.
         pass
 
 
@@ -193,8 +188,7 @@ def _submit(kind: str, params: dict, title: str = "", *, reuse: bool = False,
             raise ValueError("图库里找不到待放大的原图")
         width, height = _image_size(Path(row["path"]))
         safety.validate_params(kind, {**checked, "width": width, "height": height})
-    # 入队即冻结：嵌套的 alwayson/loras/hires 也必须是独立副本，调用方后续
-    # 修改同一对象不能改到排队任务。这里再补一个请求号，日志和 infotext 对照共用。
+    # Freeze at enqueue with independent copies for nested alwayson, loras, and hires so later caller edits cannot change queued tasks, and add a request number shared by logs and infotext correlation.
     params = generation_request.deep_copy(checked)
     params["client_request_id"] = str(params.get("client_request_id") or uuid.uuid4().hex[:12])
     digest = submission_identity.fingerprint(kind, mode or kind, params)
@@ -218,8 +212,7 @@ def _submit(kind: str, params: dict, title: str = "", *, reuse: bool = False,
         "can_retry": False,
     }
     with _lock:
-        # 查重与创建共用队列锁，双端并发重传只会落盘、入队一次。
-        # 不按提示词或种子去重：不同请求号仍然允许主动重复出图。
+        # Deduplication and creation share the queue lock so concurrent retransmits from both sides persist and enqueue only once; no deduplication by prompt or seed, so different request IDs may still intentionally repeat generation.
         existing = task_store.find_request(params["client_request_id"])
         if existing is not None:
             submission_identity.check_existing(existing, digest)
@@ -247,7 +240,7 @@ def _asset_keys(name: str) -> set[str]:
 
 
 def active_assets() -> dict:
-    """返回当前正在运行或排队任务占用的底模和 LoRA 键集合，用于删除前精准拦截。"""
+    """Return the set of checkpoint and LoRA keys used by currently running or queued tasks for precise deletion blocking."""
     models: set[str] = set()
     loras: set[str] = set()
     busy = False
@@ -273,10 +266,7 @@ def active_assets() -> dict:
 def list_jobs(limit: int = 40, *, available_only: bool = False) -> list[dict]:
     _ensure_history()
     with _lock:
-        # 成功结果仅展示本次会话；失败历史跨重启保留，且不被近期条数截掉。
-        # 上一进程未结束的任务转为失败，只允许用户显式重试。
-        # _order 是执行用的 FIFO；这里只裁出最新任务，并保持最新优先返回。
-        # 不要再 reverse 一次，否则桌面和安卓网页都会变成旧任务在前。
+        # Successful results show only this session; failure history persists across restarts and is not truncated by recent count; unfinished tasks from a previous process become failed and require explicit user retry; _order is the FIFO execution order, so select only the newest tasks here and return newest first without reversing again, keeping newest-first order on desktop and Android web.
         visible = [job_id for job_id in reversed(_order)
                if (job_id not in _prior_ids
                    or _jobs[job_id].get("status") == "failed")]
@@ -319,7 +309,7 @@ def cancel(job_id: str) -> dict:
 
 
 def retry(job_id: str) -> dict:
-    """用户显式重试，复用原快照和种子，只补未保存的成员。"""
+    """On explicit user retry, reuse the original snapshot and seed and fill in only unsaved members."""
     _ensure_history()
     with _retry_lock:
         old = get(job_id)
@@ -343,7 +333,7 @@ def retry(job_id: str) -> dict:
 
 
 def clear_failed() -> list[str]:
-    """只清失败记录和重试快照，保留其它任务和图库文件。"""
+    """Clears only failed records and retry snapshots while keeping other tasks and gallery files."""
     _ensure_history()
     with _retry_lock, _lock:
         removed = [jid for jid in _order if _jobs[jid]["status"] == "failed"]
@@ -357,7 +347,7 @@ def clear_failed() -> list[str]:
 
 
 def clear_finished() -> int:
-    """用户主动清空所有已结束任务，包括失败记录及其重试快照。"""
+    """Let the user clear all finished tasks, including failed records and their retry snapshots."""
     _ensure_history()
     removed = 0
     with _lock:
@@ -382,7 +372,7 @@ def _set(job_id: str, **fields) -> None:
 
 
 def _monitor_job(job_id: str, stop: threading.Event) -> None:
-    """独立于阻塞生成请求，触及阈值时暂停队列并发中断；不持 GPU 锁。"""
+    """Pause queue concurrency and interrupt at the threshold independently of blocking generation requests without holding the GPU lock."""
     next_full_sample = 0.0
     while not stop.wait(1):
         problems = []
@@ -411,8 +401,7 @@ def _monitor_job(job_id: str, stop: threading.Event) -> None:
         except Exception as exc:
             guard._write(f"运行保护中断接口失败：{type(exc).__name__}")
         if any(p.get("code") == "commit_exhausted" for p in problems):
-            # 中断只是请求，VAE/模型分配阶段可能不响应。留出宽限期后复测，
-            # 仍在危险区且仍是本任务才有界停止本机后端，绝不自动重启/恢复队列。
+            # Interrupt is only a request ignored during VAE or model allocation; after a grace period retest and bounded-stop the local backend only if still dangerous and owned by this task, never auto-restart or resume the queue.
             if not stop.wait(8):
                 mem = guard.memory_info()
                 limit = max(512, int(guard.settings().get("guard_runtime_commit_mb", 4096)))
@@ -435,8 +424,7 @@ def _loop() -> None:
         try:
             job_id = _queue.get(timeout=5)
         except queue.Empty:
-            # 队列空的时候做一次空闲维护：到点了 guard 会把底模释放掉，
-            # 不让两个 SDXL 底模一直占着 16 GB 里的好几个 G。
+            # Run idle maintenance once when the queue is empty; when due, the guard releases base models so two SDXL bases do not keep occupying several GB of 16 GB.
             guard.idle_tick()
             continue
         with _lock:
@@ -451,7 +439,7 @@ def _loop() -> None:
         monitor_stop = threading.Event()
         monitor = None
         try:
-            # 同一互斥覆盖资源检查、模型加载与生成，避免检查后另一客户端抢先加压。
+            # One mutex covers resource checks, model loading, and generation so another client cannot load right after a check.
             with safety.gpu_slot():
                 if not _resume.is_set():
                     _queue.put(job_id)
@@ -497,7 +485,7 @@ def _loop() -> None:
                     raise RuntimeError("后端没有返回图片")
                 _set(job_id, status=status, images=images,
                      duration=round(time.time() - started, 1), finished_at=_now())
-        except Exception as exc:                  # noqa: BLE001 - 任何失败都要落到任务状态里
+        except Exception as exc:                  # noqa: BLE001 - any failure must land in task status.
             reason = str(exc) or type(exc).__name__
             if safety.is_memory_failure(exc):
                 pause(reason)
@@ -525,11 +513,7 @@ def _loop() -> None:
 
 
 def _controlnet_alwayson(params: dict) -> dict:
-    """把排队任务里的轻量 ControlNet unit 还原成本次请求的 alwayson 块。
-
-    提交时只存 ``image_id``，这里才读文件并 base64 编码；任务结束/失败后
-    params 被清空，参考图 data URL 不会长期留在进程里。
-    """
+    """Restore lightweight ControlNet units from queued tasks into alwayson blocks for the current request, reading and base64-encoding images only here since submission stores only image_id and params are cleared after completion or failure so reference data URLs do not linger."""
     raw_units = params.get("controlnets") or []
     if not isinstance(raw_units, list):
         return {}
@@ -556,7 +540,7 @@ def _controlnet_alwayson(params: dict) -> dict:
 
 
 def _alwayson_for_job(params: dict) -> dict:
-    """始终从当前任务构造 alwayson，不合并任何上一任务的扩展状态。"""
+    """Always builds alwayson from the current task without merging any previous task extension state."""
     alwayson = generation_request.deep_copy(params.get("alwayson") or {})
     if "ControlNet" not in alwayson:
         alwayson.update(_controlnet_alwayson(params))
@@ -656,7 +640,7 @@ def _run_txt2img_one(job_id: str, params: dict) -> list[int]:
         raise RuntimeError(current["safety_interrupted"])
     if current.get("cancel_requested"):
         return []
-    # 落盘和入库都用「带 <lora:名:权重> 的完整提示词」，否则从图里还原不出用了哪个 LoRA
+    # Persist and record the full prompt including LoRA tags with name and weight, otherwise the LoRA used cannot be reconstructed from the image.
     params = {**params, "prompt": payload["prompt"]}
     try:
         info = json.loads(resp.get("info") or "{}")
@@ -676,15 +660,7 @@ def _run_img2img(job_id: str, params: dict) -> list[int]:
 
 
 def _run_img2img_one(job_id: str, params: dict) -> list[int]:
-    """图生图：拿图库里的图（source_id）或刚上传的图（upload_id）当底图重绘。
-
-    denoise 越低越贴着底图：换衣服 0.45~0.55、换角色 0.55~0.65，再高动作就开始漂。
-    底图按原尺寸送后端，蒙版/alpha 与底图同尺寸时逐像素保留；不自动缩小、不自动放回。
-    原文件不改。
-
-    带 `mask_id` 时走同一套流程，只是多带一张蒙版 = 局部重绘（inpaint）：
-    只重画涂过的地方，蒙版外像素原样贴回。
-    """
+    """Use img2img with a library image source_id or upload upload_id as the base, sending it at original size and preserving mask or alpha pixels at the same size without resizing or changing the original; lower denoise stays closer to the base with 0.45 to 0.55 for clothes and 0.55 to 0.65 for characters, and mask_id adds an inpaint mask redrawing only masked areas."""
     source_id = params.get("source_id")
     upload_id = str(params.get("upload_id") or "").strip()
     if source_id not in (None, ""):
@@ -703,7 +679,7 @@ def _run_img2img_one(job_id: str, params: dict) -> list[int]:
     if not src.is_file():
         raise RuntimeError(f"底图已经不在了：{src}")
 
-    # 用图片的**真实**尺寸，而不是图库记录里的：记录可能和文件对不上
+    # Use the image real dimensions, not gallery record values, which may not match the file.
     src_size = _image_size(src)
 
     mask_id = str(params.get("mask_id") or "").strip()
@@ -716,13 +692,13 @@ def _run_img2img_one(job_id: str, params: dict) -> list[int]:
             raise RuntimeError(f"蒙版已经不在了：{mask_path}")
         mask_raw = _fit_mask(mask_path.read_bytes(), *src_size)
 
-    # 格式/坏图防护 + 有限正整数检查；不做任何缩放，原始像素原样送后端。
+    # Validate format, guard corrupt images, and check bounded positive integers without scaling so original pixels reach the backend unchanged.
     source_bytes, mask_raw, source_size, original_size = safety.prepare_source(
         src.read_bytes(), mask_raw)
     src_width, src_height = source_size
     mask_b64 = a1111.b64encode_image(mask_raw) if mask_raw is not None else None
 
-    # 贴图模式：底图带透明时，先合成到幕布色再送 A1111，alpha 留档等出图后装回去
+    # Texture mode: composite a transparent base onto the canvas color before sending to A1111 and keep alpha archived to restore after generation.
     texture_info = None
     if params.get("keep_alpha", True):
         source_bytes, texture_info = _prepare_texture(source_bytes)
@@ -775,9 +751,9 @@ def _run_img2img_one(job_id: str, params: dict) -> list[int]:
     if current.get("cancel_requested"):
         return []
     if texture_info:
-        # 出图是 RGB，这里按原 alpha 装回成 RGBA（透明贴图进 → 透明贴图出）
+        # Generation is RGB; restore the original alpha channel to RGBA so transparent textures round-trip.
         images = [_restore_alpha(one, texture_info) for one in images]
-    # 落盘和入库都用「带 <lora:名:权重> 的完整提示词」，和 txt2img 一个规矩
+    # Disk and database both use the full prompt containing lora tags, following the same rule as txt2img.
     base = {"width": src_width, "height": src_height}
     params = {**params, "prompt": payload["prompt"], **base, "source_id": source_id,
               "texture": bool(texture_info)}
@@ -800,11 +776,7 @@ def _image_size(path: Path) -> tuple[int, int]:
 
 
 def _fit_mask(raw: bytes, width: int, height: int) -> bytes:
-    """把蒙版对齐到底图尺寸，并统一成 RGBA（alpha = 蒙版不透明度）。
-
-    A1111 只在 RGBA 且 alpha 不是全不透明时才拿 alpha 当蒙版灰度
-    （`modules/processing.py` 的 create_binary_mask），所以这里统一转 RGBA。
-    """
+    """Resize the mask to the base image size and convert it to RGBA with alpha as mask opacity because A1111 uses alpha as a mask only for RGBA images that are not fully opaque."""
     from io import BytesIO
     from PIL import Image
     with Image.open(BytesIO(raw)) as opened:
@@ -821,26 +793,22 @@ def _fit_mask(raw: bytes, width: int, height: int) -> bytes:
     return buffer.getvalue()
 
 
-# ---------------------------------------------------------------- 贴图（透明）模式
+# Texture (transparent) mode
 #
-# A1111 的管线只有 RGB，RGBA 底图会被它按设置里的背景色（默认白色）压平，
-# 所以「透明贴图进去、出来还想是透明贴图」必须自己搬 alpha：
-#   送之前 → 把贴图合成到一块幕布色上（颜色选得离主体越远越好）
-#   拿回来 → 按原 alpha 装回 + 反算掉幕布色的污染，得到 RGBA
-# 半透明边缘（抗锯齿那一圈）保留原色，免得模型把幕布色混进轮廓、反算后变成彩边。
+# The A1111 pipeline is RGB only, so RGBA base images are flattened onto the configured background color (white by default); preserve alpha by compositing onto a high-contrast backdrop before sending, then restore original alpha and un-premultiply backdrop contamination on return for clean antialiased RGBA edges.
 
 MATTE_CANDIDATES = [
-    (255, 0, 255),   # 洋红
-    (0, 255, 0),     # 纯绿
-    (0, 200, 255),   # 青蓝
-    (255, 128, 0),   # 橙
-    (255, 255, 0),   # 黄
-    (0, 0, 255),     # 蓝
+    (255, 0, 255),   # Magenta.
+    (0, 255, 0),     # Pure green.
+    (0, 200, 255),   # Cyan-blue.
+    (255, 128, 0),   # Orange.
+    (255, 255, 0),   # Yellow
+    (0, 0, 255),     # Blue.
 ]
 
 
 def _pick_matte(rgb, alpha) -> tuple[int, int, int]:
-    """选一个离主体颜色最远的幕布色（取 5% 分位色距，别被个别像素带偏）。"""
+    """Pick a backdrop color farthest from the subject color using the 5th percentile distance to avoid outlier pixels."""
     import numpy as np
 
     mask = np.asarray(alpha) > 200
@@ -860,7 +828,7 @@ def _pick_matte(rgb, alpha) -> tuple[int, int, int]:
 
 
 def _prepare_texture(raw: bytes):
-    """贴图模式：返回 (送给 A1111 的 PNG 字节, 还原信息)；没有透明像素就原样返回。"""
+    """Inpaint masking mode returns PNG bytes to send to A1111 along with restore info, returning the original unchanged when there are no transparent pixels."""
     from io import BytesIO
     from PIL import Image
 
@@ -882,7 +850,7 @@ def _prepare_texture(raw: bytes):
 
 def _restore_alpha(b64: str, info: dict, *, edge_lo: float = 0.35,
                    edge_hi: float = 0.9, protect_band: int = 2) -> str:
-    """把出图结果按原 alpha 装回去，并反算掉幕布色污染。返回 RGBA PNG 的 base64。"""
+    """Restore the original alpha onto output images while removing matte color contamination, returning an RGBA PNG as base64."""
     import base64
     import numpy as np
     from io import BytesIO
@@ -968,12 +936,12 @@ def _refine_upscaled_image(
     params: dict,
     strength: float,
 ) -> str:
-    """对超分后的大图按原图底模做低幅度扩散细节补正；大尺寸自动分块羽化拼接以适配 8GB 显存。"""
+    """Apply low-strength diffusion detail correction to upscaled images using the original base model, with automatic tiled feathered stitching for 8 GB VRAM."""
     from io import BytesIO
     import numpy as np
     from PIL import Image
 
-    # 优先复用原图底模；若原图底模已删除或不可用，回退到当前选中/默认底模。
+    # Prefer the original image base model and fall back to the selected or default base model if it is gone or unavailable.
     candidates = [
         str(row.get("model") or "").strip(),
         str(params.get("fallback_model") or "").strip(),
@@ -1060,7 +1028,7 @@ def _refine_upscaled_image(
             rgb = out_im.convert("RGB")
             return rgb if rgb.size == (tw, th) else rgb.resize((tw, th), Image.Resampling.LANCZOS)
 
-    # 8GB 显存安全阈值：≤ 1280×1280 且最长边 ≤ 1408 走整图一次重绘，更大自动分块。
+    # 8 GB VRAM safe threshold: full-image redraw at or below 1280x1280 with longest side at or below 1408, otherwise tile automatically.
     if w * h <= 1280 * 1280 and max(w, h) <= 1408:
         refined = _run_tile(base_img)
         return _encode_png(refined)
@@ -1075,7 +1043,7 @@ def _refine_upscaled_image(
     acc = np.zeros_like(base_arr, dtype=np.float32)
     wsum = np.zeros((h, w, 1), dtype=np.float32)
 
-    # 预先计算每块纹理/边缘强度，跳过纯平滑天空/纯色背景块，避免幻觉且大幅提速。
+    # Precompute per-tile texture or edge strength and skip smooth sky or solid-color blocks to avoid hallucination and speed up processing.
     tile_specs = []
     for yi, (y0, y1) in enumerate(ys):
         for xi, (x0, x1) in enumerate(xs):
@@ -1092,7 +1060,7 @@ def _refine_upscaled_image(
             left=(xi > 0), right=(xi < len(xs) - 1),
             top=(yi > 0), bottom=(yi < len(ys) - 1),
         )
-        # 纯平滑区域（如无云蓝天/纯渐变水面）保留干净超分像素，仅重绘含主体或清晰纹理的区域。
+        # Keep clean upscaled pixels in smooth areas such as cloudless sky or smooth gradient water and redraw only regions with subjects or sharp texture.
         if edge < 1.8 and edge < max_edge * 0.5:
             tile_arr = base_arr[y0:y1, x0:x1]
         else:
@@ -1180,14 +1148,14 @@ def _store_images(images: list[str], params: dict, seeds: list, *,
             seed_int = int(seed)
         except (TypeError, ValueError):
             seed_int = -1
-        # 成品尺寸以返回图片为准：hires、Extras、扩展都可能改变最终宽高。
+        # The final size follows the returned image because hires, Extras, and extensions can all change the final width and height.
         from io import BytesIO
         from PIL import Image
         with Image.open(BytesIO(raw)) as image:
             width, height = image.size
         hires = dict(params["hires"]) if params.get("hires") else None
         if hires and source == "generate":
-            # 复现所需的采样基础尺寸与成品尺寸分开保存，不用成品再乘一次倍率。
+            # Store the sampling base size and final output size separately so the result is not multiplied by the scale factor twice.
             hires.update(base_width=params.get("width"), base_height=params.get("height"))
         inpaint_label = None
         if source == "inpaint":
@@ -1207,8 +1175,7 @@ def _store_images(images: list[str], params: dict, seeds: list, *,
             height=int(height or 0),
             model=params.get("model") or "",
             hires=hires,
-            # 图生图/局部重绘也把重绘幅度写进 PNG：不然往回查只剩一句
-            # 「Denoising strength 没记」，复现不了
+            # Write denoising strength into PNG metadata for img2img and inpaint so results can be reproduced instead of lacking that value.
             denoise=(float(params["denoise"]) if params.get("denoise") is not None
                      and source in ("img2img", "inpaint") else None),
             adetailer=params.get("adetailer"),
@@ -1223,8 +1190,7 @@ def _store_images(images: list[str], params: dict, seeds: list, *,
             "prompt_editor": params.get("prompt_editor", {}),
             "negative": params.get("negative", ""),
             "model": params.get("model") or "",
-            # 图库要能还原“衣装/版本”这一层，不能只从 prompt 里的 LoRA 标签
-            # 反推名称和权重；group 必须跟生成快照一起保存。
+            # The gallery must restore the outfit and version layer instead of inferring names and weights only from LoRA tags in the prompt, so group must be saved with the generation snapshot.
             "loras": (json.dumps(params.get("loras") or [], ensure_ascii=False)
                       if params.get("loras") else ""),
             "generation_settings": params.get("generation_settings") or {},

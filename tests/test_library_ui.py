@@ -82,7 +82,13 @@ CHECKS = r"""
   const headings = [];
   LIB_PAGES.forEach((page, i) => {
     S.libPage = i;
-    renderLibraryNavigation(S.library.categories, '');
+    renderLibraryNavigation(S.library.categories, '__page');
+    if (mobile) {
+      const divider = $('libCats').querySelectorAll('.lib-section')[1];
+      check(divider && divider.getBoundingClientRect().width <= 1, 'wide mobile divider');
+      const tab = $('libTabs').querySelector('.lib-tab.active');
+      if (tab) check(getComputedStyle(tab).color === 'rgb(86, 36, 138)', 'light mode active tab');
+    }
     const ids = Array.from($('libCats').querySelectorAll('[data-cat]'), el => el.dataset.cat);
     check(JSON.stringify(ids) === JSON.stringify(page.categories), 'category keys or order');
     headings.push(...Array.from($('libCats').querySelectorAll('.lib-section'), el => el.textContent));

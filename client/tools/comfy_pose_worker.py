@@ -1,4 +1,4 @@
-"""在隔离的 CPU 预处理环境中提取姿势图与 OpenPose 坐标。"""
+"""Extract the pose image and OpenPose coordinates in an isolated CPU preprocessing environment."""
 
 import argparse
 import base64
@@ -53,7 +53,7 @@ def main() -> None:
     args = parser.parse_args()
     os.environ["AUX_ORT_PROVIDERS"] = "CPUExecutionProvider"
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-    # 便携版 ComfyUI 的 matplotlib 可能缺少 pyparsing，而 dwpose/util.py 仅使用 colors.hsv_to_rgb。
+    # Portable ComfyUI matplotlib may lack pyparsing while dwpose/util.py only uses colors.hsv_to_rgb.
     try:
         import matplotlib.colors  # noqa: F401
         import matplotlib.pyplot  # noqa: F401

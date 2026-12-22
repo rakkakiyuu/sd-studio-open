@@ -9,14 +9,13 @@ import java.util.ArrayList;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** 本地资源优先走 AssetManager；不可读时直接打开安装包内已签名的同一文件。 */
+/* Loads local resources through AssetManager first and falls back to the signed file in the installed package when it is unreadable. */
 final class LocalAssets {
     private LocalAssets() {}
     static InputStream open(Context context,String path)throws IOException {
         if(path.startsWith("/")||path.contains("..")||path.contains("\\"))throw new IOException(UiText.t("资源路径无效", "リソースパスが無効です", "Invalid asset path"));
         IOException first=null;
-        // 旧版 Windows 打包器曾把 ZIP 内路径写成反斜杠。先按 Android 标准路径读取，
-        // 再兼容旧命名；新版打包器会把所有资源名改成正斜杠。
+        // Legacy Windows packager wrote backslashes in ZIP paths; read standard Android paths first, then fall back to legacy names, and the new packager normalizes all asset names to forward slashes.
         String legacyPath=path.replace('/','\\');
         try {return context.getAssets().open(path);}
         catch(IOException|RuntimeException error){first=new IOException(UiText.t("AssetManager 无法读取 ", "AssetManager が読み込めません: ", "AssetManager could not read ")+path,error);}

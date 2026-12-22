@@ -1,4 +1,4 @@
-/* APK 本地模式：原生 API 网关、持久草稿和本地图查看入口。桌面浏览器不启用。 */
+/* APK local mode provides the native API gateway, persistent drafts, and local image viewer entry, and is not enabled in desktop browsers. */
 (function () {
   "use strict";
   const shell = window.SDShell;
@@ -56,7 +56,7 @@
         saved.cleanup();
         reject(error);
         if (catalog) {
-          try { shell.cancelCatalog?.(id); } catch { /* 旧版壳仍会忽略迟到响应 */ }
+          try { shell.cancelCatalog?.(id); } catch { /* Old shells still ignore late responses. */ }
         }
       };
       const abort = () => cancel(new DOMException("请求已取消", "AbortError"));
@@ -96,25 +96,25 @@
     return dbPromise;
   }
   async function readDraft() {
-    try { if (localStorage.getItem(resetKey) === "1") return null; } catch { /* 存储不可用时继续尝试 IndexedDB */ }
+    try { if (localStorage.getItem(resetKey) === "1") return null; } catch { /* If storage is unavailable, keep trying IndexedDB. */ }
     try {
       const db = await database();
       const value = await new Promise((resolve, reject) => { const request = db.transaction("drafts").objectStore("drafts").get(key);
         request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
       if (value) return value;
-    } catch { /* 小草稿副本仍可用 */ }
+    } catch { /* The small draft copy remains usable. */ }
     try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
   }
   async function saveDraft() {
     if (!ready || restoring) return;
     const value = snapshot();
-    try { localStorage.setItem(key, JSON.stringify({ ...value, repaint: value.repaint ? { ...value.repaint, mask: "" } : null })); } catch { /* IndexedDB 保存完整草稿 */ }
+    try { localStorage.setItem(key, JSON.stringify({ ...value, repaint: value.repaint ? { ...value.repaint, mask: "" } : null })); } catch { /* IndexedDB saves the full draft. */ }
     try { const db = await database(); await new Promise((resolve, reject) => {
       const transaction = db.transaction("drafts", "readwrite"); transaction.objectStore("drafts").put(value, key);
       transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error);
     });
-      try { localStorage.removeItem(resetKey); } catch { /* 不影响已保存的新草稿 */ }
-    } catch { /* 本地存储满时保留小草稿副本 */ }
+      try { localStorage.removeItem(resetKey); } catch { /* Does not affect saved new drafts. */ }
+    } catch { /* Keep a small draft copy when local storage is full. */ }
   }
   function restoreState(value, sources = true) {
     if (!value || value.scope !== scope) return;
@@ -139,7 +139,7 @@
       onModelChange();
     } else if (typeof applyModelNegativeDefaults === "function") applyModelNegativeDefaults();
     for (const [id, field] of Object.entries(value.fields || {})) {
-      // 全局设置由settings接口负责，旧草稿不能只覆盖勾选外观。
+      // Global settings are owned by the settings endpoint, so old drafts must not overwrite only the appearance checkboxes.
       if (id === "autoTriggers" || id === "attnPreserve" || id === "model") continue;
       if (resetEditors && /^(i2i|rp)/.test(id)) continue;
       if (id === "rpNegative" && value.repaint?.model && value.repaint.model !== document.getElementById("rpModel")?.value) continue;
@@ -228,7 +228,7 @@
     const draft = snapshot(), revision = editRevision;
     const applyToken = typeof S === "undefined" ? null : S.loraApplyToken;
     loadResources(true).then(() => {
-      // 扫盘期间可能已经切换底模、LoRA 或复用旧图。
+      // During a disk scan, the base model, LoRA, or reused image may already have changed.
       if (revision !== editRevision || (typeof S !== "undefined" && applyToken !== S.loraApplyToken)) return;
       restoreState(draft, false);
       if (typeof syncAllPromptTriggers === "function") syncAllPromptTriggers();
@@ -255,7 +255,7 @@
     if (lastCount !== state.count && !state.galleryOperation) {
       const firstStatus = lastCount < 0;
       lastCount = state.count;
-      // 首次状态是计数基线；初始图库请求已经读取同一缓存，不能在用户开始滚动后再重复整页读取。
+      // The first state is the count baseline; the initial gallery request already read the same cache, so do not reread the full page after the user starts scrolling.
       const initiallyEmpty = typeof S !== "undefined" && S.gallery.loaded && !S.gallery.total && state.count > 0;
       if ((!firstStatus || initiallyEmpty) && !reloadTimer) reloadTimer = setTimeout(() => {
         reloadTimer = null;
@@ -270,10 +270,10 @@
   window.SDLocal = {
     active: true, scope, saveDraft,
     async resetDraft() {
-      // 先停止延迟保存，避免 pagehide 把旧草稿重新写回。
+      // Stop the delayed save first so pagehide does not write the old draft back.
       ready = false; ++editRevision; pendingLoras = [];
       clearTimeout(saveTimer); clearTimeout(reloadTimer);
-      try { localStorage.setItem(resetKey, "1"); localStorage.removeItem(key); } catch { /* 继续清理 IndexedDB */ }
+      try { localStorage.setItem(resetKey, "1"); localStorage.removeItem(key); } catch { /* Continue clearing IndexedDB. */ }
       try {
         const db = await database();
         await new Promise((resolve, reject) => {
@@ -281,7 +281,7 @@
           tx.objectStore("drafts").delete(key);
           tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
         });
-      } catch { /* 刷新标记阻止旧 IndexedDB 草稿复活，下次成功保存新草稿后撤销标记。 */ }
+      } catch { /* A refresh marker prevents old IndexedDB drafts from reviving and is cleared after the next successful new draft save. */ }
     },
     get connected() { return !!currentState.connected; },
     updateComputerStatus(status) {
@@ -289,8 +289,7 @@
       badge();
     },
     async restoreDraft() {
-      // 每次重启/刷新不继承上次会话的出图参数、LoRA、参考图和重绘草稿；
-      // 同会话内的断线重连仍由 refreshConnectedResources() 保留当前未提交编辑。
+      // Each restart or refresh discards generation parameters, LoRAs, reference images, and inpaint drafts from the previous session; reconnect within the same session still preserves unsubmitted edits via refreshConnectedResources().
       await window.SDLocal.resetDraft();
       ready = true; badge();
       if (currentState.connected) refreshConnectedResources();

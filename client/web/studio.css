@@ -1,5 +1,4 @@
-/* PixAI 网页实测 + 所供 APK 4.25.0 内嵌样式参考。
-   白/浅灰底、#7c3aed 强调、细线图标、6～12px 基础圆角；不使用参考品牌资产。 */
+/* Reference from PixAI web testing and styles embedded in the provided APK 4.25.0: white or light gray background, #7c3aed accent, thin line icons, and 6 to 12px base radius, with no reference brand assets used. */
 :root {
   color-scheme: light;
   --bg: #ffffff; --panel: #ffffff; --panel-2: #fafafa; --line: #e8e8ed;
@@ -46,11 +45,11 @@ input[type="range"] { height: 18px; cursor: pointer; box-shadow: none; }
 .hint { line-height: 1.65; }
 .studio-icon { width: 20px; height: 20px; flex: 0 0 auto; }
 button.small .studio-icon { width: 16px; height: 16px; }
-/* 隐藏滚动指示条，保留原滚动容器和输入方式。 */
+/* Hide scrollbar indicators while keeping the original scroll container and input method. */
 * { scrollbar-width: none; }
 ::-webkit-scrollbar { display: none; }
 
-/* 全局应用栏 */
+/* Global app bar. */
 .topbar { height: 64px; padding: 0 24px; gap: 16px; background: #fff; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; letter-spacing: -.4px; font-weight: 650; }
 .brand .ver { background: none; color: #9b9ba5; padding: 0; margin: 2px 0 0 4px; font-size: 11px; font-weight: 400; }
@@ -69,7 +68,7 @@ button.small .studio-icon { width: 16px; height: 16px; }
 .service-actions button { justify-content: flex-start; border: 0; font-size: 12px; }
 #btnStartBackend { min-height: 32px; font-size: 12px; padding: 5px 12px; border-radius: 7px; }
 
-/* 桌面固定导航与三段工作区 */
+/* Desktop fixed navigation and three-part workspace. */
 html:not(.mobile) body { display: grid; grid-template-rows: 64px minmax(0, 1fr); }
 html:not(.mobile) .topbar { grid-row: 1; z-index: 100; }
 html:not(.mobile) .workspace-modes { position: fixed; z-index: 95; left: 0; top: 64px; bottom: 0;
@@ -161,7 +160,7 @@ html:not(.mobile) .settings-panel > section.studio-inactive { display: none !imp
 .cn-timing { padding-top: 10px; border-top: 1px solid var(--line); margin-top: 12px; }
 .cn-slot .cn-preview { background: #f3f3f5; border-color: #e4e4eb; }
 
-/* 创作画布与提示词卡片 */
+/* Creation canvas and prompt card. */
 #resultsEmpty { margin: 0; padding: 0 12px; text-align: center; }
 #resultsEmpty:not([hidden]) {
   display: grid; place-items: center; flex: 1 1 0; min-height: 96px;
@@ -204,7 +203,7 @@ html:not(.mobile) .generation-history:has(> .promptbar):has(#resultsEmpty:not([h
 .gen-col #queueInfo { flex-basis: 100%; margin: 0; font-size: 10px; text-align: right; }
 .gen-col #queueInfo:empty { display: none; }
 
-/* 桌面提示词框：整块输入区可输入，底部控件覆盖在输入层上而不改变生成键位置。 */
+/* Desktop prompt box makes the whole input area editable while bottom controls overlay the input layer without changing the Generate button position. */
 html:not(.mobile) .promptbar {
   position: relative;
   display: block;
@@ -318,7 +317,7 @@ html:not(.mobile) .generation-history:has(> .promptbar) {
 .lora-card.sel, .online-card.picked { border-color: #b794eb; box-shadow: 0 0 0 1px #b794eb inset; }
 .gallery-sec .grid { background: transparent; }
 
-/* 图生图、重绘、姿势页共用同一页面骨架 */
+/* Image-to-image, inpaint, and pose pages share the same page skeleton. */
 html:not(.mobile).i2i-open .i2i-panel,
 html:not(.mobile).rp-open .rp-panel,
 html:not(.mobile).pose-open .pose-panel { left: 80px; top: 64px; padding: 30px 40px 40px; background: #fff; }
@@ -339,7 +338,7 @@ html:not(.mobile).i2i-open .i2i-panel > *, html:not(.mobile).rp-open .rp-panel >
 .rp-tools .on, .rp-shapes .on { background: #f3edfc; border-color: #d5bff3; }
 .pose-item { background: #fafafa; border-color: #efedf3; padding: 10px; }
 
-/* 弹窗和词库 */
+/* Dialog and lexicon. */
 .modal-bg { background: rgba(33, 26, 47, .24); }
 .modal-body, .lora-body, .lib-body, .dir-body, .pose-pick-body {
   background: #fff; border: 1px solid #e9e6ef; border-radius: 16px; box-shadow: var(--studio-shadow); }
@@ -347,7 +346,7 @@ html:not(.mobile).i2i-open .i2i-panel > *, html:not(.mobile).rp-open .rp-panel >
 .modal-side { background: #fff; }
 .modal-actions button, .modal-actions a { border-radius: 8px; font-size: 12px; }
 .lib-side { background: #fafafa; border-color: #eeecf2; padding: 16px 12px; }
-/* 选中态同时指定文字和背景，覆盖手机分类浅底及通用 hover/active。 */
+/* Selected state sets both text and background to override the mobile category tint and generic hover or active styles. */
 .lib-tab.active, .lib-tab.active:hover, .lib-tab.active:active,
 .lib-cat.active, .lib-cat.active:hover, .lib-cat.active:active,
 html.mobile .lib-cat.active, html.mobile .lib-cat.active:hover, html.mobile .lib-cat.active:active {
@@ -357,7 +356,6 @@ html.mobile .lib-cat.active, html.mobile .lib-cat.active:hover, html.mobile .lib
 .lib-main { padding: 20px; }
 .lib-head { flex-wrap: wrap; gap: 7px 12px; }
 .lib-head h3 { font-size: 16px; font-weight: 550; }
-#libJpHint { color: #a19ba9; font-size: 10px; line-height: 1.6; }
 .lib-row { padding: 11px 12px; border-color: #f0eef4; border-radius: 8px; }
 .lib-row:hover { background: #f8f5fd; }
 .lib-row.picked, .lib-row.picked:hover {
@@ -379,7 +377,7 @@ html.mobile .lib-cat.active, html.mobile .lib-cat.active:hover, html.mobile .lib
   html:not(.mobile) .center { padding: 24px; }
 }
 
-/* 手机：每页统一页头、底部线性图标导航和主要操作位置。 */
+/* Mobile layout with a unified page header, bottom linear icon navigation, and primary action placement. */
 html.mobile body { background: #fafafa; font-size: 14px; padding-bottom: calc(146px + env(safe-area-inset-bottom)); }
 html.mobile .studio-mobile-header { order: -1; position: sticky; top: 0; z-index: 65;
   display: flex; align-items: center; gap: 9px; min-height: 58px; padding: 10px 18px;
@@ -504,7 +502,7 @@ html.mobile .gen-col #btnInterrupt { min-width: 44px; height: 42px; padding: 6px
 html.mobile .gen-col #queueInfo:empty { display: none; }
 html.mobile .gen-col #queueInfo { position: absolute; bottom: 62px; right: 8px; padding: 2px 7px; background: #fff; border-radius: 5px; }
 html.mobile { --workspace-bottom-inset: env(safe-area-inset-bottom, 0px); }
-/* 安卓壳的 WebView 已经由系统避开导航区。 */
+/* Android WebView already avoids navigation areas through the system. */
 html.mobile.local-shell { --workspace-bottom-inset: 0px; }
 html.mobile .mobile-tabs { min-height: calc(72px + var(--workspace-bottom-inset)); padding: 4px 8px var(--workspace-bottom-inset); background: #fff; border-top: 1px solid #eeebf3; }
 html.mobile .mobile-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px;
@@ -512,7 +510,7 @@ html.mobile .mobile-tabs button { display: flex; flex-direction: column; align-i
   color: #aaa3b2; font-size: 10px; line-height: 1.1; padding: 7px 2px 5px; }
 html.mobile .mobile-tabs .studio-icon { width: 22px; height: 22px; flex: 0 0 22px; padding: 0; }
 html.mobile .mobile-tabs button.on { color: #8b50d2; background: #f8f3ff; box-shadow: none; border-radius: 10px; }
-/* 中央加号是独立动作，打开全屏创作页，不参与四个底栏目的地的选中态。 */
+/* The center plus is an independent action that opens the full-screen creation page and does not participate in the four bottom-bar destination selection states. */
 html.mobile .mobile-tabs button.mobile-create,
 html.mobile .mobile-tabs button.mobile-create.on { justify-content: center; background: transparent; border-radius: 999px; }
 html.mobile .mobile-create-visual { display: flex; align-items: center; justify-content: center;
@@ -555,7 +553,7 @@ html.mobile .modal-side { background: #fff; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* 参考图单独网格选页，编辑页不常驻缩略图列表。 */
+/* Reference images use a separate grid page; the edit page does not keep a persistent thumbnail list. */
 .reference-picker { z-index: 250; align-items: center; justify-content: center; }
 .reference-picker .modal-bg { background: #0005; }
 .reference-picker-body { position: relative; width: min(1080px, calc(100vw - 48px));
@@ -575,7 +573,7 @@ html.mobile .reference-picker-body { width: 100vw; height: 100dvh; border-radius
 html.mobile .reference-picker .i2i-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 html.mobile .reference-picker-head h3 { font-size: 15px; }
 
-/* 历史按任务成组；组内仍是可独立操作的原图。 */
+/* History is grouped by task; within a group, original images remain independently operable. */
 .generation-count { width: 112px; min-height: 32px; border-radius: 9px; font-size: 12px; }
 .group-mosaic { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 2px; width: 100%; height: 100%; overflow: hidden; }
 .card .group-mosaic img { width: 100%; height: 100%; min-height: 0; aspect-ratio: 1; object-fit: cover; }
@@ -596,7 +594,7 @@ html.local-shell .studio-mobile-header > span:last-of-type { display: none; }
   font-size: 10px; color: #92849f; border: 0; border-radius: 7px; background: #f5f2f9; white-space: nowrap; }
 .studio-mobile-header .local-state.online { color: #706078; background: #f2edf8; }
 
-/* 五页导航、工具入口与独立设置页。 */
+/* Five-page navigation, tool entry, and a separate settings page. */
 .feature-page, .preferences-page { display: none; min-width: 0; }
 html:not(.mobile)[data-workspace] body { grid-template-rows: 64px minmax(0, 1fr); }
 html:not(.mobile)[data-workspace] .workspace-modes { position: fixed; top: 64px; left: 0; right: auto; bottom: 0;
@@ -691,7 +689,7 @@ html[data-workspace="functions"].pose-open main > #posePanel { display: block !i
 html[data-workspace="functions"][data-editor] main > .editor-breadcrumb { display: flex !important; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: white; }
 html.mobile[data-workspace="functions"][data-editor] main > .editor-breadcrumb { padding: 12px 0; }
 
-/* 设置页：分组卡片、清晰层级，以及不依赖原生下拉的语言选择器。 */
+/* Settings page with grouped cards, clear hierarchy, and a language selector that does not depend on native dropdowns. */
 .preferences-page { max-width: 760px; padding: 32px 24px 56px; }
 .settings-items { display: flex; flex-direction: column; gap: 15px; background: transparent; overflow: visible; }
 .settings-card { min-width: 0; overflow: hidden; border: 1px solid #ece8f2; border-radius: 18px;
@@ -887,7 +885,7 @@ html:not(.mobile) .settings-row > :last-child {
   .preference-options { left: 14px; right: 14px; width: auto; }
 }
 
-/* 深色面板使用中性色。紫色用于主操作、选中与焦点。 */
+/* Dark panels use neutral colors; purple marks primary actions, selection, and focus. */
 html.theme-dark {
   color-scheme: dark;
   --bg: #151515;
@@ -907,7 +905,7 @@ html.theme-dark {
   --studio-shadow: 0 8px 28px #0006;
 }
 
-/* 触屏壳保留输入编辑，普通界面不触发网页文字选择或蓝色点击蒙层。 */
+/* The touch shell keeps input editing while the normal UI does not trigger web text selection or a blue tap overlay. */
 html.mobile.local-shell {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
@@ -1147,7 +1145,7 @@ html.mobile .settings-list .settings-row > :last-child:not(:first-child) {
   flex: none;
 }
 
-/* ================= 外部模型 / LoRA 导航 ================= */
+/* External models and LoRA navigation */
 .models-page { display: none; min-width: 0; }
 html[data-workspace="models"] main > :not(#modelsPage) { display: none !important; }
 html[data-workspace="models"] main { display: flex !important; justify-content: center; background: var(--bg); }
@@ -1227,7 +1225,7 @@ html.mobile #modelMarketGrid { padding-bottom: 22px; }
 .installed-model-copy small { color: var(--muted); font-size: 10px; }
 .installed-model-state { color: var(--muted); font-size: 10px; white-space: nowrap; }
 .installed-model.on .installed-model-state { color: var(--accent); font-weight: 650; }
-/* LoRA 库作为外部导航页时复用原弹窗内容，但保留底部导航。 */
+/* When the LoRA library is an external navigation page, reuse the original dialog content but keep the bottom navigation. */
 html:not(.mobile) #loraModal.lora-page-mode {
   position: fixed;
   inset: 64px 0 0 80px;
@@ -1276,7 +1274,7 @@ html.mobile[data-workspace="lora"] #loraModal.lora-page-mode .lora-grid {
   overflow-y: auto;
 }
 
-/* ================= 加号页：历史、输入区与抽屉入口 ================= */
+/* Plus page for history, input area, and drawer entry. */
 html.mobile.create-open .create-page {
   padding-bottom: calc(64px + var(--workspace-bottom-inset));
 }
@@ -1411,7 +1409,7 @@ html.mobile.create-open .promptbar > .prompt-src { display: none; }
 html.mobile.create-open .promptbar .gen-col { grid-template-columns: minmax(55px, auto) auto minmax(100px, 1fr); }
 html.mobile.create-open .promptbar .gen-col #btnGenerate { grid-column: 3; min-height: 42px; height: auto; }
 html.mobile.keyboard-open.create-open .create-page { padding-bottom: 0; }
-/* 模型选择页复用 LoRA 库的封面卡片体验。 */
+/* Model selection reuses the LoRA library cover-card experience. */
 .create-model-page { display: none; width: min(620px, 100%); margin: 0 auto; padding: 10px; }
 #desktopModelPicker {
   width: min(660px, 94vw); max-height: 85dvh; padding: 16px;
@@ -1549,7 +1547,7 @@ html.mobile :is(#loraInfoModal, #modelInfoModal) .lora-head > .spacer { display:
 html.mobile :is(#loraInfoModal, #modelInfoModal) .lora-head > button { flex: none; }
 html.mobile :is(#loraInfoModal, #modelInfoModal) .lora-head > button { min-height: 44px; }
 
-/* 窄屏不再硬塞三张封面卡；两列能保住日语名称和按钮的单行节奏。 */
+/* Narrow screens no longer force three cover cards; two columns preserve single-line Japanese names and buttons. */
 @media (max-width: 360px) {
   html.mobile .lora-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1593,7 +1591,7 @@ html.mobile :is(#loraInfoModal, #modelInfoModal) .lora-head > button { min-heigh
   }
 }
 
-/* 生成页的功能面板覆盖工作区，关闭后恢复同一份表单。 */
+/* The feature panel on the generation page overlays the workspace and restores the same form after closing. */
 .create-drawer {
   position: absolute;
   inset: 0;
@@ -1725,7 +1723,7 @@ html.mobile #createDrawerContent #loraModal.lora-create-tab-mode {
   background: transparent;
 }
 
-/* 四个主分类不再套一层白色圆角框，分别作为独立分段按钮。 */
+/* The four main categories are no longer wrapped in a white rounded box and are separate segmented buttons. */
 html.mobile .lib-tabs {
   padding: 0;
   border: 0;
@@ -1769,7 +1767,7 @@ html.mobile.local-shell .create-section-nav button {
   box-shadow: none;
 }
 
-/* 安卓主题使用共享色板，保留同一套布局。 */
+/* Android theme uses the shared color palette and keeps the same layout. */
 html.mobile .settings-list .theme-row { display: grid; }
 html.mobile .theme-row select { width: 100%; min-height: 40px; padding: 7px 9px; border-radius: 10px; font-size: 11.5px; }
 html.mobile.theme-light { --bg: #faf8fc; --panel: #fff; --panel-2: #f4eff8; --line: #e6dfed; --studio-selected: #eee4fb; }
@@ -1797,6 +1795,10 @@ html.mobile.theme-light #libModal :is(.custom-new, input, textarea, button:not(.
   background: var(--panel);
   border-color: var(--line);
 }
+html.mobile.theme-light #libModal :is(.lib-cat, .lib-tab, .mod-chip).active,
+html.mobile.theme-light #libModal :is(.lib-cat, .lib-tab).active .n {
+  color: #56248a;
+}
 html.mobile.theme-light #libModal :is(.lib-cat, .lib-tab, .mod-chip).active {
   background: var(--studio-selected);
   border-color: var(--accent);
@@ -1807,7 +1809,7 @@ html.mobile.theme-light :is(.src-label, .job .tag, .installed-model-mark) { back
 
 
 
-/* 桌面图库覆盖工作区，保留侧边导航和原工作区的尺寸。 */
+/* Desktop gallery overlays the workspace while preserving the side navigation and original workspace dimensions. */
 html:not(.mobile) body:not(.gallery-collapsed) main > .gallery-panel {
   position: fixed;
   inset: 64px auto 0 80px;
@@ -2265,7 +2267,7 @@ html.mobile #libModal .lib-body { border-radius: 0; }
 }
 @keyframes modal-page-in { from { transform: translateX(100%); } }
 
-/* 手机导航、筛选和预览的统一布局。 */
+/* Unified layout for mobile navigation, filtering, and preview. */
 html.mobile :is(#modelsPage, #loraModal.lora-page-mode .lora-body) > .lora-head {
   display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
   min-height: 40px; margin: 0 0 10px; padding: 0 !important;
@@ -2333,7 +2335,7 @@ html.mobile #modal.native-details .modal-body { padding: 0; border: 0; backgroun
 html.mobile[data-workspace="models"] body main { padding: 0; }
 html.mobile[data-workspace="models"] #modelsPage { margin: 0; }
 
-/* 四个主页共用同一块固定视口，内容在页内滚动，滑动只作用于页面内容。 */
+/* All four home pages share one fixed viewport with in-page content scrolling so swipes only affect page content. */
 html.mobile { --home-top: 54px; --home-bottom: calc(72px + var(--workspace-bottom-inset)); }
 html.mobile:not(.create-open):is([data-workspace="models"], [data-workspace="lora"],
   [data-workspace="gallery"], [data-workspace="settings"]),
@@ -2392,7 +2394,7 @@ html.mobile body.gallery-select .gallery-panel.home-workspace { padding-bottom: 
 .paid-badge { display: inline-flex; flex: 0 0 auto; align-items: center; padding: 2px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--accent); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .online-filter-fields label.paid-filter { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 
-/* 搜索空态在内容区中央显示，不占用顶部提示栏。 */
+/* Search empty state is centered in the content area without occupying the top hint bar. */
 #loraGrid:has(> .search-empty), #modelMarketGrid:has(> .search-empty), #libList:has(> .search-empty) {
   display: flex; align-items: center; justify-content: center; min-height: 200px;
 }
@@ -2410,7 +2412,7 @@ html.mobile.local-shell:not(.theme-light) .lib-row.picked :is(.lib-jp, .lib-cate
 
 .ui-divider { display: block; width: 100%; height: 0; margin: 10px 0; border-top: 1px solid var(--line); }
 
-/* 统一全站字号标准，并禁止移动端浏览器对不同按钮自动缩放字号。 */
+/* Unify site-wide font sizing and prevent mobile browsers from auto-scaling text on different buttons. */
 :root {
   --fs-title: 18px;
   --fs-subtitle: 15px;

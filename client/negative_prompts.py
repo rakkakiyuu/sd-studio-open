@@ -1,4 +1,4 @@
-"""底模负面词、旧预设迁移和采样保护。无文件、配置或后端依赖。"""
+"""Base-model negative prompts, legacy preset migration, and sampling safeguards with no file, config, or backend dependency."""
 
 import re
 
@@ -32,7 +32,7 @@ LEGACY_AUTO_NEGATIVES = frozenset({
 def default_negative_for_model(
     name: str = "", *, family: str = "", base_model: str = "", title: str = ""
 ) -> str:
-    """按底模家族与变体自动分配精简默认负面提示词。"""
+    """Auto-select concise default negative prompts by base model family and variant."""
     fam = str(family or "").strip().casefold()
     text = " ".join(str(part or "") for part in (base_model, name, title)).casefold()
     if fam == "moss_image" or re.search(r"(?:^|[^a-z])moss(?:[-_ ]?image|quid)", text):
@@ -63,7 +63,7 @@ MODEL_DEFAULTS = {
 
 
 def upgrade_negative(value, model=""):
-    """仅迁移完整匹配旧版预设的内容，保留用户编辑。"""
+    """Migrate only content exactly matching old presets while preserving user edits."""
     if not isinstance(value, str):
         return value
     key = value.strip()

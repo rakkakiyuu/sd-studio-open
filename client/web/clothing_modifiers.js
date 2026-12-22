@@ -1,4 +1,4 @@
-/* 修饰语组合：自由选择修饰语，替换主体已有的同组前缀。 */
+/* Modifier combination freely selects modifiers and replaces existing same-group prefixes on the subject. */
 (function (global) {
   "use strict";
   function allowed(base, modifier) {
@@ -23,7 +23,7 @@
     prefixes.sort((a, b) => b.name.length - a.name.length);
     let rest = String(base).trim();
     const kept = [];
-    // 只解析开头已知修饰语，绝不按任意子串删掉衣物主体。
+    // Parse only known leading modifiers and never delete the garment subject using an arbitrary substring.
     while (rest) {
       const low = rest.toLowerCase();
       const hit = prefixes.find(p => low.startsWith(p.name + " "));
@@ -42,7 +42,7 @@
     return [...words, rest].filter(Boolean).join(" ");
   }
 
-  // 只对完整输出查证据；不能拿单个前缀或主体的热度替代整个组合。
+  // Check evidence only for complete output; do not substitute the popularity of a single prefix or subject for the whole combination.
   function evidence(text, data) {
     const key = String(text).trim().toLowerCase().replaceAll("_", " ");
     const counts = data?.counts?.[key] || [0, 0];

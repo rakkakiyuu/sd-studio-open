@@ -1,4 +1,4 @@
-"""使用指定的本地检测权重在 CPU 上找到人脸或手部。"""
+"""Detect faces or hands on CPU using the specified local detection weights."""
 
 import argparse
 from contextlib import redirect_stdout

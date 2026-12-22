@@ -1,4 +1,4 @@
-/* 视觉与导航展示层。复用原有控件和事件，不构造请求、不更改生成参数。 */
+/* Visual and navigation presentation layer; reuse existing controls and events, build no requests, and change no generation parameters. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -80,7 +80,7 @@
 
   const nav = document.querySelector(".workspace-modes");
 
-  // 参数分组只改变可见区域，隐藏页里的输入保持原节点和当前值。
+  // Parameter groups only change visibility, so inputs in hidden pages keep their DOM nodes and current values.
   const settings = document.querySelector(".settings-panel");
   if (settings) {
     const tabs = document.createElement("div"); tabs.className = "studio-settings-tabs";
@@ -122,7 +122,7 @@
     settings.prepend(tabs); showGroup("model");
   }
 
-  // 冗长的说明保留在可展开区域里，避免占据核心创作空间。
+  // Keep lengthy notes in collapsible sections so they do not take up core creation space.
   [["loraHint", "使用说明"], ["modelHint", "模型与兼容性"]].forEach(([id, title]) => {
     const node = $(id); if (!node || node.hidden) return;
     const details = document.createElement("details"); details.className = "studio-help";
@@ -133,10 +133,10 @@
   const center = document.querySelector(".center");
   const composer = document.querySelector(".promptbar");
   if (center && composer && !mobile) {
-    // 桌面提示词卡片回到画布中央；手机仍保留原来的独立生成页与顺序。
+    // Desktop prompt card returns to canvas center while phones keep the separate generation page and order.
     $("resultsEmpty").after(composer);
   }
-  // 运行详情仍可查看，顶栏只保留简短状态，避免长设备信息挤压导航。
+  // Run details remain viewable while the top bar keeps only a short status so long device info does not squeeze navigation.
   const status = $("status");
   if (status) {
     const system = document.createElement("div");
@@ -148,7 +148,7 @@
     const dot = document.createElement("span"); dot.className = "studio-status-dot";
     const text = document.createElement("span"); text.textContent = "运行状态";
     summary.append(dot, text);
-    // 状态只用于查看，不承载展开/弹层行为；详细配置统一在「设置」里。
+    // Status is display-only and carries no expansion or popup behavior; detailed configuration lives in Settings.
     status.hidden = true;
     status.setAttribute("aria-hidden", "true");
     status.before(system);
@@ -161,7 +161,7 @@
     new MutationObserver(update).observe(status, { attributes: true, childList: true, subtree: true }); update();
   }
 
-  // 电脑保留侧边创作导航、常驻工作区和维护菜单；五页导航仅用于手机。
+  // Desktop keeps side creative navigation, persistent workspace, and maintenance menu; five-page navigation is mobile-only.
   if (!mobile) {
     ["btnGalleryPage", "btnSettings"].forEach((id) => $(id)?.remove());
     decorateButton("btnModelsPage", "layers");
@@ -207,7 +207,7 @@
     new MutationObserver(syncModeState).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-workspace"] });
     document.addEventListener("sd-gallery-toggle", syncModeState);
     syncModeState();
-    // 保留新增的 LoRA 实验开关，放回电脑设置弹窗。
+    // Keep the new LoRA experimental toggle in the desktop settings dialog.
     const stackRow = $("loraStackEnabled").closest("label");
     $("dirModal").querySelector(".dir-body").append(stackRow);
     $("loraStackEnabled").checked = S.settings.experimental_lora_stack === true;
@@ -376,7 +376,7 @@
     initPreferenceDropdowns();
   }
 
-  // 原生菜单能力直接复用壳的处理函数；电脑端沿用原按钮及事件。
+  // Native menu actions reuse the shell handlers directly, while desktop keeps the original buttons and events.
   const nativeShell = typeof window.SDShell?.version === "function";
   document.querySelectorAll("[data-shell-action]").forEach((button) => {
     button.hidden = !nativeShell;
@@ -439,7 +439,7 @@
       S.settings.experimental_lora_stack = enabled;
       syncStackSetting();
       if (changed) redrawLoraWeights();
-    } catch (_) { /* 离线时保留最近状态，重连后继续同步。 */ }
+    } catch (_) { /* Keep recent state offline and resume syncing after reconnect. */ }
   }
   let pageMotion;
   const homePages = ["models", "lora", "gallery", "settings"];
@@ -448,7 +448,7 @@
     if (!mobile) return;
     pageMotion?.cancel();
     if (!node?.animate || reduceMotion()) return;
-    // 保持内容不透明，避免背景透出形成闪屏。
+    // Keep content opaque to avoid background bleed causing flicker.
     pageMotion = node.animate([
       {transform: `translateX(${direction * (full ? 100 : 8)}${full ? "%" : "px"})`},
       {transform: "translateX(0)"},
@@ -540,7 +540,7 @@
     finishWorkspaceMotion?.();
     const previous = root.dataset.workspace;
     const homeClick = mobile && homePages.includes(name) && !isCreateOpen();
-    // 图标与点击同步启动，底栏始终使用实时 DOM，不进入页面快照。
+    // Icons start synchronously with clicks, and the bottom bar always uses live DOM and never enters page snapshots.
     if (homeClick) animateNav(name);
     if (!homeClick || !homePages.includes(previous) || previous === name || reduceMotion()) {
       return applyWorkspace(name);
@@ -551,7 +551,7 @@
     const oldStyle = old.getAttribute("style");
     const oldInert = old.inert;
     const display = getComputedStyle(old).display;
-    // 移出会被隐藏的 main，使退出页在固定视口内完成滑动后再归位。
+    // Move main out while hidden so the exit page completes its slide within the fixed viewport and then returns.
     old.before(anchor);
     document.body.append(old);
     old.style.setProperty("display", display, "important");
@@ -897,7 +897,7 @@
     swipeStart = {x: touch.clientX, y: touch.clientY, id: touch.identifier, time: Date.now(),
       page: root.dataset.workspace, grid, scroll: grid?.scrollTop};
   }, {passive: true});
-  // 一旦列表开始纵向滚动，即使手指后来横移，也不能在抬手时切换栏目。
+  // Once the list starts vertical scrolling, a later horizontal finger move must not switch categories on release.
   document.addEventListener("touchmove", event => {
     if (!swipeStart) return;
     const touch = event.touches[0], start = swipeStart;

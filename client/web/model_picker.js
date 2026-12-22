@@ -1,4 +1,4 @@
-/* 本地底模选择页：复用 LoRA 库的封面卡片交互，但数据来自 resources.checkpoints。 */
+/* Local base-model selection reuses the LoRA library cover-card interaction but reads data from resources.checkpoints. */
 (function () {
   "use strict";
 

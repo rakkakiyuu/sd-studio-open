@@ -1,25 +1,13 @@
-/* 词库选词的排序规则 —— 纯函数，不碰 DOM，方便单独跑自检。
-
-   规则（三档，档内各有自己的顺序）：
-     1. LoRA 触发词（按当前实装 LoRA 的顺序）；
-     2. 自定义词条；
-     3. 词库词 —— 按「分类在词库里的先后 → 条目在该分类里的先后」，
-        分类顺序就是词库侧栏的顺序（本来就是按写提示词的先后定的）。
-     例外：触发词如果本身也是词库词，就按词库词的位置算，不往前挤。
-     手写的词（不属于以上三档）不参与排序，留在原来的位置。
-     修饰语拼标签按「颜色 → 花纹 → 材质 → 主语」，和点击先后无关
-     （white + lace + hoodie → "white lace hoodie"）。
-
-   为什么要单独一个文件：这段规则最容易被改坏，独立成纯函数就能直接用 node 跑测试。 */
+/* Lexicon selection sorting rules as a pure function with no DOM for standalone self-tests: 1) LoRA trigger words in active LoRA order; 2) custom entries; 3) lexicon words by lexicon category order then item order within the category; trigger words that are also lexicon words use the lexicon position, and hand-written words outside these three tiers keep their place; modifier tags combine as color, pattern, material, subject regardless of click order (white plus lace plus hoodie becomes white lace hoodie); separate file because these rules are easily broken and a pure function runs directly under node. */
 (function (global) {
   "use strict";
 
-  // 三档顺序：LoRA 触发词 → 自定义词条 → 词库词（手写的词不参与排序）
+  // Order LoRA triggers, custom terms, then lexicon terms, leaving hand-written terms unsorted.
   const TRIGGER_BASE = 0;
   const CUSTOM_BASE = 1000;
   const LIBRARY_BASE = 2000;
 
-  // 返回 [档位序号, 档内序号]；不属于这三档的词返回 null（不参与排序）
+  // Return the tier index and within-tier index, or null for words outside the three tiers so they are not sorted.
   function termKey(text, index, combos, customs, triggers) {
     let low = String(text == null ? "" : text).trim().toLowerCase();
     const weighted = low.match(/^\(([^()]*(?:\([^()]*\)[^()]*)*):\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\)$/);
@@ -29,13 +17,13 @@
     const triggerRank = triggers && typeof triggers.get === "function"
       ? triggers.get(low) : undefined;
     const isTrigger = triggerRank !== undefined && triggerRank !== null;
-    // 1) LoRA 触发词档；如果它本身也是词库词，就按词库词算（见文件头例外）
+    // 1) LoRA trigger tier; if it is also a lexicon term, count it as lexicon per the file header exception.
     if (isTrigger && !libraryHit) return [TRIGGER_BASE + Number(triggerRank), 0];
     if (isTrigger && libraryHit) {
       return [LIBRARY_BASE + Number(libraryHit.catIndex ?? 9990),
               Number(libraryHit.itemIndex ?? 0)];
     }
-    // 2) 自定义词条
+    // 2) Custom entries.
     const list = customs || [];
     for (let i = 0; i < list.length; i += 1) {
       const parts = String((list[i] && list[i].text) || "")
@@ -43,7 +31,7 @@
       const at = parts.indexOf(low);
       if (at >= 0) return [CUSTOM_BASE + i, at];
     }
-    // 3) 词库词；修饰语拼出来的标签按主语所在分类排
+    // 3) Vocabulary words and modifier-composed tags sort by the category of the subject.
     if (libraryHit) {
       return [LIBRARY_BASE + Number(libraryHit.catIndex ?? 9990),
               Number(libraryHit.itemIndex ?? 0)];
@@ -59,7 +47,7 @@
     return null;
   }
 
-  // 只重排「词库来的词」：手写的词留在原来的下标上，词库词按规则填回这些位置
+  // Reorder only lexicon-derived words: hand-written words stay at original indices and lexicon words refill those positions by the rules.
   function sortTerms(parts, index, combos, customs, triggers) {
     const source = parts || [];
     const slots = [];
@@ -78,7 +66,7 @@
     return out;
   }
 
-  // 修饰语排序：颜色 → 花纹 → 材质；同组内保持点击顺序
+  // Sort modifiers as color then pattern then material, keeping click order within each group.
   function orderedMods(mods, modIndex, groupOrder) {
     const rank = new Map((groupOrder || []).map(([key], index) => [key, index]));
     const list = (mods || []).slice();

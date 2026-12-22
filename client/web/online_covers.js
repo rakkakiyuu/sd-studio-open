@@ -1,4 +1,4 @@
-/* 在线封面：只加载可见卡片；封面缓存持久保存在本地，展示完成或切页不删除，避免重复请求触发平台限流。 */
+/* Online covers: load only visible cards and persist covers locally; keep them after rendering completes or pages change to avoid repeated requests hitting platform rate limits. */
 (function () {
   let current;
   const CACHE_NAME = "sd-online-covers-v1";
@@ -86,7 +86,7 @@
         }
       }
     } catch {
-      // 存储配额不足或浏览器限制时静默降级到内存与服务端磁盘缓存。
+      // Silently fall back to memory and server disk cache when storage quota is low or the browser restricts storage.
     }
   }
 
@@ -168,7 +168,7 @@
         const base = item.urls[item.index];
         const url = base + (item.round ? "&retry=1" : "");
 
-        // 1. 优先命中内存缓存（切页、筛选、重绘不重新请求网络或桥接层）
+        // Prefer the in-memory cache first so paging, filtering, and redraws do not re-request the network or bridge.
         const inMemory = !item.round && memoryCache.get(base);
         if (inMemory) {
           memoryCache.delete(base);
@@ -178,9 +178,7 @@
           continue;
         }
 
-        // 2. 统一通过 fetch 加载并持久化缓存：
-        //    - Web 端优先读浏览器本地 Cache Storage，未命中再向服务端请求并写入本地缓存；
-        //    - Android 端走原生异步网关并由 OfflineClient 持久保存到手机本地磁盘。
+        // 2. Load and persist cache through fetch uniformly: on web prefer browser Cache Storage then request and store server data; on Android use the native async gateway and OfflineClient to persist on local disk.
         item.controller = new AbortController();
         const signal = item.controller.signal;
         (async () => {

@@ -5,6 +5,13 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.4 (2026-12-23)
+
+- Improve Japanese labels and simplify mobile section dividers without changing English tags or insertion order.
+- Improve contrast for selected tabs in light mode and remove internal review counters from the library.
+- Restore optional model downloads and switch both Windows extraction stages to the public-domain LZMA SDK.
+- Include asset provenance and redistribution notices and verify both clients through GitHub Actions.
+
 ## 1.0.3 (2026-12-22)
 
 - Fix desktop shortcuts for Windows installation paths containing characters outside the system code page.
@@ -47,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bumped desktop client to build `1.8.150` and Android companion shell to `versionCode 240` (`1.0.0-beta.5`).
 - Updated trilingual User Agreement & Disclaimer (`Release-Notice.{en,zh,ja}.txt`) to cover online ComfyUI runtime downloads, third-party platform rate limits/privacy, local cover caching, and default uninstallation boundaries.
 - Upgraded online model & LoRA cover caching on both Web and Android so covers persist locally with automatic bounded LRU eviction instead of being discarded on display/tab switch.
-- Cleaned non-standard/unusable prompt library tags, fixed cross-category misclassifications and Japanese tag typos (`ニプレス` → `ニップレス`, `リモコンローター`), and split oversized categories (`表情`, `发型`, `姿势`, `背景`) into natural sub-categories while keeping distinct categories independent.
+- Cleaned non-standard/unusable prompt library tags, fixed cross-category misclassifications and Japanese tag typos (`ニプレス` → `ニップレス`, `リモコンローター`), and split oversized categories (expressions, hair, poses, backgrounds) into natural sub-categories while keeping distinct categories independent.
 - Fixed reference image picker not refreshing newly generated gallery images after first selection, and fixed compound tag panel retaining stale state when reopened.
 
 ## [1.0.0-beta.4] - 2026-11-27

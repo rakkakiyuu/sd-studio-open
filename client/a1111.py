@@ -1,11 +1,4 @@
-"""A1111 WebUI 的 HTTP 适配层（只用标准库）。
-
-端点与字段名都是从本机已装的 A1111 v1.10.1 源码核对过的，不是猜的：
-    modules\\api\\api.py    -> 路由表
-    modules\\api\\models.py -> 请求字段（ExtrasBaseRequest 等）
-
-注意：这一版 A1111 **没有** /sdapi/v1/loras 端点，LoRA 只能扫文件系统。
-"""
+"""HTTP adapter layer for A1111 WebUI using only the standard library, with endpoints and field names verified against the locally installed A1111 v1.10.1 source; this version has no /sdapi/v1/loras endpoint so LoRAs can only be discovered by scanning the filesystem."""
 
 from __future__ import annotations
 
@@ -25,23 +18,17 @@ from comfy_backend import ComfyError
 import generation_request
 import generation_safety as safety
 
-# ControlNet 扩展的接口不在 /sdapi/v1 下面，是独立的 /controlnet/*
+# ControlNet extension endpoints are not under /sdapi/v1 but use separate /controlnet/ paths.
 CONTROLNET_BASE = f"{WEBUI_URL}/controlnet"
-# 本次交付的轻量维护扩展（尚未安装到后端）安装后的固定前缀。
+# Fixed prefix after installation for the lightweight maintenance extension delivered here but not yet installed on the backend.
 MAINTENANCE_BASE = f"{WEBUI_URL}/sd-client-maintenance/v1"
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
-# 每次请求都显式带上这套「不留跨请求状态」的覆盖项。
+# Each request explicitly carries this set of overrides so no state leaks across requests.
 #
-# 这些键对应的 A1111 v1.10.1 实现（本机源码已核对）：
-#   sd_checkpoint_cache=0      -> sd_models.load_model_weights 不再 checkpoints_loaded[...]
-#   sd_checkpoints_limit=1     -> reuse_model_from_already_loaded 只保留当前底模
-#   sd_vae_checkpoint_cache=0  -> sd_vae 不缓存 VAE state_dict
-#   lora_in_memory_limit=0     -> Lora/networks.load_networks 末尾 purge 全部网络
-#   persistent_cond_cache=False-> StableDiffusionProcessing.close 清空 cached_c/cached_uc
+# Keys map to verified A1111 v1.10.1 behavior: cache flags disable checkpoint and VAE caching, sd_checkpoints_limit=1 keeps only the current base model, lora_in_memory_limit=0 purges all networks, and persistent_cond_cache=False clears cached conditioning.
 #
-# override_settings_restore_afterwards=False 让这套限制留在后端进程里，避免
-# 一两次请求后又回到默认缓存；它不是“提高保护阈值”，而是收紧缓存。
+# Set override_settings_restore_afterwards=False so the restriction persists in the backend process instead of reverting to default caching, tightening cache rather than raising the protection threshold.
 _CACHE_ISOLATION_SETTINGS = {
     "sd_checkpoint_cache": 0,
     "sd_checkpoints_limit": 1,
@@ -49,16 +36,13 @@ _CACHE_ISOLATION_SETTINGS = {
     "lora_in_memory_limit": 0,
     "persistent_cond_cache": False,
     "control_net_model_cache_size": 0,
-    # 不勾 Clip skip 时也显式回到 A1111 默认 1，别沿用上一张图的 2。
+    # Explicitly reset Clip skip to the A1111 default of 1 when unchecked instead of keeping the previous image value of 2.
     "CLIP_stop_at_last_layers": 1,
 }
 
 
 def _request_cache_settings(alwayson: dict | None) -> dict:
-    """只复用一个 ControlNet 的权重；参考图、钩子和条件仍按请求隔离。
-
-    维护扩展负责30秒闲置和压力回收；多控制模型不启用此快速路径。
-    """
+    """Reuses only one ControlNet weight set while keeping reference images, hooks, and conditioning isolated per request; the maintenance extension handles 30-second idle and pressure reclaim, and multi-ControlNet models skip this fast path."""
     settings = dict(_CACHE_ISOLATION_SETTINGS)
     args = ((alwayson or {}).get("ControlNet") or {}).get("args") or []
     active = [unit for unit in args if isinstance(unit, dict) and unit.get("enabled")
@@ -67,16 +51,9 @@ def _request_cache_settings(alwayson: dict | None) -> dict:
         settings["control_net_model_cache_size"] = 1
     return settings
 
-# 出图台只暴露「控制类型」，预处理器由它自动配 —— 72 个预处理器对用户没有意义。
-# default_module 是首选项，fallbacks 里是「本机没装首选项时按顺序退」的备胎。
-# model_hints：这个类型该配哪种模型（前端会拿它去 model_list 里挑专用模型）。
+# The studio exposes only control types and auto-selects preprocessors; default_module is preferred, fallbacks apply when missing, and model_hints suggest matching models from model_list.
 #
-# 2026-09-28 收窄：只保留**有专用 SDXL 模型**的类型 —— 姿势(openpose)、景深(depth)、
-# 线稿/软边缘 + 描线/硬边缘(MistoLine)、瓦片(tile)。法线 / 物体分区 / 局部重绘 这三种
-# 找不到靠谱的 SDXL 专用模型，只靠 union 兜底时用户反馈「效果差」，所以连同 union 模型一起撤掉。
-# （要恢复的话：把类型加回来，再把 union 模型放回 models\ControlNet 即可 ——
-#  union 模型必须同时告诉它控制类型，字段名 union_control_type，取值见扩展的
-#  ControlNetUnionControlType，服务端只在模型名含 union 时才带这个字段。）
+# As of 2026-09-28 keep only dedicated SDXL ControlNet types openpose, depth, MistoLine, and tile, dropping normal, segmentation, inpaint, and union models because fallback quality was poor; the union_control_type field is sent only when the model name contains union.
 CONTROLNET_TYPES = [
     {"key": "openpose", "label": "姿势 / 骨架", "union_control_type": "OpenPose",
      "default_module": "dw_openpose_full",
@@ -102,7 +79,7 @@ CONTROLNET_TYPES = [
 
 
 class ApiError(RuntimeError):
-    """A1111 返回错误或连不上。status=0 表示连接层失败。"""
+    """A1111 returned an error or is unreachable, and status=0 indicates a transport-layer failure."""
 
     def __init__(self, status: int, body: str) -> None:
         super().__init__(f"HTTP {status}: {body[:400]}")
@@ -111,7 +88,7 @@ class ApiError(RuntimeError):
 
 
 def _request(method: str, url: str, payload: Any = None, timeout: float = 60.0) -> Any:
-    # 中断/进度探测始终不持 GPU 锁，防止长任务阻塞救援请求。
+    # Interrupt and progress probes never hold the GPU lock so long tasks cannot block rescue requests.
     endpoint = url.rstrip("/").rsplit("/", 1)[-1]
     gpu = method == "POST" and endpoint in {
         "txt2img", "img2img", "extra-single-image", "detect", "unload-checkpoint",
@@ -165,10 +142,10 @@ def _post(path: str, payload: Any = None, timeout: float = 60.0) -> Any:
     return _request("POST", f"{API_BASE}{path}", payload if payload is not None else {}, timeout)
 
 
-# ---------------------------------------------------------------- 状态
+# Status.
 
 def is_alive(timeout: float = 2.0) -> bool:
-    """后端是否已经能响应 API（不等于模型已加载）。"""
+    """Whether the backend can already serve API requests, which does not mean the model is loaded."""
     if comfy_compat.enabled():
         return comfy_compat.alive(timeout)
     try:
@@ -188,7 +165,7 @@ def progress(skip_current_image: bool = False) -> dict:
 def interrupt() -> dict:
     if comfy_compat.enabled():
         return _comfy_call(comfy_compat.interrupt)
-    # 系统内存紧张时不能在中断接口上再阻塞默认的 60 秒。
+    # Do not block the default 60 seconds on the interrupt endpoint when system memory is tight.
     return _post("/interrupt", timeout=3)
 
 
@@ -198,7 +175,7 @@ def memory() -> dict:
     return _get("/memory", timeout=10)
 
 
-# ---------------------------------------------------------------- 资源列表
+# Resource list.
 
 def sd_models() -> list[dict]:
     return _get("/sd-models")
@@ -236,17 +213,7 @@ def refresh_checkpoints(timeout: float = 60.0) -> dict:
 
 
 def unload_checkpoint(*, gpu_locked: bool = False) -> dict:
-    """调 A1111 的 unload-checkpoint。
-
-    重要事实（本机 v1.10.1 源码核对）：``/sdapi/v1/unload-checkpoint`` 最终是
-    ``sd_models.unload_model_weights()`` -> ``send_model_to_cpu()``。它把模型
-    搬到 CPU 并 ``torch_gc()``，**释放的是显存，不是进程提交量**；CPU 里的
-    模型对象仍在，不能宣称“内存已回收”。客户端只把它当作一次可验证的回收尝试，
-    调用前后都记录快照，不以接口 200 推断提交量下降。
-
-    ``gpu_locked=True`` 只给 guard 在已经持有 ``safety.gpu_slot()`` 时使用，
-    避免为了再进一次命名互斥而把“检查空闲 -> 真正卸载”拆成两个窗口。
-    """
+    """Call A1111 unload-checkpoint, which moves the model to CPU and runs GC to free VRAM but not process commit; callers only treat it as a verifiable reclamation attempt, log snapshots before and after, never infer a commit drop from HTTP 200, and set gpu_locked only when already holding safety.gpu_slot()."""
     if comfy_compat.enabled():
         if gpu_locked:
             return _comfy_call(comfy_compat.release)
@@ -258,12 +225,7 @@ def unload_checkpoint(*, gpu_locked: bool = False) -> dict:
 
 
 def maintenance_reclaim() -> dict:
-    """调用本机维护扩展的轻量缓存回收端点（不卸载当前底模）。
-
-    只允许本机 loopback；未安装扩展时返回 HTTP 404，调用方应视为“不可用”，
-    不能把 404 当成回收成功，也不能因此直接重启。请求不另取 GPU 互斥，
-    由 guard/backend_recovery 在外层持有并在 job_count=0 时调用。
-    """
+    """Calls the local maintenance extension lightweight cache reclaim endpoint without unloading the current base model; loopback only, and HTTP 404 means unavailable rather than success or a reason to restart, with no extra GPU lock because guard/backend_recovery holds it outside and calls this only when job_count is 0."""
     if comfy_compat.enabled():
         raise ApiError(404, "ComfyUI 没有保留已加载底模的轻量缓存回收接口")
     if WEBUI_HOST not in _LOOPBACK_HOSTS:
@@ -281,12 +243,7 @@ def maintenance_status() -> dict:
 
 
 def server_restart() -> dict:
-    """让 A1111 自己重启（webui.py 收到 restart 就 os.execl 重跑一遍）。
-
-    这个端点只在启动参数带了 --api-server-stop 时才有（modules\\api\\api.py 里
-    三个 server-* 路由一起注册）。本机客户端拉起后端时一直带着这个参数。
-    返回体是纯文本 "Restarting."，不是 JSON —— _request 会包成 {"raw": ...}。
-    """
+    """Restart A1111 itself, where webui.py reruns via os.execl on restart; this endpoint exists only when started with - -api-server-stop and returns plain text Restarting which _request wraps as raw."""
     return _post("/server-restart", timeout=15)
 
 
@@ -294,7 +251,7 @@ def png_info(image_b64: str) -> dict:
     return _post("/png-info", {"image": image_b64}, timeout=120)
 
 
-# ---------------------------------------------------------------- 生成
+# Generation.
 
 def _post_generation(path: str, payload: dict, timeout: float) -> dict:
     if comfy_compat.enabled():
@@ -331,7 +288,7 @@ def img2img(payload: dict, timeout: float = 3600.0) -> dict:
 
 
 def extra_single_image(payload: dict, timeout: float = 900.0) -> dict:
-    """Extras 后处理：无采样的算法放大 + 可选 GFPGAN/CodeFormer 面部修复。"""
+    """Extras post-processing with algorithm upscaling without sampling plus optional GFPGAN or CodeFormer face restoration."""
     if comfy_compat.enabled():
         return _comfy_call(comfy_compat.extras, payload, timeout)
     return _post("/extra-single-image", payload, timeout)
@@ -344,10 +301,10 @@ def _comfy_call(operation, *args):
         raise ApiError(0, str(exc)) from exc
 
 
-# ---------------------------------------------------------------- payload 构造
+# Payload construction.
 
 def lora_tag(name: str, weight: float) -> str:
-    """A1111 的 LoRA 引用语法。name 是不带扩展名的文件名。"""
+    """A1111 LoRA reference syntax where name is the file name without extension."""
     return f"<lora:{name}:{weight:g}>"
 
 
@@ -355,12 +312,7 @@ def _adetailer_unit(*, model: str, prompt: str = "", negative: str = "",
                     confidence: float = 0.3, mask_k: int = 0,
                     padding: int = 32, denoise: float = 0.4,
                     merge: str = "None", dilate: int = 4) -> dict:
-    """一个 ADetailer unit 的显式字段。
-
-    ``ad_mask_k=0`` 表示不限制检测框数量（不是 top1）；``ad_use_inpaint_width_height``
-    必须为 False，否则 ADetailer 会把每个框强行重画成 512×512。字段名与本机
-    extensions/sd-webui-adetailer/adetailer/args.py 的 ADetailerArgs 一致。
-    """
+    """Explicit fields for an ADetailer unit where ad_mask_k=0 means unlimited detection boxes rather than top1 and ad_use_inpaint_width_height must be False to avoid forcing every box to 512x512, matching ADetailerArgs in the local extension args.py."""
     unit = {
         "ad_model": str(model),
         "ad_confidence": float(confidence),
@@ -397,14 +349,7 @@ def build_alwayson(*, adetailer_key: str | None = None,
                    hand_confidence: float = 0.30,
                    hand_padding: int = 64,
                    hand_denoise: float = 0.40) -> dict:
-    """ADetailer 的 alwayson_scripts 结构（对齐本机 v1.10.1 扩展字段）。
-
-    args = [总开关, 是否跳过图生图阶段, 检测单元1, 检测单元2, ...]
-
-    面部与手部是两个独立 unit，各自有 prompt / negative / denoise / padding。
-    手部默认 ``hand_mode="both"``：所有检测框合并成一个 mask 一起重画，保留双手
-    交互；``"each"`` 则保持每个框独立处理。两者都不限制框数量，不做 top1。
-    """
+    """ADetailer alwayson_scripts layout matching local v1.10.1 extension fields: args are the master switch, skip-img2img flag, and detection units, with face and hand as independent units each having prompt, negative, denoise, and padding; hand_mode defaults to both to merge all boxes into one mask while preserving hand interaction, and each keeps boxes separate without limiting box count or top1."""
     units: list[dict] = []
     if face_model:
         units.append(_adetailer_unit(
@@ -450,12 +395,7 @@ _cn_cache: dict = {}
 
 
 def controlnet_info(timeout: float = 5.0, ttl: float = 60.0, *, family: str = "sdxl") -> dict:
-    """问 ControlNet 扩展：装没装、有哪些模型 / 预处理器。
-
-    返回的 types 已经把「出图台给用户看的控制类型」和「本机实际装的预处理器」对齐过，
-    所以界面上不会出现「选了却跑不了」的选项（比如没装的 depth_anything）。
-    带 60 秒缓存 —— 出图时每张图都会问一次，没必要反复打接口。
-    """
+    """Ask the ControlNet extension whether it is installed and which models and preprocessors exist, aligning UI control types with locally installed preprocessors so unavailable options such as depth_anything are hidden, with a 60-second cache because every generation queries it."""
     if comfy_compat.enabled():
         from comfy_workflow import ANIMA_CONTROL_PATCHES
 
@@ -518,13 +458,7 @@ def controlnet_info(timeout: float = 5.0, ttl: float = 60.0, *, family: str = "s
 def controlnet_detect(*, image: str, module: str, processor_res: int = 1024,
                       threshold_a: float = -1.0, threshold_b: float = -1.0,
                       timeout: float = 180.0) -> dict:
-    """调 ControlNet 的 /controlnet/detect，让后端跑预处理器。
-
-    image 传 data URL 或纯 base64 都行（扩展的 decode_base64_to_image 两种都认）。
-    只有 module 名字里含 openpose 时，返回里才带 poses —— 那就是关键点 JSON，
-    姿势编辑器靠它把图片读成可编辑的骨架。检测在 A1111 侧跑，慢的时候要几十秒，
-    超时给足；processor_res 是检测分辨率，1024 对全身照够用。
-    """
+    """Call ControlNet /controlnet/detect to run the backend preprocessor; image accepts a data URL or raw base64, poses are returned only when the module name contains openpose, detection can take tens of seconds so use a generous timeout, and processor_res sets the detection resolution with 1024 sufficient for full-body photos."""
     if comfy_compat.enabled():
         if module != "dw_openpose_full":
             raise ApiError(0, "ComfyUI 尚未迁移所选姿势预处理器")
@@ -541,7 +475,7 @@ def controlnet_detect(*, image: str, module: str, processor_res: int = 1024,
     return _request("POST", f"{CONTROLNET_BASE}/detect", payload, timeout)
 
 
-MAX_CONTROLNET_UNITS = 3   # 扩展一个 alwayson 块里默认只认 3 个 unit（unit 0/1/2）
+MAX_CONTROLNET_UNITS = 3   # An alwayson block defaults to recognizing only 3 units (unit 0/1/2).
 
 
 def controlnet_unit(*, image: str, module: str, model: str, weight: float = 0.8,
@@ -550,11 +484,7 @@ def controlnet_unit(*, image: str, module: str, model: str, weight: float = 0.8,
                     control_mode: str = "Balanced", processor_res: int = -1,
                     union_control_type: str = "", save_detected_map: bool = True,
                     hr_option: str = "Both") -> dict:
-    """拼一个 ControlNet unit 的参数（缺关键项就返回 {}，方便调用方直接丢掉）。
-
-    image 传 data URL（"data:image/png;base64,..."）。
-    字段名对照扩展的 ControlNetUnit：见 sd-webui-controlnet/internal_controlnet/args.py。
-    """
+    """Builds a ControlNet unit payload and returns an empty object when key fields are missing so callers can drop it, with image passed as a data URL and field names matching the extension ControlNetUnit."""
     if not (image and module and model):
         return {}
     unit = {
@@ -571,7 +501,7 @@ def controlnet_unit(*, image: str, module: str, model: str, weight: float = 0.8,
         "processor_res": int(processor_res),
         "save_detected_map": bool(save_detected_map),
         "hr_option": hr_option,
-        # 8 GB 机器上的 SDXL ControlNet 必须参与卸载调度，不能整块常驻 GPU。
+        # SDXL ControlNet on 8 GB machines must participate in offload scheduling and must not stay fully resident on the GPU.
         "low_vram": True,
     }
     if union_control_type and union_control_type != "Unknown":
@@ -580,11 +510,7 @@ def controlnet_unit(*, image: str, module: str, model: str, weight: float = 0.8,
 
 
 def build_controlnets(units: list) -> dict:
-    """把 0～3 个 unit 参数拼成**一个** alwayson 块。
-
-    一个块里挂多个 unit 就是「同时控制」：比如 unit0 走景深、unit1 走姿势。
-    全都不合格（图不存在 / 缺模型）时返回 {}，调用方照原样当成「不用 ControlNet」。
-    """
+    """Combine 0 to 3 unit parameters into one alwayson block where multiple units run simultaneously such as depth and pose, and return an empty dict when all are invalid due to missing images or models so callers treat it as no ControlNet."""
     args = [unit for unit in (controlnet_unit(**(item or {})) for item in (units or []))
             if unit]
     if not args:
@@ -593,7 +519,7 @@ def build_controlnets(units: list) -> dict:
 
 
 def build_controlnet(**kwargs) -> dict:
-    """单个 unit 的老写法，等价于 build_controlnets([kwargs])。"""
+    """Legacy single-unit form equivalent to build_controlnets([kwargs])."""
     return build_controlnets([kwargs])
 
 
@@ -615,14 +541,14 @@ def build_txt2img(
     hires: dict | None = None,
     alwayson: dict | None = None,
 ) -> dict:
-    """拼 txt2img 请求体。LoRA 以 <lora:名:权重> 追加到提示词末尾。"""
+    """Build the txt2img request body, appending LoRAs as <lora:name:weight> at the end of the prompt."""
     checked = safety.validate_params("txt2img", {
         "width": width, "height": height, "steps": steps, "cfg": cfg,
         "seed": seed, "batch_count": batch_count, "hires": hires, "loras": loras,
     })
     width, height = checked["width"], checked["height"]
     hires = checked.get("hires")
-    # 受管 LoRA 旧标签只按本次结构化列表重写；用户手工写的未知 LoRA 标签保留。
+    # Rewrite managed LoRA legacy tags only from the current structured list and preserve unknown LoRA tags written manually by users.
     negative, cfg = generation_conditioning(prompt, negative, model, cfg)
     full_prompt = generation_request.compose_prompt(prompt, loras)
 
@@ -647,9 +573,7 @@ def build_txt2img(
         payload["override_settings"]["sd_model_checkpoint"] = model
     if clip_skip:
         payload["override_settings"]["CLIP_stop_at_last_layers"] = clip_skip
-    # 始终显式给出 alwayson_scripts（没有就空对象），不把“上一请求的扩展开没开”
-    # 留给后端默认值或扩展自己的缓存来决定。script_name/script_args 为空，
-    # 也明确切断上一请求可能残留的普通脚本参数。
+    # Always send an explicit alwayson_scripts field, using an empty object when absent, and clear script_name and script_args so backend defaults or extension caches cannot reuse previous request state.
     payload["alwayson_scripts"] = generation_request.deep_copy(alwayson or {})
     payload["script_name"] = None
     payload["script_args"] = []
@@ -706,14 +630,11 @@ def build_img2img(
         "send_images": True,
         "save_images": False,
     }
-    # A1111 的 img2img 接口**不会**自动沿用底图尺寸：不传 width/height 就按默认
-    # 512×512 生成（实测 832×1216 的底图被压成了 512×512）。所以必须显式传。
+    # A1111 img2img does not inherit source dimensions; omitting width/height defaults to 512x512, so pass them explicitly.
     if width and height:
         payload["width"] = int(width)
         payload["height"] = int(height)
-    # 带蒙版 = 局部重绘（inpaint）。这几个字段 2026-10-03 在实机上验过：
-    # mask_blur 8 / Only masked / padding 32 / denoise 0.75 一组约 19~34 秒，
-    # 蒙版外的像素原样贴回（平均差 0.01）。
+    # With a mask this is inpainting; on-device verification on 2026-10-03 confirmed that mask_blur 8, Only masked, padding 32, and denoise 0.75 take about 19 to 34 seconds and pixels outside the mask are pasted back unchanged with mean difference 0.01.
     if mask_b64:
         payload["mask"] = mask_b64
         blur = int(mask_blur if mask_blur is not None else 8)
@@ -726,8 +647,7 @@ def build_img2img(
         payload["inpainting_fill"] = int(
             inpainting_fill if inpainting_fill is not None else 1  # 1 = original
         )
-        # 半透明蒙版（= PixAI 的「マスク不透明度」）要保留灰度：
-        # A1111 默认在 128 上二值化，round=false 才会把 alpha 当灰度参与混合。
+        # A translucent mask (the PixAI mask opacity) must preserve grayscale; A1111 binarizes at 128 by default, and only round=false uses alpha as grayscale in blending.
         payload["mask_round"] = False if mask_round is None else bool(mask_round)
     payload["override_settings"] = _request_cache_settings(alwayson)
     payload["override_settings_restore_afterwards"] = False
@@ -752,11 +672,7 @@ def build_extras(
     target_width: int | None = None,
     target_height: int | None = None,
 ) -> dict:
-    """build 一个 extra-single-image 请求。
-
-    resize_mode=0 按倍率放大；resize_mode=1 放大到指定的宽x高。
-    upscale_first=False 表示先修脸再放大（默认）。
-    """
+    """Builds an extra-single-image request where resize_mode=0 scales by multiplier, resize_mode=1 scales to the given width and height, and upscale_first=False means face repair before upscaling by default."""
     payload: dict = {
         "resize_mode": 1 if target_width and target_height else 0,
         "show_extras_results": True,
@@ -776,10 +692,10 @@ def build_extras(
     return payload
 
 
-# ---------------------------------------------------------------- 元数据
+# Metadata.
 
 def b64decode_image(data: str) -> bytes:
-    """A1111 返回的 base64 可能带 data:image/png;base64, 前缀。"""
+    """Base64 returned by A1111 may include a data:image/png;base64, prefix."""
     if "," in data[:64] and data.strip().startswith("data:"):
         data = data.split(",", 1)[1]
     try:
@@ -792,7 +708,7 @@ def b64encode_image(raw: bytes) -> str:
     return base64.b64encode(raw).decode("ascii")
 
 
-# A1111 参数行的字段名 -> 我们的字段名
+# Map A1111 parameter field names to our field names.
 _PARAM_ALIASES = {
     "steps": "steps",
     "sampler": "sampler",
@@ -813,17 +729,13 @@ _PARAM_ALIASES = {
 
 
 def parse_parameters(text: str) -> dict:
-    """解析 A1111 写进 PNG 的 parameters 文本块。
-
-    格式：正面提示词 / Negative prompt: ... / Steps: 28, Sampler: ..., CFG scale: ...
-    返回的 dict 里，提示词之外的键都用上面的别名表归一化。
-    """
+    """Parse the A1111 parameters text block embedded in PNGs, including positive prompt, Negative prompt, and normalized key-value fields from the alias table."""
     out: dict = {"prompt": "", "negative": "", "raw": text}
     if not text:
         return out
 
     lines = text.split("\n")
-    # 参数行是最后一段以 "Steps:" 开头的行
+    # The parameter row is the last line starting with Steps:.
     param_idx = None
     for i in range(len(lines) - 1, -1, -1):
         if lines[i].startswith("Steps:"):
@@ -844,7 +756,7 @@ def parse_parameters(text: str) -> dict:
     out["negative"] = negative.strip()
 
     if param_idx is not None:
-        # 逗号分隔的 key: value，但提示词里也可能有逗号 —— 只切 "XX: " 这种模式
+        # Splits comma-separated key: value pairs only on XX: patterns because prompts may contain commas.
         import re
         for key, value in re.findall(r"([A-Za-z][A-Za-z0-9 _\-]+?):\s*([^,]*)(?:,|$)", lines[param_idx]):
             norm = _PARAM_ALIASES.get(key.strip().lower())
@@ -870,7 +782,7 @@ def format_parameters(*, prompt: str, negative: str, steps: int, sampler: str,
                       adetailer: str | None = None,
                       controlnet: str | None = None,
                       inpaint: str | None = None) -> str:
-    """生成兼容 A1111「PNG Info」的参数字符串，写进 PNG 的 tEXt 块。"""
+    """Generate an A1111 PNG Info compatible parameter string and write it into the PNG tEXt chunk."""
     parts = [
         f"Steps: {steps}",
         f"Sampler: {sampler}",
@@ -892,9 +804,9 @@ def format_parameters(*, prompt: str, negative: str, steps: int, sampler: str,
     if adetailer:
         parts.append(f"ADetailer model: {adetailer}")
     if controlnet:
-        # 写在 PNG 的参数字段里：以后往回查「这张是怎么来的」时能看见
+        # Write this into the PNG parameters field so later lookups can show how the image was made.
         parts.append(f"ControlNet: {controlnet}")
     if inpaint:
-        # 同上：这张是局部重绘来的，蒙版羽化 / 只重绘蒙版区 都记下来
+        # As above, this image came from inpainting, so record both mask feathering and mask-only redraw.
         parts.append(f"Inpaint: {inpaint}")
     return f"{prompt}\nNegative prompt: {negative}\n" + ", ".join(parts)

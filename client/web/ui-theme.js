@@ -1,4 +1,4 @@
-/* 网页固定浅色，安卓外观可跟随系统或手动指定。 */
+/* Web pages stay light, while Android appearance can follow the system or be set manually. */
 (function () {
   const root = document.documentElement;
   const shell = window.SDShell;
@@ -26,7 +26,7 @@
     try {
       const saved = localStorage.getItem(key);
       if (options.includes(saved)) preference = saved;
-    } catch (_) { /* 存储不可用时仍可临时切换。 */ }
+    } catch (_) { /* Temporary switching still works when storage is unavailable. */ }
   }
 
   function apply() {
@@ -54,7 +54,7 @@
       try {
         const previous = localStorage.getItem(key);
         if (options.includes(previous)) shell.setUiThemePreference?.(previous);
-      } catch (_) { /* 无旧偏好可迁移 */ }
+      } catch (_) { /* No old preference to migrate. */ }
     }
     apply();
   }

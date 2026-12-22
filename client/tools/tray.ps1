@@ -1,19 +1,10 @@
-﻿# SD 出图台 · 托盘常驻（后台线程版）
+﻿# SD generation station with a persistent tray, background-thread edition.
 #
-# 上一版的毛病：菜单回调里直接发 HTTP。「启动电脑后端」要等 A1111 冷启动 56 秒、
-# 状态刷新每 15 秒也要发两个请求 —— 而 WinForms 的菜单和定时器都跑在 UI 线程上，
-# 于是点菜单、开菜单都会僵住。
+# Previous bug: menu callbacks sent HTTP directly, so Start Desktop Backend waited 56 seconds for A1111 cold start and the 15-second status refresh sent two requests, while WinForms menus and timers share the UI thread, freezing menu clicks and openings.
 #
-# 现在拆成两边：
-#   后台线程（独立 runspace）：发请求、拉客户端、轮询状态，结果写进 $state
-#   界面线程：一秒读一次 $state，只负责改托盘提示和弹气泡 —— 不碰网络，所以永远不卡
+# Split into a background runspace that sends requests, fetches the client, polls status, and writes state plus a UI thread that reads state every second for tray updates without touching the network.
 #
-# 2026-09-28 起托盘**不再负责启动客户端**：
-#   起客户端是桌面/开始菜单「SD 出图台」快捷方式（launcher.py）的事。
-#   托盘只管「客户端已经跑起来之后」的那些开关（手机通道 / 后端 / 退出）。
-#   之前这里有个「客户端没跑就自动拉起」的兜底，判断依据是一次 3 秒超时的
-#   HTTP 探测；客户端刚启动那阵子探测会失败，于是托盘又去调一次 launcher ——
-#   结果就是用户关掉窗口后，过一会儿又冒出一个新窗口。
+# Since 2026-09-28 the tray no longer starts the client, which is the job of the desktop or Start menu SD Generator shortcut through launcher.py; the tray only controls phone channel, backend, and exit after the client is running, and the old 3-second HTTP probe fallback could relaunch the client and reopen a closed window.
 
 param(
     [switch]$DumpMenu,
@@ -24,8 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# 路径全部跟着这个脚本自己走：这份文件在 <客户端目录>\tools\ 下面。
-# 分发给别人之后盘符、目录名都不一样，写死就等于装不上。
+# All paths follow the script location under the client tools directory because drive letters and directory names differ after redistribution.
 $ClientDir = Split-Path -Parent $PSScriptRoot
 $LanguagePath = if ($LanguageFile) {
     [System.IO.Path]::GetFullPath($LanguageFile)
@@ -33,7 +23,7 @@ $LanguagePath = if ($LanguageFile) {
     Join-Path $ClientDir 'data\web-ui-language.txt'
 }
 
-# 托盘是后台常驻进程，出问题没人看得见 —— 所以它必须自己留日志。
+# The tray is a background resident process where failures are invisible to anyone, so it must keep its own log.
 $LogPath = Join-Path $ClientDir 'data\logs\tray.log'
 function Write-TrayLog([string]$text) {
     try {
@@ -118,9 +108,7 @@ trap {
     exit 1
 }
 
-# 单实例锁：启动器（launcher.py）每次开界面都会顺手拉起托盘，所以这里必须幂等 ——
-# 已经在跑的那一次立刻退出，不会堆出第二个图标。
-# 用 Local\ 而不是 Global\：普通用户创建 Global 对象需要额外权限。
+# Single-instance lock: launcher.py also starts the tray whenever the UI opens, so this must be idempotent and the already-running instance exits immediately without creating a second icon; use Local rather than Global because ordinary users need extra privileges to create Global objects.
 $trayHasher = [System.Security.Cryptography.SHA256]::Create()
 try {
     $trayKey = [System.BitConverter]::ToString($trayHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($ClientDir.ToUpperInvariant()))).Replace('-', '')
@@ -156,7 +144,7 @@ $Browser = @(
     'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe'
 ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 
-# 界面线程和后台线程之间唯一的通信通道
+# The single communication channel between the UI thread and background thread.
 $state = [hashtable]::Synchronized(@{
     stop    = $false
     command = ''
@@ -164,7 +152,7 @@ $state = [hashtable]::Synchronized(@{
     quitFailed = $false
     windowTitle = "SD Studio · $Port"
     clientPidFile = Join-Path $ClientDir 'data\logs\client.pid'
-    # 后台 runspace 里拿不到脚本作用域的变量，路径随 $state 一起传过去
+    # The background runspace cannot see script-scope variables, so pass paths together with state.
     quitMarker = Join-Path $ClientDir 'data\logs\client-quit.marker'
     logPath    = $LogPath
 })
@@ -179,8 +167,7 @@ $worker = {
         } catch { }
     }
 
-    # 只发请求，不管客户端起没起 —— 起客户端是快捷方式的事（见文件开头的说明）。
-    # 客户端没跑时这些命令就是发不出去，静默失败即可。
+    # Only send the request regardless of whether the client is running because the shortcut starts the client, and silently ignore commands when the client is down.
     function Invoke-Api([string]$path, [int]$timeout = 15) {
         try {
             return Invoke-RestMethod -Method POST -Uri "$Base$path" -TimeoutSec $timeout
@@ -189,8 +176,8 @@ $worker = {
         }
     }
 
-    $tick = 0          # 循环计数：用来每 10 秒探一次客户端
-    $offline = 0       # 连续多少次探测失败
+    $tick = 0          # Loop counter used to probe the client every 10 seconds.
+    $offline = 0       # Number of consecutive probe failures.
 
     while (-not $state.stop) {
         $command = $state.command
@@ -207,7 +194,7 @@ $worker = {
                     [void](Invoke-Api '/api/engine/start' 180)
                 }
                 'restart-backend' {
-                    # 重启在服务端是后台跑的（停 + 冷启动约 1 分钟），这里只负责发起
+                    # Restart runs on the server in the background, with stop and cold start taking about one minute, and this side only initiates it.
                     [void](Invoke-Api '/api/engine/restart' 30)
                 }
                 'quit-client' {
@@ -227,24 +214,20 @@ $worker = {
                     Get-Process -ErrorAction SilentlyContinue |
                         Where-Object { $_.MainWindowTitle -eq $state.windowTitle } |
                         ForEach-Object { [void]$_.CloseMainWindow() }
-                    # 退出客户端 = 连图标一起收掉（2026-09-27 用户选定）。
-                    # 再想用的时候不用记：双击「SD 出图台」快捷方式时，
-                    # launcher.py 会检查托盘在不在，不在就顺手带起来。
+                    # Exiting the client removes the tray icon too (user choice 2026-09-27); next use needs no memory because double-clicking the SD Studio shortcut makes launcher.py check for the tray and start it if absent.
                     $state.finish = $true
                 }
             }
         }
 
-        # 界面上的「退出」会留下这个标记：用户要求点了退出就把托盘一起收掉，
-        # 不然图标还亮着，再点「打开界面」只会是一张「拒绝连接」。
+        # The UI Exit action leaves this flag so Exit removes the tray icon too, otherwise the icon lingers and Open UI only shows connection refused.
         if (Test-Path -LiteralPath $state.quitMarker) {
             Remove-Item -LiteralPath $state.quitMarker -Force -ErrorAction SilentlyContinue
             Write-WorkerLog '界面上点了退出，托盘跟着收掉'
             $state.finish = $true
         }
 
-        # 客户端要是没在跑（崩了、被任务管理器杀了），过一段时间也把托盘收掉 ——
-        # 图标留着只会误导。90 秒是给启动器的重启窗口留的余量。
+        # If the client crashes or is killed, remove the tray after a while because a stale icon is misleading; 90 seconds leaves room for the launcher restart window.
         $tick++
         if ($tick % 10 -eq 0) {
             $alive = $false
@@ -271,12 +254,12 @@ $powerShell = [powershell]::Create()
 [void]$powerShell.AddScript($worker).AddArgument($state).AddArgument($Base)
 $async = $powerShell.BeginInvoke()
 
-# ---- 图标与菜单（都只改 $state，不发请求）----
+# Icons and menus; these only mutate $state and send no requests.
 $tray = New-Object System.Windows.Forms.NotifyIcon
 if (Test-Path -LiteralPath $IconPath) {
     $tray.Icon = New-Object System.Drawing.Icon($IconPath)
 } else {
-    # 图标丢了也要能用，不要因为一个 .ico 让整个托盘起不来
+    # Work even if the icon is missing and never let one .ico stop the whole tray from starting.
     $tray.Icon = [System.Drawing.SystemIcons]::Application
 }
 $tray.Visible = $true
@@ -338,10 +321,7 @@ function Update-TrayLanguage {
 }
 
 function Refresh-Ui {
-    # 悬停提示固定就是应用名（2026-09-28 用户要求：不要状态、也不要一会有一会没）。
-    # 之前这里按 running/mobile/alive 拼状态串，而状态每 5 秒才轮询一次：客户端正在
-    # 重启时那次探测会失败，文字就退回纯名字、下次轮询又变回来 —— 看起来就是闪烁。
-    # 想再看状态就去界面里看，托盘保持安静。
+    # The hover tooltip is always just the app name per the 2026-09-28 user request with no status and no appearing or disappearing; the old code built a running/mobile/alive status string polled every 5 seconds, which flickered during client restart when probe failures fell back to the name, so the tray stays quiet and status belongs inside the UI.
     if ($state.finish) {
         $state.stop = $true
         $timer.Stop()
@@ -349,8 +329,7 @@ function Refresh-Ui {
         $tray.Dispose()
         Write-TrayLog '客户端已退出，结束托盘进程并释放单实例锁'
         [System.Windows.Forms.Application]::ExitThread()
-        # 后台 worker 的 runspace 可能让 PowerShell 进程残留在后台；
-        # 这里必须真正结束进程，否则下次启动会误判“已有托盘在跑”。
+        # Background worker runspaces may leave PowerShell processes behind, so truly end the process or next startup misjudges that a tray is already running.
         [Environment]::Exit(0)
         return
     }
@@ -366,8 +345,7 @@ function Refresh-Ui {
     }
     $uiTick++
     if ($uiTick % 300 -eq 0 -and -not $menu.Visible) {
-        # Explorer / 通知区域偶尔会丢图标而进程和 mutex 仍在；
-        # 每 5 分钟在菜单未打开时重注册一次，代价很小。
+        # Explorer sometimes drops the notification icon while the process and mutex remain, so re-register every 5 minutes when the menu is closed.
         $tray.Visible = $false
         $tray.Visible = $true
         Write-TrayLog '托盘图标自检刷新'

@@ -1,4 +1,4 @@
-"""永久删除普通文件；Windows 拒绝直接 unlink 时使用原生文件删除。"""
+"""Permanently deletes a regular file, using native file deletion when Windows refuses unlink."""
 from pathlib import Path
 import os
 import stat
@@ -25,8 +25,7 @@ def permanent_delete(path: Path) -> None:
             raise
         if path.is_symlink():
             raise
-        # Windows只读标记会阻止unlink。直接清标记再删，不能每张图启动一个PowerShell。
-        # 真正被占用/ACL拒绝的文件立即报告失败；不会逐张耗掉30秒网络超时。
+        # Clear Windows read-only attributes before unlink without launching one PowerShell per image, failing immediately for in-use or ACL-denied files instead of consuming a 30-second network timeout per image.
         try:
             mode = path.stat().st_mode
         except FileNotFoundError:

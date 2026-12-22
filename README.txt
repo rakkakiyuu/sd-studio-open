@@ -1,4 +1,5 @@
-SD Studio 1.0.3 - Important notes
+SD Studio 1.0.4 - Important notes
+The library now has 12 navigation sections. English tags and prompt order are unchanged.
 
 Extract the ZIP before running Setup. For an upgrade, select your existing installation folder. On Android, install the APK over the existing app to retain pairing and offline data.
 

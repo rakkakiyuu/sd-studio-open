@@ -21,12 +21,7 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
-/**
- * 配对：拿一次性配对码，换一张本机 CA 签发的客户端证书。
- *
- * 密钥在手机上生成，只把公钥发出去 —— 私钥永远不离开这台手机，
- * 所以配对响应即使被同网段的人截获也没用（里面只有公开的证书）。
- */
+/* Pairing exchanges a one-time code for a client certificate issued by the local CA; the key is generated on the phone and only the public key leaves it, so the private key never leaves this device and an intercepted pairing response only contains public certificates. */
 final class Pairing {
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -40,10 +35,7 @@ final class Pairing {
     private Pairing() {
     }
 
-    /**
-     * 第一次见面还没有 CA，只能先把对方证书接下来（TOFU）。配对完成后界面会把
-     * CA 指纹显示出来，和电脑上配对页核对一次即可；对不上就撤销重来。
-     */
+    /* First contact has no CA, so accept the peer certificate (TOFU); after pairing, show the CA fingerprint to verify with the desktop pairing page and revoke and restart on mismatch. */
     private static final class Capture implements X509TrustManager {
         X509Certificate leaf;
 
@@ -107,10 +99,7 @@ final class Pairing {
         return post(factory, host, port, path, json, 20000);
     }
 
-    /**
-     * readTimeoutMs 给「启动后端」那种要等几十秒的接口用。
-     * 冷启动 A1111 要 56 秒，读超时太短会直接报错 —— 其实服务端还在正常拉。
-     */
+    /* Use readTimeoutMs for long endpoints like backend start, since cold-starting A1111 takes 56 seconds and a short read timeout fails while the server is still starting. */
     static JSONObject post(SSLSocketFactory factory, String host, int port, String path, String json,
                            int readTimeoutMs) throws Exception {
         HttpURLConnection conn = open(factory, host, port, path, readTimeoutMs);

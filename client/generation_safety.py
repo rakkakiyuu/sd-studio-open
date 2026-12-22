@@ -1,9 +1,4 @@
-"""生成参数校验与 GPU 串行；不读取设置、不触碰服务。
-
-这里只做「非法参数」校验（非有限数、非整数、负数等），不再对生成尺寸、
-Hires 目标尺寸或独立放大尺寸设本机显存预算，也不再自动缩小底图 ——
-尺寸由用户/调用方决定，资源不足时由 guard/jobs 明确暂停或报错。
-"""
+"""Validate generation parameters and serialize GPU use without reading settings or touching services; only check illegal values such as non-finite, non-integer, or negative numbers, with no local VRAM budget or automatic downscaling, leaving sizing to callers and failing or pausing explicitly in guard/jobs when resources are insufficient."""
 from __future__ import annotations
 
 import math
@@ -12,19 +7,16 @@ import threading
 from contextlib import contextmanager
 from io import BytesIO
 
-# 只挡「明显写错」的非法值（负宽、NaN/Infinity、bool、非整数），不是显存预算，
-# 也不用来缩小用户请求的尺寸，更不额外发明一组边长/总像素上限。
-# 真实可画尺寸由后端与显存决定。
+# Rejects only clearly invalid values such as negative width, NaN/Infinity, bool, and non-integers; this is not a VRAM budget, does not shrink requested sizes, and invents no extra edge or total-pixel caps because the backend and VRAM determine the real drawable size.
 _gpu_lock = threading.RLock()
 
-# 生产默认与既有客户端共用同一命名互斥。测试可用环境变量换成一次性名字，
-# 避免历史测试进程/别的账户留下的同名对象 ACL 让整组测试误报“创建失败”。
+# Production defaults share one named mutex with existing clients; tests can override it via an environment variable to a one-off name, preventing stale same-name object ACLs from test processes or other accounts from causing false creation failures.
 GPU_MUTEX_NAME = (os.environ.get("SD_CLIENT_GPU_MUTEX")
                   or "Local\\SDClientGenerationSafety-v1")
 
 
 def battery_status() -> dict:
-    """读取出图电脑的实时电量；不依赖浏览器或手机的 Battery API。"""
+    """Read the live battery level of the generation PC without relying on browser or phone Battery APIs."""
     import ctypes
     from ctypes import wintypes
 
@@ -40,12 +32,12 @@ def battery_status() -> dict:
     read.restype = wintypes.BOOL
     if not read(ctypes.byref(status)):
         raise OSError(ctypes.get_last_error(), "GetSystemPowerStatus 失败")
-    # 接通外部电源即放行，包括充满/暂停充电；不依赖电池电量是否可读。
+    # Allow generation when external power is connected, including full or paused charging, without depending on readable battery level.
     if status.ac == 1:
         return {"present": None if status.flags == 255 else not bool(status.flags & 128),
                 "percent": int(status.percent) if status.percent <= 100 else None,
                 "plugged": True}
-    # 255 表示状态未知，不能用其 0x80 位推断为无电池。
+    # Status 255 means unknown and its 0x80 bit cannot be used to infer no battery.
     if status.flags == 255:
         raise RuntimeError("电池状态未知")
     if status.flags & 128:
@@ -56,7 +48,7 @@ def battery_status() -> dict:
 
 
 def require_battery() -> dict:
-    """接电放行；仅未接电且低于20%拦截，无法确认供电状态时报错。"""
+    """Allow charging when plugged in, block only when unplugged and below 20 percent, and error when power status cannot be confirmed."""
     try:
         status = battery_status()
     except Exception as exc:
@@ -67,7 +59,7 @@ def require_battery() -> dict:
 
 
 def number(value, name: str, low: float, high: float, *, integer=False):
-    """拒绝 NaN/Infinity、bool、非整数及越界值，避免静默截断。"""
+    """Rejects NaN, Infinity, boolean, non-integer, and out-of-range values to prevent silent truncation."""
     try:
         n = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -80,14 +72,14 @@ def number(value, name: str, low: float, high: float, *, integer=False):
 
 
 def dimensions(width, height, *, extras=False) -> tuple[int, int]:
-    """只校验有限正整数，不设显存预算、不缩小、不对齐、不设任意上限。"""
+    """Validate only finite positive integers with no VRAM budget, downscaling, alignment, or arbitrary upper limit."""
     w = number(width, "宽度", 1, math.inf, integer=True)
     h = number(height, "高度", 1, math.inf, integer=True)
     return w, h
 
 
 def fit_size(width: int, height: int) -> tuple[int, int]:
-    """原样返回尺寸；保留函数只为兼容旧调用点，不做任何缩放与对齐。"""
+    """Return dimensions unchanged, keeping the function only for compatibility with old call sites and performing no scaling or alignment."""
     if isinstance(width, bool) or isinstance(height, bool):
         raise ValueError("尺寸必须是整数")
     if not isinstance(width, int) or not isinstance(height, int):
@@ -96,11 +88,7 @@ def fit_size(width: int, height: int) -> tuple[int, int]:
 
 
 def prepare_source(raw: bytes, mask: bytes | None = None):
-    """原尺寸解码底图/蒙版，只做格式与正整数校验，不缩放、不改像素。
-
-    返回 (原底图字节, 蒙版字节或 None, 尺寸, 原尺寸)：尺寸始终等于原尺寸，
-    蒙版/alpha 与底图同尺寸时逐像素保留；上游原始文件不会被改写。
-    """
+    """Decode the base image and mask at original size with only format and positive integer checks and no scaling or pixel changes; return original base bytes, optional mask bytes, size and original size, preserving per-pixel masks or alpha at matching size without modifying upstream files."""
     from PIL import Image
     with Image.open(BytesIO(raw)) as opened:
         original = opened.size
@@ -115,7 +103,7 @@ def prepare_source(raw: bytes, mask: bytes | None = None):
 
 
 def validate_params(kind: str, params: dict) -> dict:
-    """在入队与最终 payload 构建前执行，所有入口共用同一套非法参数校验。"""
+    """Runs before queueing and final payload construction so all entry points share one invalid-parameter validation path."""
     out = dict(params)
     if kind in ("txt2img", "img2img"):
         for key, low, high, integer in (
@@ -138,21 +126,21 @@ def validate_params(kind: str, params: dict) -> dict:
             if not isinstance(hires, dict):
                 raise ValueError("hires 必须是参数对象")
             hires = dict(hires)
-            # 只保留 UI 原有的倍率范围，不再对最终目标尺寸设预算。
+            # Keep only the original UI magnification range and do not budget the final target size.
             scale = number(hires.get("scale", 1.5), "Hires 倍率", 1, 4)
             w, h = dimensions(out.get("width", 832), out.get("height", 1216))
             dimensions(math.ceil(w * scale), math.ceil(h * scale))
             hires["scale"] = scale
             hires["steps"] = number(hires.get("steps", 0), "Hires 步数", 0, 100, integer=True)
             hires["denoise"] = number(hires.get("denoise", 0.3), "Hires 重绘幅度", 0, 1)
-            # jobs 按种子逐张执行，每次后端请求仍然只有一张。
+            # jobs runs one image per seed and each backend request still sends only one image.
             out["hires"] = hires
     elif kind == "upscale":
         out["resize"] = number(out.get("resize", 2), "放大倍率", 1, 4)
         for key in ("codeformer", "codeformer_weight", "upscaler_2_visibility"):
             if key in out:
                 out[key] = number(out[key], key, 0, 1)
-        # 独立放大不再设 4 MP / 3072 预算：4x 目标尺寸原样交给后端。
+        # Standalone upscaling no longer applies a 4 MP or 3072 budget and passes the 4x target size unchanged to the backend.
     else:
         raise ValueError(f"未知生成类型：{kind}")
     return out
@@ -168,7 +156,7 @@ def is_memory_failure(exc: BaseException) -> bool:
 
 @contextmanager
 def gpu_slot(*, wait_for_slot: bool = True):
-    """本进程线程互斥 + Windows 会话命名互斥；只约束使用本适配层的调用。"""
+    """Use an in-process thread mutex plus a Windows session named mutex, constraining only callers using this adapter layer."""
     if not _gpu_lock.acquire(blocking=wait_for_slot):
         raise TimeoutError("GPU 正忙，请稍后重试")
     try:

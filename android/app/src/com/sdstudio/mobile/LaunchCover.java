@@ -13,7 +13,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-/** 本地首页首次绘制前的原生开屏。 */
+/* Native splash shown before the local home page first paints. */
 final class LaunchCover extends FrameLayout {
     private static final int BACKGROUND = MainActivity.WORKSPACE_BACKGROUND;
     private static final long MIN_VISIBLE_MS = 550;
@@ -34,7 +34,7 @@ final class LaunchCover extends FrameLayout {
         setClickable(true);
 
         TextView title = new TextView(context);
-        // 开屏不再出现英文：只用中文品牌字，和深色工作区同一套观感。
+        // The splash screen no longer shows English and uses only Chinese brand text matching the dark workspace look.
         title.setText("SD Studio");
         title.setTextColor(0xfff5f5f5);
         title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));

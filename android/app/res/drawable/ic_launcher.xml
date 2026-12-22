@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 兼容用启动图标：4 号极简流光星芒（蓝紫珊瑚渐变 + 居中圆形取景孔）。 -->
+<!-- Legacy launcher icon: minimal streaming star #4 with blue-purple-coral gradient and centered circular aperture. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"

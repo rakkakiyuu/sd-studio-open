@@ -21,15 +21,10 @@ import android.widget.TextView;
 import android.widget.EditText;
 import android.widget.Button;
 
-/**
- * 壳内统一弹窗：深色圆角卡片、同一套标题/正文/按钮层级，和出图台工作区用同一套配色。
- *
- * 长按存图、图库多选的下载/删除确认（网页 confirm 由 {@code Chooser.onJsConfirm} 转过来）
- * 和「检查客户端更新」共用这里，不再混用系统 Material 默认弹窗。只用原生控件，无第三方依赖。
- */
+/* Shared in-shell dialog with dark rounded cards and one title, body, and button hierarchy matching the generator workspace palette; used for long-press save, gallery multi-select download and delete confirmations, and client update checks, using only native controls and no third-party dependencies. */
 final class ShellDialog {
 
-    /** 按钮动作；{@code null} 表示点了只关闭弹窗。 */
+    /* Button action; null means clicking only closes the dialog. */
     interface Action {
         void run();
     }
@@ -45,13 +40,13 @@ final class ShellDialog {
     private ShellDialog() {
     }
 
-    /** 单按钮提示。 */
+    /* Single-button prompt. */
     static Dialog alert(Activity activity, String title, String message,
                         String positive, Action onPositive) {
         return show(activity, title, message, positive, onPositive, null, null, null);
     }
 
-    /** 双按钮确认：强调操作在右侧，取消在左侧。 */
+    /* Two-button confirmation with the emphasized action on the right and Cancel on the left. */
     static Dialog confirm(Activity activity, String title, String message,
                           String positive, Action onPositive,
                           String negative, Action onNegative) {
@@ -100,8 +95,7 @@ final class ShellDialog {
             body.setTextColor(dark ? MESSAGE_COLOR : 0xff706779);
             body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             body.setLineSpacing(dp(activity, 4), 1f);
-            // JS confirm 的文案可能很长（批量删除会带上导入图说明），限高后可滚动，
-            // 不让卡片把整屏撑破。
+            // JS confirm text can be long, such as batch delete including import image notes; cap its height with scrolling so the card does not overflow the screen.
             body.setMaxHeight(Math.round(activity.getResources().getDisplayMetrics().heightPixels * .52f));
             body.setVerticalScrollBarEnabled(true);
             body.setMovementMethod(ScrollingMovementMethod.getInstance());
@@ -223,7 +217,7 @@ final class ShellDialog {
         dialog.show();
     }
 
-    /** 保留配对表单的输入校验和三按钮行为，统一外观。必须在 show 后调用。 */
+    /* Preserve the pairing form input validation and three-button behavior with unified styling, called after show. */
     static void styleForm(Activity activity, AlertDialog dialog) {
         Window window=dialog.getWindow();
         if (window==null) return;

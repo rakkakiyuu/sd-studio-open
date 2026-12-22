@@ -21,13 +21,13 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManagerFactory;
 
-/** 证书相关的杂活：PEM 拆包、指纹、TLS 上下文、地址核对。 */
+/* Certificate utilities: PEM unpacking, fingerprints, TLS contexts, and address verification. */
 final class Certs {
 
     private Certs() {
     }
 
-    /** 从 PEM 里抠出 DER。手机侧不需要生成密钥，只要读电脑发回来的证书。 */
+    /* Extracts DER from PEM; the phone does not generate keys and only reads the certificate sent back by the computer. */
     static byte[] pemToDer(String pem) {
         String body = pem
                 .replaceAll("-----BEGIN [^-]+-----", "")
@@ -56,7 +56,7 @@ final class Certs {
         return sha256Hex(cert.getEncoded());
     }
 
-    /** 好看一点：AB12 CD34 …（和电脑上配对页显示的格式一致，方便肉眼核对） */
+    /* Prettier pairing code format AB12 CD34 ... matching the desktop pairing page for easy visual verification. */
     static String pretty(String fingerprint) {
         String head = fingerprint == null ? "" : fingerprint.toUpperCase();
         if (head.length() > 32) {
@@ -72,7 +72,7 @@ final class Certs {
         return text.toString();
     }
 
-    /** 只信任指定 CA 的 TLS 上下文。 */
+    /* TLS context trusts only the specified CA. */
     static SSLSocketFactory trustFactory(X509Certificate ca) throws Exception {
         TrustManagerFactory tmf = anchorFactory(ca);
         SSLContext context = SSLContext.getInstance("TLS");
@@ -80,7 +80,7 @@ final class Certs {
         return context.getSocketFactory();
     }
 
-    /** 带客户端证书的 TLS 上下文 —— mTLS 的另一半。 */
+    /* TLS context with a client certificate, the other half of mTLS. */
     static SSLSocketFactory clientFactory(File keyStore, char[] password, X509Certificate ca)
             throws Exception {
         KeyStore keys = KeyStore.getInstance("PKCS12");
@@ -109,7 +109,7 @@ final class Certs {
         return out.toArray(new X509Certificate[0]);
     }
 
-    /** 这张服务器证书是不是我们那张 CA 签的。 */
+    /* Whether this server certificate was signed by our own CA. */
     static boolean issuedBy(X509Certificate leaf, X509Certificate ca) {
         if (leaf == null || ca == null) {
             return false;
@@ -122,10 +122,7 @@ final class Certs {
         }
     }
 
-    /**
-     * 证书里的地址和要连的主机对不对得上。只看 SAN，不看 CN（CN 早废弃了）。
-     * 防的是「有人拿我们这张 CA 签了别的名字」——虽然概率极低，但检查很便宜。
-     */
+    /* Verify certificate addresses against the target host using SAN only rather than the deprecated CN, guarding against another name signed by our CA at low cost. */
     static boolean hostMatches(X509Certificate cert, String host) {
         if (cert == null || host == null || host.isEmpty()) {
             return false;

@@ -1,17 +1,4 @@
-"""MOSS-Image 自动规范扩写与 Layout 编译器（参考 OpenMOSS 官方 Prompt Enhancer 规范）。
-
-核心规范来自 OpenMOSS/MOSS-Image 官方 `moss-image-prompt-enhancer` 指南：
-1. Caption 模式（默认，适合风景/背景/插画/摄影等常规画面）：
-   - 将简短想法或逗号标签扩写为一段信息密集、画面具体、自然流畅的描述（默认英文自然语言，
-     同时原字保留用户要求画面内渲染的中文/英文/日文可见文字与大小写/标点/换行）。
-   - 结构顺序：主体与动作 → 视觉细节/材质/色彩 → 环境与空间构图 → 光影与氛围 → 景别镜头与媒介画风。
-   - 严禁堆砌无意义画质标签（masterpiece, best quality, 8k, ultra detailed 等），严禁输出解释、标题或代码块。
-2. Layout 模式（海报/多元素图文排版）：
-   - 引导模型输出 `abs` + `xyxy` 像素坐标草稿，再由本地编译器校验边界并换算为
-     MOSS-Image 原生格式 `abs_centralized` + `yxyx`（与官方 `compile_prompt.py` 一致）。
-3. 本地运行优先复用 ComfyUI 已安装的 Qwen3.5-9B 文本编码器（`TextGenerateV2`），零外网、零 API Key；
-   若本机未运行 ComfyUI 或未安装 Qwen3.5，则安全回退到规范化结构扩写，保证不阻断出图。
-"""
+"""Provide MOSS-Image automatic prompt enhancement and a Layout compiler following the OpenMOSS moss-image-prompt-enhancer spec: Caption mode expands brief ideas or tags into dense English descriptions in subject-action, visual detail, environment, lighting, and camera style order while preserving requested visible text and forbidding quality tag stuffing, explanations, titles, or code blocks; Layout mode has the model output abs and xyxy pixel drafts that a local compiler validates and converts to native abs_centralized and yxyx format."""
 
 from __future__ import annotations
 
@@ -80,7 +67,7 @@ _QUALITY_SPAM = re.compile(
 
 
 def is_compiled_moss_layout(text: str) -> bool:
-    """判断是否已经是编译好的 MOSS Layout JSON，避免重复扩写。"""
+    """Check whether the content is already compiled MOSS Layout JSON to avoid duplicate expansion."""
     raw = str(text or "").strip()
     if not (raw.startswith("{") and raw.endswith("}")):
         return False
@@ -97,11 +84,11 @@ def is_compiled_moss_layout(text: str) -> bool:
 
 
 def should_auto_expand(prompt: str) -> bool:
-    """短想法 / 标签串适合自动扩写；已编译 Layout JSON 或已足够长的自然段落不强行二次改写。"""
+    """Automatically expand short ideas and tag strings while leaving compiled Layout JSON or sufficiently long natural paragraphs unchanged."""
     text = str(prompt or "").strip()
     if not text or is_compiled_moss_layout(text):
         return False
-    # 超过 420 字符且包含完整句号的长自然语言描述，默认视为用户已经精写过，避免过度改写。
+    # Long natural-language descriptions over 420 characters with a complete sentence period are treated as already refined by the user to avoid over-rewriting.
     sep_count = text.count(",") + text.count("，") + text.count("、")
     if len(text) >= 420 and (". " in text or "。" in text) and sep_count < 18:
         return False
@@ -118,7 +105,7 @@ def detect_mode(prompt: str, mode: str = "auto") -> str:
 
 
 def clean_expanded_prompt(text: str) -> str:
-    """清理 LLM 输出中可能夹带的思考标签、代码块围栏或冗余前缀。"""
+    """Cleans thinking tags, code fences, and redundant prefixes that may appear in LLM output."""
     value = str(text or "").strip()
     if "</think>" in value:
         value = value.rsplit("</think>", 1)[-1].strip()
@@ -135,7 +122,7 @@ def clean_expanded_prompt(text: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'", "“", "”"):
         if not value.startswith("{"):
             value = value[1:-1].strip()
-    # 保留 Layout JSON 原样，普通自然段压成单段。
+    # Preserve Layout JSON as-is and collapse ordinary natural paragraphs into a single paragraph.
     if not (value.startswith("{") and value.endswith("}")):
         value = re.sub(r"\s*\n+\s*", " ", value)
         value = re.sub(r"[ \t]{2,}", " ", value).strip()
@@ -143,7 +130,7 @@ def clean_expanded_prompt(text: str) -> str:
 
 
 def compile_layout_json(raw_text: str, width: int, height: int) -> str | None:
-    """将 abs/xyxy Layout 草稿校验并编译为 MOSS-Image 原生 abs_centralized/yxyx 格式。"""
+    """Validate abs and xyxy Layout drafts and compile them into native MOSS-Image abs_centralized and yxyx format."""
     cleaned = clean_expanded_prompt(raw_text)
     start = cleaned.find("{")
     end = cleaned.rfind("}")
@@ -183,7 +170,7 @@ def compile_layout_json(raw_text: str, width: int, height: int) -> str | None:
         elif fmt == "yxyx":
             y0, x0, y1, x1 = vals[0] - h // 2, vals[1] - w // 2, vals[2] - h // 2, vals[3] - w // 2
         else:
-            # 标准 abs + xyxy -> abs_centralized + yxyx
+            # Converts standard abs + xyxy to abs_centralized + yxyx.
             x_min = max(0, min(w - 1, vals[0]))
             y_min = max(0, min(h - 1, vals[1]))
             x_max = max(x_min + 1, min(w, vals[2]))
@@ -219,7 +206,7 @@ def compile_layout_json(raw_text: str, width: int, height: int) -> str | None:
 
 
 def fallback_expand_moss_prompt(raw_prompt: str, *, language: str = "auto") -> str:
-    """无 Qwen3.5 / ComfyUI 离线时的轻量规则规范化兜底。"""
+    """Lightweight rule-based normalization fallback when Qwen3.5 or ComfyUI is offline."""
     text = str(raw_prompt or "").strip()
     cleaned = _QUALITY_SPAM.sub("", text)
     cleaned = re.sub(r"\s*,\s*,+", ", ", cleaned).strip(" ,")
@@ -248,7 +235,7 @@ def expand_prompt(
     seed: int | None = None,
     timeout: float = 180,
 ) -> dict:
-    """按 OpenMOSS 规范扩写提示词。返回 {prompt, original, mode, engine}。"""
+    """Expand prompts per the OpenMOSS specification and return prompt, original, mode and engine."""
     original = str(raw_prompt or "").strip()
     if not original:
         raise ValueError("提示词为空，无法扩写")

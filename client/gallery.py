@@ -1,10 +1,4 @@
-"""图库：SQLite 索引 + 缩略图 + 历史导入。
-
-设计要点
-  * 原图只读，绝不改写用户已有的图；客户端自己产出的图写进 data\\images。
-  * 缩略图懒生成（首次请求时才解码），所以导入 377 张历史图是秒级的。
-  * A1111 的 parameters 文本块是唯一权威元数据，导入时优先读它。
-"""
+"""Maintain the image library with a SQLite index, lazy thumbnails, and history import; keep original images read-only, write client-generated images to data/images, and treat A1111 parameters text as the authoritative metadata on import."""
 
 from __future__ import annotations
 
@@ -25,7 +19,7 @@ import a1111
 from paths import COMFY_WORKSPACE_DIR, DB_PATH, IMAGES_DIR, OUT_DIR, THUMBS_DIR, ensure_dirs
 from file_delete import permanent_delete
 
-# 客户端是 pythonw.exe（无控制台），子进程不建窗口才不会闪 Windows Terminal
+# The client is pythonw.exe without a console, so child processes must create no window to avoid flashing Windows Terminal.
 _CREATE_NO_WINDOW = 0x08000000
 
 THUMB_SIZE = 384
@@ -85,7 +79,7 @@ def connect() -> Iterator[sqlite3.Connection]:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
-        # 迁移之前取得写锁。避免多个启动请求同时判断同一列不存在。
+        # Acquire the write lock before migration to avoid multiple startup requests judging the same missing column at once.
         conn.execute("BEGIN IMMEDIATE")
         columns = {row[1] for row in conn.execute("PRAGMA table_info(images)")}
         extra = {name: "TEXT DEFAULT ''" for name in (
@@ -104,10 +98,10 @@ def _loras_from_prompt(prompt: str) -> str:
     return json.dumps(found, ensure_ascii=False) if found else ""
 
 
-# ---------------------------------------------------------------- 写入
+# Writes.
 
 def add_image(record: dict, *, connection=None) -> int | None:
-    """按 path 去重写入，返回 id。已存在则返回 None（不覆盖人工改过的字段）。"""
+    """Insert deduplicated by path and return the id, or None if it already exists without overwriting manually edited fields."""
     path = str(Path(record["path"]).resolve())
     if not record.get("prompt_original") and Path(path).is_file():
         try:
@@ -175,7 +169,7 @@ _comfy_import_lock = threading.Lock()
 
 
 def import_comfy_workspace() -> None:
-    """只导入独立工作区的完整 PNG，保留原生工作流元数据及去重记录。"""
+    """Import only full PNGs from standalone workspaces, preserving native workflow metadata and deduplication records."""
     from io import BytesIO
     from PIL import Image
 
@@ -220,7 +214,7 @@ def import_comfy_workspace() -> None:
 
 
 def _png_with_gallery_metadata(data: bytes, image, meta) -> bytes | None:
-    """直接复用普通 RGB/RGBA PNG 的压缩像素，复杂格式交给 Pillow。"""
+    """Reuses compressed pixels directly for ordinary RGB/RGBA PNGs and delegates complex formats to Pillow."""
     if image.format != "PNG" or image.mode not in ("RGB", "RGBA") or data[24] != 8:
         return None
     header = struct.Struct(">I4s")
@@ -234,7 +228,7 @@ def _png_with_gallery_metadata(data: bytes, image, meta) -> bytes | None:
         if kind in (b"IHDR", b"IDAT", b"IEND"):
             parts.append(memoryview(data)[offset:end])
         elif kind not in (b"tEXt", b"zTXt", b"iTXt"):
-            # 调色板、色彩空间、透明度、动画等按原有保存规则处理。
+            # Palette, color space, transparency, and animation follow existing save rules.
             return None
         if kind == b"IHDR":
             for chunk in meta.chunks:
@@ -249,7 +243,7 @@ def _png_with_gallery_metadata(data: bytes, image, meta) -> bytes | None:
 
 
 def save_generated(data: bytes, *, stem: str, param_text: str, record: dict) -> int | None:
-    """把生成结果落盘（PNG + A1111 兼容参数块）并建索引。"""
+    """Save generation results as PNG with A1111-compatible parameter blocks and add them to the index."""
     from PIL import Image, PngImagePlugin
 
     today = datetime.now()
@@ -296,7 +290,7 @@ def attach_thumbnail(image_id: int, thumb_name: str) -> None:
         conn.execute("UPDATE images SET thumb = ? WHERE id = ?", (thumb_name, image_id))
 
 
-# ---------------------------------------------------------------- 读取
+# Reading
 
 def get_image(image_id: int) -> dict | None:
     with connect() as conn:
@@ -352,9 +346,9 @@ def list_images(*, query: str = "", favorite: bool = False, model: str = "",
     clause = f"WHERE {' AND '.join(where)}" if where else ""
 
     with connect() as conn:
-        conn.execute("BEGIN")  # 数量、分页和成员来自同一份快照
+        conn.execute("BEGIN")  # Count, pagination, and members come from the same snapshot.
         if grouped:
-            # 先按组分页，再取整组；筛选命中任意成员时保留该组全部图片。
+            # Paginate by group and then take whole groups; if a filter matches any member, keep all images in that group.
             key = "CASE WHEN group_size > 1 AND group_id != '' THEN 'g:' || group_id ELSE 'i:' || id END"
             total = conn.execute(f"SELECT COUNT(DISTINCT {key}) FROM images {clause}", params).fetchone()[0]
             groups = conn.execute(
@@ -380,7 +374,7 @@ def group_images(group_id: str) -> list[dict]:
 
 
 def mobile_manifest(*, after: int = 0, ceiling: int = 0, limit: int = 100) -> dict:
-    """按固定 id 上界同步完整参数；原图哈希按文件版本缓存，不修改原图。"""
+    """Sync full parameters up to a fixed id bound, caching original image hashes per file version without modifying originals."""
     after = max(0, int(after))
     limit = max(1, min(100, int(limit)))
     with connect() as conn:
@@ -413,7 +407,7 @@ def mobile_manifest(*, after: int = 0, ceiling: int = 0, limit: int = 100) -> di
                         _sync_hashes.pop(next(iter(_sync_hashes)))
                     _sync_hashes[key] = (*stamp, digest)
             item.update(image_sha256=digest, image_bytes=stat.st_size)
-            # 手机只需要图片与参数；不泄露电脑绝对路径。
+            # The phone only needs images and parameters and never receives absolute PC paths.
             item.pop("path", None)
             item.pop("thumb", None)
             items.append(item)
@@ -436,7 +430,7 @@ def stats() -> dict:
 
 def toggle_favorite(image_id: int) -> bool:
     with connect() as conn:
-        # UPDATE 先取得写锁；提交前读回本次切换的结果，兼容旧 SQLite。
+        # UPDATE acquires the write lock first and reads back the switch result before commit for older SQLite compatibility.
         conn.execute("UPDATE images SET favorite = CASE WHEN favorite THEN 0 ELSE 1 END WHERE id = ?", (image_id,))
         row = conn.execute("SELECT favorite FROM images WHERE id = ?", (image_id,)).fetchone()
         return bool(row and row[0])
@@ -487,7 +481,7 @@ def _remove_task_image_refs(conn, ids: list[int]) -> None:
 
 
 def delete_images(ids: list[int], *, progress=None, cancelled=None) -> dict:
-    """永久删除原图和缩略图；文件删除失败时保留索引供重试。"""
+    """Permanently delete the original image and thumbnail, keeping the index for retry when file deletion fails."""
     deleted_ids, failed, missing_ids = [], [], []
     freed_bytes = 0
     ids = list(dict.fromkeys(ids))
@@ -497,7 +491,7 @@ def delete_images(ids: list[int], *, progress=None, cancelled=None) -> dict:
             chunk = ids[start:start + 400]
             for row in conn.execute("SELECT * FROM images WHERE id IN (" + ",".join("?" for _ in chunk) + ")", chunk):
                 rows[row["id"]] = dict(row)
-    # 文件操作不持有SQLite写锁。一次提交索引和任务引用，避免千张删除反复扫描整个任务表。
+    # File operations do not hold the SQLite write lock and commit index plus task references once, avoiding a full task-table scan for thousands of deletions.
     processed = 0
     for image_id in ids:
         if cancelled and cancelled():
@@ -534,7 +528,7 @@ def delete_images(ids: list[int], *, progress=None, cancelled=None) -> dict:
 
 
 def delete_image(image_id: int, to_recycle: bool = False) -> dict:
-    """永久删除单张。旧 to_recycle 参数仅保留调用兼容，统一实际删除。"""
+    """Permanently deletes a single image; the legacy to_recycle parameter is kept for call compatibility only and always performs actual deletion."""
     if not get_image(image_id):
         return {"ok": False, "reason": "图不存在"}
     result = delete_images([image_id])
@@ -546,11 +540,7 @@ def delete_image(image_id: int, to_recycle: bool = False) -> dict:
 
 
 def prune_missing() -> int:
-    """清掉源文件已经不在了的记录。
-
-    你直接在资源管理器里删图时，图库索引不会自己消失，界面就会显示成破图。
-    扫一遍，把文件不存在的记录（连同缩略图缓存）删掉。
-    """
+    """Remove records whose source files no longer exist, including thumbnail cache entries, to avoid broken images after external file deletion."""
     with connect() as conn:
         rows = conn.execute("SELECT id, path, thumb FROM images").fetchall()
     missing = []
@@ -560,10 +550,10 @@ def prune_missing() -> int:
         except FileNotFoundError:
             missing.append(row)
         except OSError:
-            continue  # 权限或临时 I/O 故障不能当作已删除。
+            continue  # Permission or transient I/O failures must not be treated as deleted.
     if not missing:
         return 0
-    # 扫盘与缩略图清理不占用 SQLite 写锁。
+    # Disk scans and thumbnail cleanup do not hold the SQLite write lock.
     with connect() as conn:
         removed = [row for row in missing if conn.execute(
             "DELETE FROM images WHERE id=? AND path=?", (row["id"], row["path"])
@@ -587,7 +577,7 @@ def ensure_thumbnail(image_id: int) -> Path | None:
 
 
 def _ensure_thumbnail(image_id: int) -> Path | None:
-    """按需生成缩略图，返回文件路径。"""
+    """Generate a thumbnail on demand and return its file path."""
     row = get_image(image_id)
     if not row:
         return None
@@ -609,12 +599,12 @@ def _ensure_thumbnail(image_id: int) -> Path | None:
             w, h = im.size
             factor = max(1, max(w, h) // 1024)
             if factor > 1:
-                im = im.reduce(factor)          # 快速降采样，比直接 resize 快很多
+                im = im.reduce(factor)          # Fast downsampling, much faster than direct resize.
             im.thumbnail((THUMB_SIZE, THUMB_SIZE))
             if im.mode != "RGB":
                 im = im.convert("RGB")
             im.save(dst, "JPEG", quality=82, optimize=True)
-    except Exception:                            # noqa: BLE001 - 缩略图失败不该拖垮图库
+    except Exception:                            # Lint suppression BLE001 keeps a failed thumbnail from breaking the gallery.
         return None
 
     if not row["thumb"]:
@@ -623,7 +613,7 @@ def _ensure_thumbnail(image_id: int) -> Path | None:
 
 
 def read_png_parameters(path: Path) -> str:
-    """读 PNG 的 parameters tEXt 块。Pillow 在 open() 阶段就解析了 tEXt，无需解码像素。"""
+    """Read the PNG parameters tEXt chunk without decoding pixels since Pillow parses tEXt during open()."""
     try:
         from PIL import Image
         with Image.open(path) as im:
@@ -633,7 +623,7 @@ def read_png_parameters(path: Path) -> str:
         return ""
 
 
-# ---------------------------------------------------------------- 历史导入
+# History import.
 
 def _size_to_wh(size: str | None) -> tuple[int | None, int | None]:
     if not size or "x" not in size:
@@ -646,10 +636,7 @@ def _size_to_wh(size: str | None) -> tuple[int | None, int | None]:
 
 
 def import_history(on_progress=None, include_png: bool = True) -> dict:
-    """导入 sd\\out 下列出的历史图。
-
-    两条来源：manifest.json（信息最全）优先，其余 PNG 靠自带的 parameters 块补。
-    """
+    """Imports historical images listed in sd/out from manifest.json first with the most complete info and fills remaining PNGs from their embedded parameters block."""
     stats_ = {"manifest_images": 0, "png_images": 0, "skipped": 0, "errors": 0}
     init_db()
 

@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** 只跟踪在线目录 GET。取消搜索不打断下载、图库或心跳。 */
+/* Tracks online catalog GET requests only; canceling search does not interrupt downloads, gallery, or heartbeat. */
 final class CatalogRequests {
     private static final class Call {
         volatile boolean cancelled;

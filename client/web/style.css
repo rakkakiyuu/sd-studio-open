@@ -16,8 +16,7 @@
 * { box-sizing: border-box; }
 
 
-/* 作者样式里的 display 会盖掉 UA 的 [hidden] { display: none }，
-   弹窗和预览图正好都设了 display，所以这里显式兜住。 */
+/* Author display rules override the user agent hidden rule, and dialogs and preview images set display, so add an explicit override. */
 [hidden] { display: none !important; }
 
 html, body {
@@ -37,7 +36,7 @@ body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .sep { color: #dddde3; margin: 0 8px; }
 .times { color: var(--muted); }
 
-/* ---------------- 顶栏 ---------------- */
+/* Top bar. */
 .topbar {
   display: flex; align-items: center; gap: 10px;
   padding: 0 14px; height: 52px;
@@ -75,7 +74,7 @@ html.mobile.i2i-open #btnImg2Img, html.mobile.rp-open #btnRepaint, html.mobile.p
 .dot.on { background: var(--ok); }
 .dot.warn { background: var(--warn); }
 
-/* ---------------- 按钮 / 输入 ---------------- */
+/* Buttons and inputs. */
 button, select, input, textarea { font: inherit; color: var(--text); }
 
 button {
@@ -127,7 +126,7 @@ textarea {
 }
 select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
 
-/* ---------------- 主区 ---------------- */
+/* Main area */
 main {
   display: grid; grid-template-columns: 300px minmax(0, 1fr) 380px;
   gap: 10px; padding: 10px; min-height: 0;
@@ -188,7 +187,7 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 10p
 .lora.sel { border-color: #d9ccf6; background: #f5f0ff; }
 .lora-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .lora-actions .hint { margin: 0; }
-/* 下载进度常驻在左侧面板，关掉弹窗也能看到 */
+/* Download progress stays in the left panel so it remains visible when the dialog is closed. */
 .dl-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .dl-item { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .dl-item.done { border-color: #e4f1e9; }
@@ -221,11 +220,11 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 10p
 .lora-inline-weights input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 #loraList .lora { grid-template-columns: 16px minmax(0, 1fr); }
 
-/* 进度 */
+/* Progress. */
 .queue-guard { padding: 10px; border: 1px solid #b98e4d; border-radius: 8px; background: #fcf7eb; }
 .queue-guard span { display: block; margin-bottom: 7px; font-size: 12px; overflow-wrap: anywhere; }
 .progress-card {
-  /* 给中间预览一个确定的包含块，避免图片固有尺寸参与撑宽。 */
+  /* Give the middle preview a definite containing block so intrinsic image size does not widen it. */
   width: 100%; max-width: 100%; min-width: 0; flex: none; overflow: hidden;
   background: var(--panel-2); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 10px 12px;
@@ -244,10 +243,9 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 10p
   object-fit: contain; margin: 10px auto 0; border-radius: 9px;
 }
 
-/* 网格 */
+/* Grid. */
 .grid { display: grid; gap: 8px; }
-/* 行高写死，不让内容参与撑高 —— 之前用 aspect-ratio 让内容撑，
-   网格算行高时把行压成 12px，卡片就全叠在一起了。 */
+/* Row height is fixed so content cannot stretch it; previously aspect-ratio let content stretch and the grid computed 12px rows, making cards overlap. */
 .results { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 190px; }
 .gallery { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: 132px; }
 .card {
@@ -257,7 +255,7 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 10p
   transition: .15s;
 }
 .card:hover { border-color: var(--accent); transform: translateY(-1px); }
-/* contain：整张图都看得见，不裁切构图；卡片高度由行高决定，稳定。 */
+/* contain keeps the whole image visible without cropping the composition, and card height follows row height for stability. */
 .card img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .card .badge {
   position: absolute; left: 6px; top: 6px; padding: 1px 6px;
@@ -275,7 +273,7 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 10p
 }
 .gallery-toggle:hover { border-color: var(--accent); }
 .when-closed { display: none; }
-/* 收起状态：右栏收成 46px 窄条，按钮竖排；图库内容整块隐藏 */
+/* Collapsed state: the right column narrows to a 46px strip with vertical buttons and the gallery content hidden entirely. */
 body.gallery-collapsed main { grid-template-columns: 300px minmax(0, 1fr) 46px; }
 body.gallery-collapsed .gallery-sec { display: none; }
 body.gallery-collapsed .gallery-panel { padding: 6px; overflow: hidden; }
@@ -285,10 +283,7 @@ body.gallery-collapsed .gallery-toggle {
 }
 body.gallery-collapsed .when-open { display: none; }
 body.gallery-collapsed .when-closed { display: inline; }
-/* 固定高度的滚动区，故意不依赖任何父级百分比高度。
-   之前写成 height:100% + flex:1 的链路，只要链路上有一环算不出确定值，
-   网格就会被压成 0 高 —— 卡片要么叠在一起（overflow 可见时），
-   要么整块被裁掉（overflow 自动时）。用固定高度换掉这一整条依赖。 */
+/* Use a fixed-height scroll area without parent percentage heights so the grid never collapses to zero height and overlaps or clips cards. */
 .gallery-sec .grid {
   margin-top: 9px;
   height: clamp(320px, 50vh, 620px);
@@ -298,7 +293,7 @@ body.gallery-collapsed .when-closed { display: inline; }
 .gallery-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .batch-bar { margin-top: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
 .batch-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-/* 多选态：卡片左上角出现勾选框，选中的卡片描边 */
+/* Multi-select mode shows checkboxes at the top-left of cards and outlines selected cards. */
 .card .pick {
   display: none; position: absolute; left: 6px; top: 6px;
   width: 22px; height: 22px; border-radius: 2px;
@@ -313,7 +308,7 @@ body.gallery-select .card .badge { left: 34px; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
 .empty .big { font-size: 15px; color: var(--text); margin-bottom: 6px; }
 
-/* 任务队列 */
+/* Task queue. */
 .jobs { display: flex; flex-direction: column; gap: 6px; }
 .job {
   display: flex; align-items: center; gap: 9px;
@@ -331,7 +326,7 @@ body.gallery-select .card .badge { left: 34px; }
 .job .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .job .time { color: var(--muted); }
 
-/* ---------------- 底栏 ---------------- */
+/* Bottom bar. */
 .promptbar {
   display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) 210px;
   gap: 12px; padding: 10px 14px 12px;
@@ -370,7 +365,7 @@ body.gallery-select .card .badge { left: 34px; }
 .trig-group textarea { min-height: 76px; }
 .trig-add-row { display: flex; justify-content: flex-start; margin-top: 8px; }
 .dir-actions { display: flex; gap: 8px; margin-top: 12px; }
-/* ---------------- LoRA 库（卡片预览） ---------------- */
+/* LoRA library with card previews */
 .lora-body {
   position: relative; display: flex; flex-direction: column;
   width: var(--catalog-width, min(1000px, 95vw)); height: var(--catalog-height, min(780px, 90vh));
@@ -380,7 +375,7 @@ body.gallery-select .card .badge { left: 34px; }
 .lora-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .lora-head h3 { margin: 0; font-size: 15px; }
 .lora-head input { width: 220px; }
-/* 训练分类筛选：复用画幅那套 .chip 的观感，紧凑一档，带每类的数量 */
+/* Training category filter reuses the .chip look in a more compact size with per-category counts. */
 .lora-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 .lora-filters .hint { margin: 0; }
 .lora-filters .chip { padding: 2px 9px; border-radius: 999px; font-size: 11px; cursor: pointer; }
@@ -426,7 +421,7 @@ body.gallery-select .card .badge { left: 34px; }
 .lora-actions #btnApplyLoras:disabled { display: none; }
 .check input { accent-color: var(--accent); }
 .online-card .oc-meta { font-size: 11px; color: var(--muted); }
-/* 底模代次徽标：绿 = 和当前底模同代，红 = 不同代（只会生效一部分，A1111 还不报错），灰 = 作者没标 */
+/* Base generation badge: green matches current base, red differs and may only partially work while A1111 reports no error, gray means unspecified. */
 .badge-fam {
   display: inline-block; padding: 0 6px; border-radius: 999px;
   font-size: 10px; line-height: 15px;
@@ -435,7 +430,7 @@ body.gallery-select .card .badge { left: 34px; }
 }
 .badge-fam.ok { color: var(--ok); border-color: rgba(53, 208, 127, .45); background: rgba(53, 208, 127, .12); }
 .badge-fam.bad { color: var(--err); border-color: rgba(255, 92, 108, .5); background: rgba(255, 92, 108, .12); }
-/* 训练分类徽标：UNet = 画风那半（紫），TE = 文本编码器那半（黄），都训了（绿） */
+/* Training category badges: UNet in purple for the style half, TE in yellow for the text encoder half, and green when both are trained. */
 .badge-train {
   display: inline-block; padding: 0 6px; border-radius: 999px;
   font-size: 10px; line-height: 15px;
@@ -455,7 +450,7 @@ body.gallery-select .card .badge { left: 34px; }
 .online-card .oc-actions button,
 .online-card .oc-actions a { white-space: nowrap; flex: none; padding: 3px 8px; font-size: 11px; }
 .online-card .oc-dl { font-size: 10px; color: var(--muted); margin-top: 4px; word-break: break-all; }
-/* 在线结果卡片也支持勾选，交互跟本地那排保持一致 */
+/* Online result cards are also selectable with the same interaction as the local row. */
 .online-card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,92,255,.35) inset; }
 .online-card .thumb .pick {
   position: absolute; right: 6px; top: 6px; width: 22px; height: 22px;
@@ -470,8 +465,7 @@ body.gallery-select .card .badge { left: 34px; }
 .lora-grid { 
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  /* max-content：行高严格按卡片内容算。用 auto 时行会被容器高度挤扁，
-     缩略图（固定 152px）就会盖住下面的文字。 */
+  /* Use max-content so row height strictly follows card content because auto lets container height squeeze rows and fixed 152px thumbnails cover the text below. */
   grid-auto-rows: max-content;
   align-items: start;
   gap: 10px; align-content: start;
@@ -481,8 +475,7 @@ body.gallery-select .card .badge { left: 34px; }
   background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 10px; cursor: pointer; transition: .15s;
 }
-/* 本地卡统一高度：触发词长短、有没有 epoch 下拉都不影响卡片大小。
-   点「展开」时才长高（展开状态由 JS 加 .expanded）。 */
+/* Local cards use uniform height regardless of trigger-word length or the presence of an epoch dropdown, and grow taller only when expanded, with the expanded state set by JS adding .expanded. */
 .lora-card:not(.online-card) { height: 336px; }
 .lora-card.expanded { height: auto; }
 .lora-card:not(.online-card) .lc-body { flex: 1 1 auto; min-height: 0; }
@@ -505,7 +498,7 @@ html:not(.mobile) #loraGrid .lora-card:not(.online-card) select { min-height: 0;
 .lora-card .lc-meta { font-size: 11px; color: var(--muted); }
 .lora-card .lc-trig {
   font-size: 10px; color: var(--accent-2); word-break: break-all;
-  /* 默认最多 4 行，多的折起来；点「展开」看全 */
+  /* Four rows by default with the rest folded; click Expand to see all. */
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
 }
 .lora-card.expanded .lc-trig { display: block; -webkit-line-clamp: unset; overflow: visible; }
@@ -514,14 +507,14 @@ html:not(.mobile) #loraGrid .lora-card:not(.online-card) select { min-height: 0;
   background: none; border: none; color: var(--accent); font-size: 10px; cursor: pointer;
 }
 .trig-toggle:hover { text-decoration: underline; }
-/* 按钮贴底：不同卡片的按钮行对齐在同一条线上 */
+/* Pin buttons to the bottom so action rows align across cards. */
 .lora-card .lc-cover-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
 .lora-card .lc-cover-row button { padding: 2px 8px; font-size: 11px; }
-/* 在线结果的触发词很长，折成 3 行（要全文用「复制触发词」） */
+/* Trim long online trigger words to 3 lines, with copy trigger words for the full text. */
 .online-card .oc-words {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
-/* 删除 LoRA 的确认清单 */
+/* Confirmation list for deleting LoRA. */
 .del-list {
   max-height: 34vh; overflow: auto; margin: 8px 0;
   border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2);
@@ -535,7 +528,7 @@ html:not(.mobile) #loraGrid .lora-card:not(.online-card) select { min-height: 0;
 .del-size { white-space: nowrap; color: var(--text); }
 .lora-card select { font-size: 11px; padding: 2px 5px; }
 
-/* 在线结果卡片的来源标记（Civitai / HF） */
+/* Source badges on online result cards such as Civitai and HF. */
 .src-chip {
   display: inline-block; margin-right: 5px; padding: 0 5px; border-radius: 4px;
   font-size: 9px; line-height: 14px; vertical-align: middle;
@@ -543,7 +536,7 @@ html:not(.mobile) #loraGrid .lora-card:not(.online-card) select { min-height: 0;
   border: 1px solid rgba(124, 92, 255, .35);
 }
 
-/* LoRA 封面：从图库里挑一张 */
+/* LoRA cover: choose an image from the gallery. */
 .cover-body { width: min(940px, 94vw); max-height: 88vh; overflow: auto; }
 .cover-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -578,12 +571,9 @@ html:not(.mobile) #loraGrid .lora-card:not(.online-card) select { min-height: 0;
 .gen-col { display: flex; flex-direction: column; gap: 7px; justify-content: flex-end; }
 .gen-col .hint { text-align: center; }
 
-/* ---------------- 弹窗 ---------------- */
+/* Dialog section. */
 .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; }
-/* 三个全屏浮层（姿势 / 图生图 / 重绘）z-index 是 80，比弹窗的 50 高 ——
-   浮层里点「词库」「选 LoRA」时，弹窗其实是打开了、但被压在下面看不见
-   （2026-10-03 用户报的「重绘页里词库和 LoRA 打不开」就是这个）。
-   浮层开着时把弹窗抬上去；手机端弹窗本来就是 70、面板不是浮层，不受影响。 */
+/* Raise modals above the z-index 80 pose, img2img, and inpaint overlays while they are open, fixing modals hidden beneath overlays; mobile modals at 70 are unaffected. */
 html.pose-open .modal,
 html.i2i-open .modal,
 html.rp-open .modal { z-index: 90; }
@@ -610,8 +600,7 @@ html.rp-open .modal { z-index: 90; }
   background: rgba(18, 20, 26, .74); border: 1px solid var(--line); color: var(--text);
   opacity: .5; transition: .15s;
 }
-/* 触摸屏上 :hover 会「粘住」——手指点完按钮，高亮的背景一直留到下次点击，
-   手机上看着就是「按一下箭头它就一直亮着」。所以 hover 效果只在真有鼠标的设备上生效。 */
+/* Touch screens make hover stick after a tap, leaving the arrow button highlighted until the next tap, so hover effects apply only on devices with a real mouse. */
 @media (hover: hover) {
   .modal-img:hover .nav-btn { opacity: 1; }
   .nav-btn:hover { background: var(--accent); border-color: transparent; }
@@ -630,7 +619,7 @@ html.rp-open .modal { z-index: 90; }
 .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 12px 0; }
 .modal-actions .accent { grid-column: 1 / -1; }
 
-/* 提示条 */
+/* Status strip. */
 .toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 80; }
 .toast {
   background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--accent);
@@ -641,7 +630,7 @@ html.rp-open .modal { z-index: 90; }
 .toast.err { border-left-color: var(--err); }
 .toast.ok { border-left-color: var(--ok); }
 
-/* ---------------- 提示词库 ---------------- */
+/* Prompt library. */
 .lib-body {
   position: relative; display: grid; grid-template-columns: 190px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -666,7 +655,7 @@ html.rp-open .modal { z-index: 90; }
 .lib-cat.active { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
 .lib-cat .n { float: right; color: var(--muted); font-weight: 400; }
 .lib-cat.active .n { color: #7c3aed; }
-/* 词库侧栏：常驻入口与四个页签。桌面两列，手机一行。 */
+/* Vocabulary sidebar: persistent entry and four tabs, two columns on desktop and one row on mobile. */
 .lib-quick { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .lib-tabs {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; flex: none; padding: 4px;
@@ -681,7 +670,7 @@ html.rp-open .modal { z-index: 90; }
 .lib-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
 .lib-tab .n { margin-left: 5px; font-size: 10.5px; font-weight: 400; color: var(--muted); }
 .lib-tab.active .n { color: #7c3aed; }
-/* 修饰语面板：颜色 / 花纹 / 材质三行小按钮，点了和当前那件衣服合成一个标签 */
+/* Modifier panel: three rows of small color, pattern, and material buttons whose picks combine with the current garment into one tag. */
 .lib-mods {
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   padding: 7px 9px; margin-bottom: 8px; flex: none; overflow: hidden;
@@ -722,7 +711,7 @@ html.mobile .lib-mods-actions button.small {
 .mod-chip:hover { background: #f5f0ff; }
 .mod-chip.active { background: var(--accent); border-color: transparent; color: #fff; }
 
-/* 分组小标题（「其它」这类兜底分组用） */
+/* Group subheading for fallback groups such as Other. */
 .lib-group {
   margin: 8px 2px 2px; padding-top: 6px; font-size: 11px; color: var(--muted);
   border-top: 1px solid var(--line); letter-spacing: .04em;
@@ -731,12 +720,11 @@ html.mobile .lib-mods-actions button.small {
 .lib-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px; }
 .lib-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .lib-head h3 { margin: 0; font-size: 14px; }
-/* 已选词条：从词库里点进来的词 + 它对应的中文/日文含义，可以逐个取消 */
+/* Selected entries from the wordbook show their Chinese or Japanese meanings and can be removed one by one. */
 .lib-picked {
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   padding: 7px 9px; margin-bottom: 8px; display: flex; flex-direction: column; min-height: 0;
-  /* flex:none + overflow:hidden 是必须的：否则这个面板会被下面的列表挤扁，
-     内容溢出盖在列表上，点 ✕ 实际点到的是列表行（实测踩过） */
+  /* flex:none and overflow:hidden are required or the list below squeezes this panel and overflowing content covers rows, making clicks on close hit the list. */
   flex: none; overflow: hidden; max-height: 34%;
 }
 .lib-picked-head { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 5px; }
@@ -761,10 +749,10 @@ html.mobile .lib-mods-actions button.small {
 }
 .lib-picked-row.custom-group .lp-en { font-weight: 600; }
 .lib-picked-row.custom-group .lp-cat { color: var(--accent); }
-/* 手写词 / 句式短句：没有词库含义，用灰色区分，但一样能 ✕ 撤回 */
+/* Handwritten words and sentence phrases have no library meaning so they are shown gray, but they can still be removed with the X. */
 .lib-picked-row.raw .lp-en { color: var(--muted); }
 .lib-picked-row.raw .lp-cat { color: var(--muted); }
-/* 列表里已经选过的词打个勾，免得重复点 */
+/* Check marks appear for words already selected in the list to avoid repeat clicks. */
 .lib-row.picked,
 .lib-row.picked:hover { background: rgba(124, 92, 255, .10); }
 .lib-row.picked .lib-en::after {
@@ -806,30 +794,20 @@ html.mobile .lib-mods-actions button.small {
   body.gallery-collapsed main { grid-template-columns: 270px minmax(0, 1fr) 46px; }
 }
 
-/* 再窄一档：收窄两侧，保住三栏（图库必须留在右边，堆到下面就没法看图了）。 */
+/* One step narrower: tighten both sides to keep three columns because the gallery must stay on the right; stacking it below makes image viewing impossible. */
 @media (max-width: 1150px) {
   main { grid-template-columns: 240px minmax(0, 1fr) 300px; }
   body.gallery-collapsed main { grid-template-columns: 240px minmax(0, 1fr) 46px; }
 }
 
-/* ================= 手机版：底部 tab 布局 =================
-
-   靠 html.mobile 这个 class 生效（index.html 开头按 UA 加），**不看宽度** ——
-   键盘弹出、双指缩放、旋转都会改宽度，class 不会（之前用 @media 判断，
-   手机上过一会儿就"变回去"了，就是这个问题）。
-
-   电脑上永远没有这个 class，所以下面所有规则对桌面零影响。
-   三条铁律：
-     1) 整页自然滚动（桌面是 html/body 锁死 + 各栏内部滚，手机必须解掉）
-     2) main 里不再玩三栏网格，连 body.gallery-collapsed 那种更具体的规则一起覆盖
-     3) 图库在手机上永远展开，"收起/展开"由 tab 代替 */
+/* Mobile bottom-tab layout keys off html.mobile added by UA rather than width, with natural page scroll, no three-column main grid, and an always-expanded gallery on phones, leaving desktop untouched. */
 
 html.mobile,
 html.mobile body {
   height: auto;
-  overflow: visible;            /* 解掉桌面的 overflow: hidden，否则根本滑不动 */
+  overflow: visible;            /* Remove the desktop overflow hidden rule because it prevents scrolling. */
 }
-/* 只在页面和实际滚动区阻止越界；裁切封面/四宫格必须把手势交给父滚动区。 */
+/* Prevent overscroll only on pages and actual scroll areas; cropping covers or four-up grids must pass gestures to the parent scroller. */
 html.mobile, html.mobile body { overscroll-behavior: none; }
 html.mobile :is(.lora-grid, .gallery-group-body, .modal-side, .reference-picker .i2i-strip) {
   overscroll-behavior: none;
@@ -843,7 +821,7 @@ html.mobile body {
   padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
 }
 
-/* ---- 底部 tab 栏 ---- */
+/* Bottom tab bar. */
 .mobile-tabs { display: none; }
 html.mobile .mobile-tabs {
   display: flex;
@@ -866,7 +844,7 @@ html.mobile.keyboard-open #mobileTabs { display: none; }
 html.mobile.keyboard-open body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 html.mobile.keyboard-open .promptbar .gen-col { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 
-/* ---- 四大块默认藏起来，按 tab 放出来 ---- */
+/* Hide the four blocks by default and show them by tab. */
 html.mobile .topbar,
 html.mobile .promptbar,
 html.mobile main { display: none; }
@@ -881,7 +859,7 @@ html.mobile[data-tab="gallery"] main { display: block; order: 1; }
 html.mobile[data-tab="gallery"] main > .panel:not(.gallery-panel),
 html.mobile[data-tab="gallery"] main > .center { display: none; }
 
-/* ---- 姿势编辑器：只剩电脑端的浮层（2026-10-03 起手机端 tab 换成「重绘」） ---- */
+/* Pose editor: desktop-only overlay now, since the mobile tab became Inpaint on 2026-10-03. */
 
 .pose-panel { display: none; }
 .pose-head { display: flex; align-items: baseline; gap: 8px; }
@@ -914,7 +892,7 @@ html.mobile[data-tab="gallery"] main > .center { display: none; }
 .pose-item button { min-height: 32px; }
 .pose-item button.danger { color: var(--err); }
 
-/* 电脑端：同一个姿势面板做成全屏浮层，顶栏「姿势」或参考图那段的「摆姿势…」打开 */
+/* On desktop the same pose panel opens as a full-screen overlay from the top-bar Pose button or the reference area pose action. */
 html:not(.mobile) .pose-panel { display: none; }
 html:not(.mobile).pose-open .pose-panel {
   display: block;
@@ -927,10 +905,10 @@ html:not(.mobile).pose-open .pose-panel > * {
   max-width: 820px; margin-left: auto; margin-right: auto;
 }
 
-/* 顶栏那排按钮在手机版一律不显示（启动后端挪到了右上角 ⋮ 菜单里） */
+/* Hide the top-bar button row on mobile because start backend moves to the top-right overflow menu. */
 html.mobile .topbar { display: none; }
 
-/* ---- main：单列，不再有网格 ---- */
+/* main: single column, no grid. */
 html.mobile main,
 html.mobile body.gallery-collapsed main {
   display: block;
@@ -943,15 +921,15 @@ html.mobile main > * + * { margin-top: 10px; }
 html.mobile .panel,
 html.mobile .center { overflow: visible; padding: 12px; }
 
-/* ---- 图库：手机上永远展开 ---- */
+/* Gallery always expanded on mobile. */
 html.mobile .gallery-toggle { display: none; }
 html.mobile .gallery-sec { display: block !important; }
 html.mobile .gallery-sec .grid {
   height: auto; max-height: none; overflow: visible;
-  grid-template-columns: repeat(2, minmax(0, 1fr));   /* 两列瀑布流，别一张占满屏 */
+  grid-template-columns: repeat(2, minmax(0, 1fr));   /* Two-column waterfall, do not let one card fill the screen. */
 }
 
-/* ---- 生成 tab：提示词在最上，参数在下面 ---- */
+/* Generation tab: prompt on top, parameters below. */
 html.mobile .promptbar {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px; padding: 10px 12px 14px;
@@ -960,15 +938,12 @@ html.mobile .promptbar textarea { min-height: 88px; font-size: 16px; }
 html.mobile .gen-col { flex-direction: row; flex-wrap: wrap; }
 html.mobile .gen-col .primary { flex: 1 1 100%; height: 52px; font-size: 16px; }
 
-/* ---- 只在某一端出现的控件（手机上的「选择 LoRA…」这类） ---- */
+/* Controls shown on only one platform, such as Select LoRA on mobile. */
 .mobile-only { display: none !important; }
 html.mobile .mobile-only:not([hidden]) { display: inline-flex !important; }
 html.mobile .desktop-only { display: none !important; }
 
-/* ================= 图生图 =================
-   桌面端：顶栏「图生图」打开的全屏浮层（和姿势编辑器同一套做法）。
-   手机端：底部 tab 的一项（data-tab="i2i"）。
-   底图决定动作/构图，提示词写「想画成什么」—— 重绘幅度是这两者之间的旋钮。 */
+/* Img2img is a full-screen overlay from the desktop top bar like the pose editor and a bottom tab item on mobile; the base image sets pose and composition, the prompt describes the target, and denoising strength is the knob between them. */
 .i2i-panel { display: none; }
 .i2i-head { display: flex; align-items: baseline; gap: 8px; }
 .i2i-head h3 { margin: 0; font-size: 15px; }
@@ -995,21 +970,19 @@ html.mobile .desktop-only { display: none !important; }
 .i2i-col label { font-size: 12px; color: var(--muted); }
 .i2i-col textarea { width: 100%; resize: vertical; }
 
-/* 手机端：图生图 tab */
+/* Phone: img2img tab. */
 html.mobile[data-tab="i2i"] main { display: block; order: 1; }
 html.mobile[data-tab="i2i"] main > .panel,
 html.mobile[data-tab="i2i"] main > .center { display: none; }
 html.mobile[data-tab="i2i"] .i2i-panel { display: block; }
-/* 手机端必须单列，而且列要**占满宽度**：.i2i-body 设了 align-items: flex-start，
-   竖排后它管的是水平方向，列会按内容宽度撑开 —— 24 张缩略图的横条能把页面
-   撑到上千像素宽（2026-10-01 用户报的「图生图页面尺寸不对手机」就是这个）。 */
+/* Mobile must be single-column and the column must fill the width because .i2i-body sets align-items: flex-start, which controls horizontal alignment in vertical layout and lets the column expand to content width, so a strip of 24 thumbnails could push the page to thousands of pixels wide as reported on 2026-10-01. */
 html.mobile .i2i-body { flex-direction: column; align-items: stretch; }
 html.mobile .i2i-col { width: 100%; min-width: 0; flex: 0 0 auto; }
 html.mobile .i2i-strip { max-width: 100%; }
 html.mobile .i2i-panel { max-width: 100vw; overflow-x: hidden; }
 html.mobile .i2i-stage img { max-height: 38vh; }
 
-/* 手机参考控制并入文生图页，与本次生成参数一起填写。 */
+/* Mobile reference controls merge into the text-to-image page and are filled with the current generation parameters. */
 html.mobile #cnSection { display: none !important; }
 html.mobile[data-tab="gen"] #cnSection { display: block !important; }
 
@@ -1031,7 +1004,7 @@ html.mobile[data-tab="gen"] #cnSection { display: block !important; }
 .cn-slot .field select, .cn-slot .field input[type=range] { width: 100%; }
 html.mobile .cn-slot .cn-preview { width: 88px; height: 88px; }
 
-/* 「用保存的姿势」：桌面和手机同一个弹窗，点一个存好的骨架当参考图 */
+/* Use saved pose: one shared dialog on desktop and mobile; click a saved skeleton to use it as a reference image. */
 .pose-pick-body {
   position: relative; z-index: 1; display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
@@ -1045,7 +1018,7 @@ html.mobile .cn-slot .cn-preview { width: 88px; height: 88px; }
 .pose-pick-text .pose-item-name { font-size: 13px; }
 .pose-pick-text .pose-item-meta { color: var(--muted); font-size: 11px; }
 
-/* 电脑端：全屏浮层 */
+/* Desktop full-screen overlay. */
 html:not(.mobile) .i2i-panel { display: none; }
 html:not(.mobile).i2i-open .i2i-panel {
   display: block; position: fixed; inset: 0; z-index: 80;
@@ -1055,10 +1028,7 @@ html:not(.mobile).i2i-open .i2i-panel > * {
   max-width: 1020px; margin-left: auto; margin-right: auto;
 }
 
-/* ================= 局部重绘 inpaint =================
-   桌面端：顶栏「重绘」打开的全屏浮层（和 姿势/図生図 同一套）。
-   画布是「一张 canvas = 底图 + 蒙版叠加」，缩放平移都走 CSS transform，
-   涂改只动离屏的蒙版 canvas，导出时再合成成 RGBA PNG。 */
+/* Inpaint is a full-screen desktop overlay like pose and img2img and a bottom tab on mobile; the canvas is a base image plus mask overlay, zoom and pan use CSS transform, edits touch only the off-screen mask canvas, and export composites an RGBA PNG. */
 .rp-panel { display: none; }
 .rp-head { display: flex; align-items: baseline; gap: 8px; }
 .rp-head h3 { margin: 0; font-size: 15px; }
@@ -1091,8 +1061,7 @@ html:not(.mobile).rp-open .rp-panel {
 html:not(.mobile).rp-open .rp-panel > * {
   max-width: 1100px; margin-left: auto; margin-right: auto;
 }
-/* 手机端：底部 tab 的「重绘」页（2026-10-03 起取代原来的「姿势」tab ——
-   姿势编辑器现在只在电脑端出现） */
+/* Phone: bottom Redraw tab replaces the old Pose tab since 2026-10-03; the pose editor now appears only on desktop. */
 html.mobile[data-tab="rp"] main { display: block; order: 1; }
 html.mobile[data-tab="rp"] main > .panel,
 html.mobile[data-tab="rp"] main > .center { display: none; }
@@ -1104,10 +1073,9 @@ html.mobile .rp-stage { height: 46vh; }
 html.mobile .rp-tools { gap: 4px; }
 html.mobile #rpClose { display: none; }
 
-/* ---- 触摸尺寸：小屏上别再用桌面那套 12px 的控件 ---- */
+/* Stop using desktop 12px controls on small screens and use touch sizes instead. */
 html.mobile button, html.mobile select, html.mobile input { min-height: 38px; }
-/* 安卓点按自带的灰框也去掉：配合上面的「hover 只在有鼠标时生效」，
-   手机上点箭头/按钮不会再留下高亮 */
+/* Remove the Android tap highlight box too; with the above hover-only-with-mouse rule, tapping arrows or buttons on mobile no longer leaves a highlight. */
 html.mobile button,
 html.mobile a,
 html.mobile .card,
@@ -1119,32 +1087,31 @@ html.mobile .chip {
 }
 html.mobile .ghost.small, html.mobile .accent.small { min-height: 34px; padding: 0 12px; }
 
-/* ---- 弹窗在手机上全屏：桌面那套「左图右栏 / 左分类右列表」在 360px 上挤成一团 ---- */
+/* Dialogs go fullscreen on mobile because the desktop left-image and right-panel or left-category and right-list layouts cramp at 360px. */
 html.mobile .modal-body,
 html.mobile .lora-body,
 html.mobile .lib-body {
   width: 100vw; height: 100dvh;
   border: none; border-radius: 0;
 }
-/* 弹窗（50）本来低于底部 tab 栏（60），手机上就会出现「进了详情页，导航栏还压在上面」。
-   抬到 70：弹窗在手机上本来就是全屏的，盖住 tab 栏才对。 */
+/* Raise mobile modals from 50 to 70 above the bottom tab bar at 60 so full-screen modals cover navigation. */
 html.mobile .modal { z-index: 70; }
 html.mobile .lora-body { padding: 10px; }
 html.mobile .lib-body { padding: 0; }
 
-/* 图库大图：图片占上半屏，信息在下半屏（原来右边那 300px 侧栏挤没了图片区） */
+/* Gallery large view puts the image in the top half and info in the bottom half because the old 300px right sidebar squeezed the image area. */
 html.mobile .modal-body {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 0; padding: 0;
 }
 html.mobile .modal-img { border-radius: 0; background: #000; }
-/* 相册式：图片占满全屏，详情做成从下面拉起来的抽屉（底部那排按钮常驻） */
+/* Album style: full-screen image with a bottom-sheet detail drawer and persistent bottom action row. */
 html.mobile .modal-side {
   position: fixed; left: 0; right: 0; z-index: 4;
   bottom: 0;
   max-height: 64dvh; overflow-y: auto;
-  /* 底部多留一条按钮条的高度：抽屉拉起来之后，「收起详情」那条还压在它上面 */
+  /* Reserve one extra button-strip height at the bottom because Collapse details still overlaps it after the drawer opens. */
   padding: 12px 14px calc(14px + 58px + env(safe-area-inset-bottom, 0px));
   background: var(--panel); border-top: 1px solid var(--line);
   border-radius: 14px 14px 0 0;
@@ -1154,7 +1121,7 @@ html.mobile .modal-side {
 html.mobile .modal.sheet-open .modal-side { transform: translateY(0); }
 .modal-bar { display: none; }
 html.mobile .modal-bar {
-  /* z-index 比抽屉（4）高：抽屉拉起来时这条还在最上面，「收起详情」点得到 */
+  /* Use a z-index above the drawer value 4 so this bar stays on top while the drawer is open and Collapse Details remains clickable. */
   position: absolute; left: 0; right: 0; z-index: 5;
   bottom: 0;
   display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -1163,33 +1130,32 @@ html.mobile .modal-bar {
 }
 html.mobile .modal-bar button { min-height: 40px; padding: 0 18px; }
 html.mobile .nav-btn { width: 38px; height: 64px; font-size: 22px; opacity: .8; }
-/* 大图右上角那个 ✕：用户要求手机上也不要（挡画面），退出走系统返回键 / 底部的「收起详情」 */
+/* Remove the top-right close control on large images on mobile too because it blocks the view; exit via system back or the bottom Collapse details action. */
 .modal-close {
   position: absolute; top: 10px; right: 10px; z-index: 3;
   width: 40px; height: 40px; border-radius: 50%;
   background: rgba(18, 20, 26, .82); border: 1px solid var(--line); color: var(--text);
   font-size: 17px; line-height: 1; display: none;
 }
-/* 手指不动一会儿就把翻页箭头淡掉，别一直压在图上；碰一下屏幕又回来 */
+/* Fade paging arrows after a short idle period so they do not obscure the image, and restore them on touch. */
 html.mobile .nav-btn { transition: opacity .35s ease; }
 html.mobile .modal.ui-idle .nav-btn { opacity: 0; pointer-events: none; }
-/* 详情抽屉：手机上把「复用参数 / 下载 / 删除」这些动作提到最上面（标题下面），
-   参数列表跟在后面 —— 用户不用先滑过一屏参数才够得着按钮 */
+/* The detail drawer on mobile moves reuse parameters, download, and delete above the parameter list right under the title so users do not scroll a full screen of parameters to reach actions. */
 html.mobile .modal-side { display: flex; flex-direction: column; }
 html.mobile .modal-side h3 { order: 0; }
 html.mobile .modal-side .modal-actions { order: 1; }
 html.mobile .modal-side .meta { order: 2; }
-/* 高清那些倍率 / 算法选项排在参数后面（不写 order 的话它们默认 0，会跑到动作按钮前面） */
+/* High-resolution scale and algorithm options come after parameters; without an order they default to zero and appear before action buttons. */
 html.mobile .modal-side .field,
 html.mobile .modal-side .hint { order: 3; }
-/* 大图手势：整页缩放已经关掉了（壳里），这里只对图片本身下手 */
+/* Large-image gestures apply only to the image itself because whole-page zoom is already disabled in the shell. */
 html.mobile .modal-img { touch-action: none; overflow: hidden; }
 html.mobile .modal-img img {
   transform-origin: center center; will-change: transform;
   max-width: 100%; max-height: 100%;
 }
 
-/* 手机上的 LoRA 列表（生成页里那份）：压成紧凑一行，别一张卡占半屏 */
+/* The mobile LoRA list on the generation page compresses into compact rows instead of one card taking half the screen. */
 html.mobile .lora-list { gap: 6px; max-height: none; }
 html.mobile .lora { padding: 6px 8px; gap: 6px; border-radius: 8px; }
 html.mobile .lora-name { font-size: 12px; }
@@ -1202,16 +1168,16 @@ html.mobile .lora-variant { min-height: 30px; font-size: 11px; }
 html.mobile .lora select, html.mobile .lora input[type="number"] { min-height: 32px; }
 html.mobile .lora input[type="number"] { width: 58px; font-size: 12px; }
 
-/* 画幅：预设 chips 已经覆盖常用比例，那对宽高数字框默认收起来（手机上重复了） */
+/* Aspect ratio: preset chips already cover common ratios, so the paired width and height number boxes are collapsed by default because they are redundant on mobile. */
 .mobile-size-btn { display: none; }
 html.mobile .mobile-size-btn { display: inline-flex; margin: 0 0 8px; }
 html.mobile .row:has(#width) { display: none; }
 html.mobile[data-size="custom"] .row:has(#width) { display: flex; }
 
-/* LoRA 库：卡片压成「76px 缩略图 + 文字」的一行，一屏能看到五六张 */
+/* Compact LoRA library cards to one row with a 76px thumbnail and text so five or six fit per screen. */
 html.mobile .lora-head { gap: 6px; }
 html.mobile .lora-head input { flex: 1 1 100%; width: auto; }
-/* 分类那一行手机上要能一眼看全：chip 比画幅那排矮一档，「训练分类」四个字省掉 */
+/* The category row fits on one phone screen width, with chips one size lower than aspect-ratio chips and the training category label shortened. */
 html.mobile .lora-filters { gap: 5px; margin-bottom: 8px; }
 html.mobile .lora-filters .hint { display: none; }
 html.mobile .lora-filters .chip { min-height: 30px; padding: 0 10px; font-size: 12px; }
@@ -1267,7 +1233,7 @@ html.mobile .lora-card .lc-cover-row { gap: 4px; padding-top: 2px; }
 html.mobile .lora-card .lc-cover-row button { padding: 1px 6px; font-size: 10px; min-height: 26px; }
 html.mobile .lora-card .pick { width: 26px; height: 26px; }
 
-/* 手机目录只保留封面和名称，完整操作放进详情窗口。 */
+/* Phone catalog keeps only cover and name with full actions in the detail window. */
 html.mobile :is(#loraGrid, #modelPickerGrid) .lora-card:not(.online-card) { display: flex; height: auto; }
 html.mobile :is(#loraGrid, #modelPickerGrid) .lora-card:not(.online-card) .thumb {
   height: auto; min-height: 0; aspect-ratio: 1; flex: none;
@@ -1303,10 +1269,7 @@ html.mobile :is(#loraGrid, #modelPickerGrid) .lora-card:not(.online-card) .lc-na
 html.mobile #loraInfoModal .lora-info-body { width: 94vw; height: auto; max-height: 88dvh; border-radius: 12px; }
 html.mobile #loraInfoContent .lc-cover-row button { min-height: 36px; font-size: 12px; }
 
-/* 提示词库（手机）：
-   上半截是搜索 + 分类（分类横着滑，一行放不下就滚，不再换行堆成好几排）；
-   下半截的「词表」是主滚动区 —— 之前它被上面两个面板挤成 0 高度，
-   于是页面能滑、内容却不动（就是这个 bug）。 */
+/* Prompt library on mobile has search and categories in the top half with horizontal scrolling instead of wrapping into rows, while the lexicon below is the main scroll area that was previously squeezed to 0 height by the two panels above so the page scrolled but content did not move. */
 html.mobile .lib-body {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
@@ -1319,9 +1282,10 @@ html.mobile .lib-quick { flex-direction: row; gap: 6px; }
 html.mobile .lib-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.mobile .lib-quick button { flex: 1 1 0; min-height: 36px; }
 html.mobile .lib-cats .lib-section {
-  flex: none; align-self: center; border: 0; padding: 0; margin: 0 2px;
-  white-space: nowrap; letter-spacing: normal;
+  flex: 0 0 1px; height: 18px; align-self: center; overflow: hidden;
+  background: var(--line); font-size: 0; margin: 0 2px; padding: 0; border: 0;
 }
+html.mobile .lib-cats .lib-section:first-child { display: none; }
 html.mobile .lib-cats {
   flex-direction: row; flex-wrap: nowrap;
   gap: 6px; overflow-x: auto; overflow-y: hidden;
@@ -1333,8 +1297,7 @@ html.mobile .lib-cat {
   background: var(--panel-2); border: 1px solid var(--line);
 }
 html.mobile .lib-cat .n { float: none; margin-left: 5px; }
-/* 词表和它上面的两个面板：整块一起滚，别再各自算高度。
-   （弹窗现在盖在 tab 栏上面了，底部只需要留安全区） */
+/* Scroll the vocabulary and the two panels above it as one block instead of calculating their heights separately; the dialog now covers the tab bar, so only the bottom safe area is needed. */
 html.mobile .lib-main {
   display: block; overflow-y: auto;
   padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -1393,7 +1356,7 @@ html.mobile .lib-row-actions .lib-category-label {
 }
 .cn-actions { display: flex; flex-direction: column; gap: 6px; }
 
-/* T-20261017-06：提示词来源分区 / 最终预览、手部参数。标签本身有文字，颜色只辅助。 */
+/* T-20261017-06: prompt-source sections and final preview, plus hand parameters; labels carry text and color is only auxiliary. */
 .prompt-src,
 .ad-extra {
   margin-top: 6px;
@@ -1458,7 +1421,7 @@ html.mobile .prompt-src,
 html.mobile .ad-extra { font-size: 12px; }
 html.mobile .src-text { max-height: 9em; }
 
-/* 长提示词 75-token 分块状态：让人看见哪些词落在后段，以及实际发送时改了什么。 */
+/* Show 75-token chunk status for long prompts so users see which terms fall in later chunks and what changes when sent. */
 .attention-line {
   display: flex;
   align-items: center;
@@ -1492,7 +1455,7 @@ html.mobile .attention-detail { max-height: 16em; }
 html.mobile .strip-foot { flex-wrap: wrap; }
 html.mobile .strip-foot .hint { flex: 1 1 100%; }
 
-/* 桌面工作区：历史在左、预览在中、参数在右。手机继续使用独立页签。 */
+/* Desktop workspace places history left, preview center, and parameters right, while mobile keeps separate tabs. */
 html:not(.mobile) main { grid-template-columns: 300px minmax(0, 1fr) 320px; }
 html:not(.mobile) body.gallery-collapsed main { grid-template-columns: 46px minmax(0, 1fr) 320px; }
 html:not(.mobile) main > .gallery-panel { grid-column: 1; grid-row: 1; }

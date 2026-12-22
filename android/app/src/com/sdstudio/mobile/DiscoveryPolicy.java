@@ -5,29 +5,16 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * 自动搜索电脑时的纯策略代码（不依赖 Android，能单独跑测试）。
- *
- * 这里刻意只做「哪些地址值得试」的判断：
- * - VPN / 虚拟网卡不算局域网；
- * - 198.18.0.0/15 是基准测试保留段（Clash/Meta TUN 常用），不能当成 Wi-Fi 网段；
- * - 172.16.0.0/12 是正常私有地址，不能因为「看起来像 VPN」就整段排除。
- */
+/* Pure auto-discovery policy excludes VPN or virtual interfaces and 198.18.0.0/15 benchmark space while keeping 172.16.0.0/12 private addresses. */
 final class DiscoveryPolicy {
 
     private DiscoveryPolicy() {
     }
 
-    /** 一次搜索最多试多少个地址，避免 /8 之类的配置把预算撑爆。 */
+    /* Maximum addresses tried per search to keep /8 style configurations from exhausting the budget. */
     static final int MAX_CANDIDATES = 1024;
 
-    /**
-     * 网卡名像不像 VPN / 虚拟网卡。
-     *
-     * Android 上没有统一的「这是 VPN 网卡」标志（除了 ConnectivityManager 的
-     * TRANSPORT_VPN），退回枚举网卡时只能看名字。宁可多排除几个，也不能把
-     * tun0 的地址当成手机所在网段去扫。
-     */
+    /* Detects VPN or virtual network interface names; Android has no unified flag besides TRANSPORT_VPN, so fallback enumeration relies on names and over-excludes to avoid scanning tun0 as the phone subnet. */
     static boolean isVirtualInterfaceName(String name) {
         if (name == null) {
             return true;
@@ -50,7 +37,7 @@ final class DiscoveryPolicy {
         return false;
     }
 
-    /** 198.18.0.0/15：RFC 2544 基准测试保留段，不是真实局域网。 */
+    /* 198.18.0.0/15 is the RFC 2544 benchmark reserve range, not a real LAN. */
     static boolean isVirtualBenchmark(String ip) {
         long value = toLong(ip);
         if (value < 0) {
@@ -59,11 +46,7 @@ final class DiscoveryPolicy {
         return ((value >>> 24) == 198L) && (((value >>> 16) & 0xFE) == 18L);
     }
 
-    /**
-     * /api/version 必须像出图台。返回 null 表示通过，否则返回缺哪一项。
-     *
-     * 单独抽出来是为了能跑定向测试：TCP 端口开着不算找到，必须过这一关。
-     */
+    /* Validates that /api/version looks like the image station; returns null when it passes and otherwise reports the missing field, isolated for targeted tests because an open TCP port does not count as found. */
     static String versionError(boolean ok, int api, int shellMin, int mobilePort) {
         if (!ok) {
             return UiText.t("JSON 里 ok!=true", "JSON の ok が true ではありません", "JSON ok!=true");
@@ -80,7 +63,7 @@ final class DiscoveryPolicy {
         return null;
     }
 
-    /** 是不是可以扫的私有 IPv4（10/8、172.16/12、192.168/16）。 */
+    /* Check whether an address is scannable private IPv4 (10/8, 172.16/12, 192.168/16). */
     static boolean isUsableLanAddress(String ip) {
         long value = toLong(ip);
         if (value < 0 || isVirtualBenchmark(ip)) {
@@ -97,7 +80,7 @@ final class DiscoveryPolicy {
         return a == 172 && b >= 16 && b <= 31;
     }
 
-    /** 把地址与前缀长度归成网段文本：192.168.3.176/24 → 192.168.3.0/24。 */
+    /* Normalize address and prefix length to network text such as 192.168.3.176/24 to 192.168.3.0/24. */
     static String subnet(String ip, int prefixLength) {
         long value = toLong(ip);
         if (value < 0) {
@@ -105,7 +88,7 @@ final class DiscoveryPolicy {
         }
         int bits = prefixLength;
         if (bits < 8 || bits > 30) {
-            // 0/1/31/32 在 Wi-Fi 上不常见，也扫不出有意义的主机；按 /24 处理并保留原因。
+            // Prefix lengths 0, 1, 31, and 32 are uncommon on Wi-Fi and find no meaningful hosts, so treat them as /24 and keep the reason.
             bits = 24;
         }
         long mask = bits == 0 ? 0 : (0xFFFFFFFFL << (32 - bits)) & 0xFFFFFFFFL;
@@ -113,12 +96,7 @@ final class DiscoveryPolicy {
         return fromLong(network) + "/" + bits;
     }
 
-    /**
-     * 生成要探测的候选地址，按「离本机越近越先试」排序。
-     *
-     * 前缀长度真的用上了：/24 就扫 254 个；/16 不会真扫 6.5 万个，而是截取
-     * 本机附近最多 max 个（仍然落在真实前缀里），并在诊断里显示完整网段。
-     */
+    /* Generates candidate probe addresses nearest first; really uses the prefix length, scanning 254 hosts for /24 but capping large prefixes near the local host while diagnostics show the full subnet. */
     static List<String> candidates(String ip, int prefixLength, int max) {
         List<String> out = new ArrayList<>();
         long value = toLong(ip);

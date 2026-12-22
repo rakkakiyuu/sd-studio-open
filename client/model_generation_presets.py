@@ -1,8 +1,4 @@
-"""按底模文件持久化出图参数，并提供无手动记录时的规则默认。
-
-读取优先级只有两层：手动记录，规则默认。规则默认不写入文件，避免把内置
-参数误当成用户选择；只有用户实际改动生成参数后才创建手动记录。
-"""
+"""Persists generation parameters per base model file with two read levels of manual record and rule default; rule defaults are never written to disk and manual records are created only after the user actually changes generation parameters."""
 
 from __future__ import annotations
 
@@ -65,7 +61,7 @@ def _as_positive_int(value, *, name: str, minimum: int, maximum: int, multiple: 
 
 
 def normalize_preset(payload: dict) -> dict:
-    """校验并归一化用户提交的四项高级生成参数。"""
+    """Validate and normalize the four advanced generation parameters submitted by users."""
     if not isinstance(payload, dict):
         raise ValueError("模型参数必须是对象")
     steps = _as_positive_int(payload.get("steps"), name="步数", minimum=1, maximum=150)
@@ -88,7 +84,7 @@ def normalize_preset(payload: dict) -> dict:
 
 
 def model_variant(record: dict) -> str:
-    """按生成行为划分底模类型；量化格式不参与该判断。"""
+    """Classify base model types by generation behavior, ignoring quantization format."""
     family = str(record.get("family") or "").casefold()
     if family != "anima":
         return family if family in RULE_PRESETS else "other"
@@ -120,7 +116,7 @@ def rule_preset(record: dict) -> dict:
 
 
 def preset_key(record: dict, path: Path | None = None) -> str:
-    """稳定的文件身份：内容哈希 > Civitai 版本/文件 > 本地路径。"""
+    """Compute a stable file identity preferring content hash, then Civitai version or file, then local path."""
     digest = re.sub(r"[^0-9a-f]", "", str(record.get("file_sha256") or "").casefold())
     if len(digest) == 64:
         return f"sha256:{digest}"
@@ -154,7 +150,7 @@ def manual_item(key: str) -> dict | None:
 
 
 def resolve(record: dict, path: Path | None = None) -> dict:
-    """返回唯一有效参数及来源；手动记录缺失时返回不落盘的规则默认。"""
+    """Returns the single effective parameter set and its source, returning the non-persisted rule default when no manual record exists."""
     key = preset_key(record, path)
     manual = manual_item(key)
     if manual:

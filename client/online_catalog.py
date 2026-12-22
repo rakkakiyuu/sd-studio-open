@@ -1,4 +1,4 @@
-"""Civitai 目录适配：完整版本、游标与同源预览；网络由调用方提供。"""
+"""Provide Civitai catalog adaptation with full version data, cursors and same-origin previews, with network access supplied by the caller."""
 from __future__ import annotations
 
 import re
@@ -26,7 +26,7 @@ from paths import ONLINE_COVERS_DIR
 try:
     import requests
     from requests.adapters import HTTPAdapter
-except ImportError:  # pragma: no cover - 无 requests 时退回标准库 urllib
+except ImportError:  # pragma: no cover - fall back to standard-library urllib when requests is unavailable.
     requests = None
     HTTPAdapter = None
 
@@ -49,7 +49,7 @@ MAX_MEMORY_BYTES = 32 * 1024 * 1024
 MAX_DISK_BYTES = 256 * 1024 * 1024
 MAX_DISK_FILES = 4096
 _disk_writes = 0
-# 同一概念在作者标题中的常见写法；来源与样例见 tools/fixtures/online_school_swimsuit.json。
+# Common ways authors title the same concept; see tools/fixtures/online_school_swimsuit.json for sources and examples.
 QUERY_NAMES = ("school swimsuit", "sukumizu", "スク水")
 
 
@@ -78,7 +78,7 @@ def _read_disk_cache(url: str, allow_stale: bool = False):
         if stale and not allow_stale:
             return None
         data = path.read_bytes()
-        # 本进程写出的固定是 JPEG；异常中断或外部损坏的文件不能继续返回。
+        # This process always writes JPEG, and files interrupted or corrupted externally must not be returned.
         if not (2 <= len(data) <= 4 * 1024 * 1024) or not data.startswith(b"\xff\xd8"):
             path.unlink(missing_ok=True)
             return None
@@ -156,7 +156,7 @@ def _is_allowed_cover_host(hostname: str | None) -> bool:
 
 
 def thumbnail(url):
-    """使用图床的尺寸变换，保留原始图片标识；兼容常见 CDN 跳转与无变换段 URL。"""
+    """Applies image-host size transforms while preserving the original image identifier and supporting common CDN redirects and URLs without a transform segment."""
     value = str(url or "")
     try:
         parsed = urlsplit(value)
@@ -171,12 +171,11 @@ def thumbnail(url):
         transformed = False
         for i, part in enumerate(parts):
             if part == "original=true" or re.search(r"(?:^|,)width=\d+", part):
-                # Civitai 前端默认使用 width=450，Cloudflare 边缘缓存命中率高，
-                # 避免冷门尺寸参数（如 width=320,quality=75）反复触发源站回源重编码。
+                # Civitai frontend defaults to width=450 for high Cloudflare edge cache hits and avoids cold size params like width=320,quality=75 that trigger origin re-encoding.
                 parts[i] = "width=450"
                 transformed = True
                 break
-        # 部分 Civitai URL 缺少变换段（/bucket/uuid/file.png），补上标准缩略图段避免下回几 MB 原图。
+        # Some Civitai URLs lack the transform segment such as /bucket/uuid/file.png, so add the standard thumbnail segment to avoid downloading several-MB originals next time.
         if not transformed and len(parts) == 4 and parts[1] and parts[2] and parts[3]:
             parts.insert(3, "width=450")
     return urlunsplit((parsed.scheme, parsed.netloc, "/".join(parts), parsed.query, ""))
@@ -194,7 +193,7 @@ _recommendation_locks = {(host, kind): threading.Lock()
 
 
 def recommendations(host, kind, load):
-    # 同源同类首屏合并缓存填充，不阻塞其它站点或类别。
+    # Merges same-origin same-category first-page cache fills so they do not block other sites or categories.
     with _recommendation_locks[host, kind]:
         return _load_recommendations(host, kind, load)
 
@@ -260,7 +259,7 @@ def prefetch(items, make_opener):
 
 
 def _opener_proxies(opener) -> dict[str, str] | None:
-    """从标准 OpenerDirector 提取代理配置；自定义测试替身返回 None 以走原回调。"""
+    """Extract proxy configuration from a standard OpenerDirector, returning None for custom test doubles so the original callback is used."""
     if not isinstance(opener, urllib.request.OpenerDirector):
         return None
     proxies: dict[str, str] = {}
@@ -336,7 +335,7 @@ def _fetch_cover_bytes(url: str, make_opener) -> tuple[bytes, str]:
 
 
 def cover(url, make_opener, retry=False):
-    """图床经电脑代理访问，并对内存、磁盘和同 URL 并发请求做合并。"""
+    """Access the image host through the PC proxy, coalescing concurrent requests for the same URL and bounding memory and disk use."""
     url = thumbnail(url)
     if not url:
         raise ValueError("封面地址无效")
@@ -373,7 +372,7 @@ def cover(url, make_opener, retry=False):
     data = mime = None
     if not _cover_slots.acquire(timeout=12):
         error = RuntimeError("封面请求较多，请稍后重试")
-        # 槽位拥挤属于本地瞬时排队超时，不要写入失败缓存导致后续重试被误杀。
+        # Slot congestion is a transient local queue timeout and must not be written to the failure cache, which would wrongly kill later retries.
         flight.finish(error=error)
         with _cover_lock:
             _cover_flights.pop(url, None)
@@ -384,7 +383,7 @@ def cover(url, make_opener, retry=False):
                 data, mime = _fetch_cover_bytes(url, make_opener)
                 if not mime.startswith("image/") or not data or len(data) > 4 * 1024 * 1024:
                     raise ValueError("封面未返回可用图片")
-                # 不把损坏文件或手机不支持的上游编码永久缓存；统一小尺寸JPEG。
+                # Do not permanently cache corrupt files or upstream encodings unsupported by the phone; normalize to small JPEG.
                 with Image.open(io.BytesIO(data)) as image:
                     if image.width * image.height > 16_000_000:
                         raise ValueError("封面尺寸过大")
@@ -399,7 +398,7 @@ def cover(url, make_opener, retry=False):
                     raise
                 time.sleep(0.4 * (attempt + 1))
     except Exception as exc:
-        # 网络暂时失败时继续返回以前成功过的缩略图，避免界面忽然全空。
+        # Keep returning the last successfully generated thumbnail during a temporary network failure so the UI does not suddenly go blank.
         if stale:
             data, mime = stale
             _remember(url, data, mime)
@@ -458,7 +457,7 @@ def file_size(file):
 
 
 def paid_version(version):
-    """仅用源站结构字段判断，不按名称、简介或文件大小猜测。"""
+    """Classify using only source-site structural fields, never guessing from names, descriptions or file sizes."""
     access = version.get("paidAccess")
     if not access:
         return False
@@ -475,7 +474,7 @@ def paid_version(version):
 
 
 def without_paid(items):
-    """移除付费版本，保留混合资源中的免费版本及原翻页游标。"""
+    """Removes paid versions while keeping free versions in mixed resources and the original pagination cursor."""
     result = []
     for item in items:
         versions = [v for v in item.get("versions", []) if not v.get("paid")]
@@ -543,7 +542,7 @@ def next_cursor(payload, host):
 
 def search(query, kind, base, cursor, host, get_json, family, expand=True):
     query = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", query)).strip()
-    # 游标必须配合发起该搜索的实际关键词使用，包括多名称展开的子游标。
+    # Cursors must be used with the exact keywords that started the search, including child cursors from multi-name expansion.
     alternate = re.sub(r"[_-]+", " ", query).strip()
     def fallback(page):
         items, more = search(alternate, kind, base, page, host, get_json, family, expand=expand)

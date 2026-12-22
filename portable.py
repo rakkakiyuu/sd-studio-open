@@ -1,4 +1,4 @@
-"""便携整合版入口：路径随解压目录计算，首次运行只创建新的用户数据。"""
+"""Portable integrated entry point that computes paths from the extraction directory and creates only new user data on first run."""
 from __future__ import annotations
 import argparse
 from datetime import datetime

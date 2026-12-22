@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SD Studio</title>
-<!-- 桌面独立窗口只保留单一 256×256 PNG 图标（与 pair.html 一致），勿加 manifest.webmanifest 或 16×16 .ico，否则 Edge 会套灰框缩略图导致任务栏发糊 -->
+<!-- The standalone desktop window keeps only a single 256x256 PNG icon matching pair.html; do not add manifest.webmanifest or a 16x16 .ico because Edge then adds a gray thumbnail frame and blurs the taskbar icon. -->
 <link rel="icon" type="image/png" sizes="256x256" href="/static/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <meta name="theme-color" content="#ffffff">
@@ -12,17 +12,14 @@
 <script src="/static/ui-language.js"></script>
 <script src="/static/ui-theme.js"></script>
 <script>
-/* 手机版布局靠这个 class 生效：只看「是不是手机」，不看宽度 ——
-   键盘弹出、双指缩放、旋转都会改宽度，只有 UA 不会（之前用宽度判断，手机上会莫名变回去）。
-   放在 stylesheet 前面，免得先闪一下桌面版。 */
+/* Identify phones before CSS loads. Keyboard and zoom changes must not switch layouts. */
 (function () {
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
     document.documentElement.classList.add("mobile");
     document.documentElement.setAttribute("data-tab", "models");
   }
 })();
-/* 手机上出了 JS 错误，把错误送回电脑 —— 配对页上能直接看到，不用连电脑调试。
-   每页最多报 6 条，免得刷屏。 */
+/* Report mobile JS errors to the paired desktop. */
 (function () {
   if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return;
   var sent = 0;
@@ -36,7 +33,7 @@
           message: String(message || ""), source: String(source || ""), stack: String(stack || "")
         })
       }).catch(function () {});
-    } catch (error) { /* 上报失败不影响使用 */ }
+    } catch (error) { /* Reporting is optional. */ }
   }
   window.addEventListener("error", function (event) {
     report(event.message, (event.filename || "") + ":" + (event.lineno || 0),
@@ -260,7 +257,7 @@
     </div>
 
   </section>
-  <!-- ================= 左：参数 ================= -->
+  <!-- Left: parameters. -->
   <aside class="panel settings-panel">
     <section id="checkpointSection" data-studio-group="model">
       <h3>底模 <span class="en">Checkpoint</span></h3>
@@ -367,8 +364,7 @@
       </details>
     </section>
 
-    <!-- 参考图 / ControlNet：一组槽位（最多 3 个）。出图时整组塞进同一个 ControlNet 块，
-         所以景深和姿势能同时控制。槽位的 DOM 由 app.js 的 renderControlNet() 现搭。 -->
+    <!-- Reference image and ControlNet use up to 3 slots whose whole set goes into one ControlNet block at generation so depth and pose can control together, with slot DOM built on demand by app.js renderControlNet(). -->
     <section id="generationReference">
       <h3>参考图</h3>
       <div class="generation-reference-preview">
@@ -417,7 +413,7 @@
     </section>
   </aside>
 
-  <!-- ================= 中：出图 ================= -->
+  <!-- Middle: image generation -->
   <section class="center">
     <section class="generation-history" id="generationHistory" aria-label="出图历史">
       <div id="generationFailure" class="generation-failure" hidden>
@@ -456,7 +452,7 @@
     <div class="jobs" id="jobs"></div>
   </section>
 
-  <!-- ================= 姿势编辑器（手机端单独一页） ================= -->
+  <!-- Pose editor (separate mobile page). -->
   <section class="pose-panel" id="posePanel">
     <div class="pose-head">
       <h3>姿势 <span class="en">OpenPose</span></h3>
@@ -523,9 +519,7 @@
     </div>
   </section>
 
-  <!-- ================= 局部重绘 inpaint（桌面端全屏浮层） =================
-       和 姿势/図生図 同一套做法：顶栏按钮打开，Esc 或「关闭」退出。
-       涂过的地方才会变，没涂的像素原样贴回（A1111 的 Only masked）。 -->
+  <!-- Desktop inpaint uses a full-screen overlay opened from the top bar and closed by Esc or Close, changing only painted areas via A1111 Only masked. -->
   <section class="rp-panel" id="rpPanel">
     <div class="rp-head">
       <h3>局部重绘 <span class="en">inpaint</span></h3>
@@ -658,7 +652,7 @@
     </div>
   </section>
 
-  <!-- ================= 右：图库 ================= -->
+  <!-- Right side: gallery. -->
   <aside class="panel gallery-panel">
     <button class="gallery-toggle" id="btnGalleryToggle" title="展开 / 收起图库">
       <span class="when-open">◂ 收起历史图库</span>
@@ -695,7 +689,7 @@
   </aside>
 </main>
 
-<!-- ================= 底：提示词 ================= -->
+<!-- Bottom: prompt. -->
 <footer class="promptbar">
   <div class="prompt-col">
     <label>提示词 <span class="en">Prompt</span>
@@ -712,7 +706,7 @@
   </div>
 </footer>
 
-<!-- ================= 大图弹窗 ================= -->
+<!-- Large image modal. -->
 <div class="modal gallery-group-modal" id="galleryGroupModal" hidden role="dialog" aria-modal="true" aria-labelledby="galleryGroupTitle">
   <div class="modal-bg" data-group-close></div>
   <div class="gallery-group-body">
@@ -778,7 +772,7 @@
   <small class="hint" id="hiresError" role="alert" hidden></small>
 </dialog>
 
-<!-- ================= 提示词库 ================= -->
+<!-- Prompt library -->
 <div class="modal" id="loraModal" hidden>
   <div class="modal-bg" data-close></div>
   <div class="lora-body">
@@ -797,8 +791,7 @@
       <button class="accent small" id="btnLoraApply">确认使用</button>
       <button class="ghost small" data-close>关闭</button>
     </div>
-    <!-- 分类筛选：收藏，以及后端按 safetensors 键名判断的训练层。
-         训练层和「底模代次」无关 —— 那是适用哪代底模，这是权重里实际有哪些层。 -->
+    <!-- Category filter: favorites and training layers determined by the backend from safetensors key names; training layers are independent of base model generation, which concerns applicable base model versus actual weight layers. -->
     <details class="lora-filter-details" id="loraFilterDetails"><summary>筛选</summary>
     <div class="lora-filters" id="loraFilters">
       <span class="hint">分类</span>
@@ -936,7 +929,7 @@
   </div>
 </div>
 
-<!-- ================= LoRA 封面（自己挑一张图） ================= -->
+<!-- LoRA cover image selection. -->
 <div class="modal" id="coverModal" hidden>
   <div class="modal-bg" data-cover-close></div>
   <div class="lora-body cover-body">
@@ -953,7 +946,7 @@
   </div>
 </div>
 
-<!-- ================= LoRA 固定词与作者分块 ================= -->
+<!-- LoRA fixed words and author blocks. -->
 <div class="modal" id="trigModal" hidden>
   <div class="modal-bg" data-trig-close></div>
   <div class="dir-body">
@@ -984,7 +977,7 @@
   </div>
 </div>
 
-<!-- ================= 删除已安装的 LoRA（要二次确认） ================= -->
+<!-- Delete installed LoRA with confirmation. -->
 <div class="modal" id="delModelModal" hidden>
   <div class="modal-bg" data-model-delete-close></div>
   <section class="dir-body" role="dialog" aria-modal="true" aria-labelledby="delModelTitle">
@@ -1067,7 +1060,6 @@
       <div class="lib-head">
         <h3 id="libTitle">提示词库</h3>
         <span class="hint" id="libCount"></span>
-        <span class="hint" id="libJpHint"></span>
         <span class="spacer"></span>
         <button class="ghost small" data-close>关闭</button>
       </div>
@@ -1100,7 +1092,7 @@
   </div>
 </div>
 
-<!-- ================= 用保存的姿势当参考图（手机端也能用） ================= -->
+<!-- Use a saved pose as a reference image, also on mobile. -->
 <div class="modal" id="posePickModal" hidden>
   <div class="modal-bg"></div>
   <div class="pose-pick-body">
@@ -1158,10 +1150,7 @@
 <script src="/static/studio.js"></script>
 <script src="/static/mobile_keyboard.js"></script>
 <script>
-/* 手机端自报页面尺寸。
-   排版出问题时，「布局宽度」这一个数字就能分开两类原因：
-   980 左右 = WebView 用了宽视口（要改壳的设置）；等于屏幕宽 = 纯 CSS 问题。
-   只在 Android 上报，免得电脑浏览器把这份数据冲掉。 */
+/* Report the Android viewport to distinguish WebView scaling from CSS issues. */
 (function () {
   if (!/Android/i.test(navigator.userAgent)) return;
   try {
@@ -1179,14 +1168,11 @@
         ua: navigator.userAgent
       })
     }).catch(function () {});
-  } catch (error) { /* 上报失败不影响使用 */ }
+  } catch (error) { /* Reporting is optional. */ }
 })();
 </script>
 <script>
-/* 手机版不用顶栏那排按钮（启动后端 / 导入历史 / 退出 / 手机配对）。
-   这里用**内联样式**再压一遍：样式表万一是缓存里的旧版（旧版「更多」页会把它们显示出来），
-   内联样式优先级最高，照样压得住 —— 之前就吃过「HTML 是新的、CSS 是旧的」这个亏。
-   电脑端不执行这段，顶栏照旧。 */
+/* Hide desktop controls on mobile even with cached styles. */
 (function () {
   if (!document.documentElement.classList.contains("mobile")) return;
   var hide = function () {

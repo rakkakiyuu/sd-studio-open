@@ -1,20 +1,4 @@
-"""客户端自更新：检查新版本 → 下载 → 校验 → 备份 → 覆盖 → 可回滚。
-
-为什么要有它：分发给别人之后，改一次代码就让人重新解压一次，等于没人会升级。
-
-几条硬规定（都是为了「升级失败也不会把客户端搞坏」）：
-
-  * **只信 manifest 里的 sha256**：校验不过就一个字节都不写。
-  * **覆盖前先整包备份**当前的客户端（不含 data\\）到 data\\backup\\，
-    中途出错自动回滚；成功也留着 —— 多占几十 MB，换一次后悔的机会。
-  * **不自动装**：检查更新可以随时做，安装必须由人在界面上点（POST /api/update/apply）。
-  * **不碰 data\\**：图库、配对证书、设置、日志原样保留。
-  * **装完要重启**：Python 已经把旧模块读进内存了，不重启等于没更新。
-    重启交给启动器（launcher.py 发现代码比进程新就会自己重启）。
-
-manifest 的来源可以是本地路径（局域网共享、U 盘、同一个盘里的 dist\\release），
-也可以是 http(s) 地址。格式见 tools\\build_release.py。
-"""
+"""Handles client self-update by checking, downloading, verifying against the manifest sha256 before writing anything, backing up the whole client excluding data for automatic rollback, installing only on explicit user action, preserving data, and restarting through the launcher, with manifests from local paths or http(s) URLs."""
 
 from __future__ import annotations
 
@@ -35,21 +19,21 @@ import client_version
 import release_files
 
 MANIFEST_NAME = "manifest.json"
-CHECK_TTL = 300.0            # 同一个来源 5 分钟内不重复请求
+CHECK_TTL = 300.0            # Do not repeat requests from the same source within 5 minutes.
 MAX_MANIFEST_BYTES = 1024 * 1024
-LEGACY_PRODUCT = "sd-studio"  # 1.7.51 那会儿清单里还没有 product，按本产品认
+LEGACY_PRODUCT = "sd-studio"  # Version 1.7.51 manifests lacked product, so identify by this product.
 LEGACY_CHANNEL = "stable"
 _check_cache: dict = {}
 
 
 class UpdateError(Exception):
-    """带中文说明的错误，可以直接显示给用户。"""
+    """Raise an error with a Chinese message that can be shown directly to users."""
 
 
-# ---------------------------------------------------------------- 版本号比较
+# Version comparison.
 
 def parse_version(text) -> tuple:
-    """把 '1.2.3' 拆成 (1, 2, 3)。解析不了的部分当 0，不抛异常。"""
+    """Split a version like 1.2.3 into (1, 2, 3), treating unparseable parts as 0 without raising."""
     parts = []
     for chunk in str(text or "").strip().lstrip("vV").split("."):
         digits = "".join(ch for ch in chunk if ch.isdigit())
@@ -63,14 +47,14 @@ def is_newer(remote, local) -> bool:
     return parse_version(remote) > parse_version(local)
 
 
-# ---------------------------------------------------------------- 清单身份校验
+# Manifest identity verification
 
 def _client_product() -> str:
     return str(getattr(client_version, "PRODUCT_ID", "") or LEGACY_PRODUCT)
 
 
 def _client_api() -> int:
-    """本机客户端支持的接口版本；清单里的 api 高过它就不兼容。"""
+    """Report the API version supported by this client, remaining incompatible when the manifest api version exceeds it."""
     try:
         return int(getattr(client_version, "API_VERSION", 1) or 1)
     except (TypeError, ValueError):
@@ -78,15 +62,12 @@ def _client_api() -> int:
 
 
 def local_public_version(current: str = "") -> str:
-    """本机对外展示的公开版本；没定义时退回内部号。"""
+    """Returns the public version shown externally and falls back to the internal number when undefined."""
     return str(getattr(client_version, "PUBLIC_VERSION", "") or current or "")
 
 
 def manifest_meta(manifest: dict) -> dict:
-    """把新旧两代清单归一化。缺字段的按 1.7.51 旧格式处理。
-
-    注意：version 永远是内部号，public_version 只用于展示，两者不互相覆盖。
-    """
+    """Normalize old and new manifest generations, treating missing fields as the 1.7.51 format, and keep version internal while public_version is display-only without overwriting each other."""
     data = manifest if isinstance(manifest, dict) else {}
     version = str(data.get("version") or "").strip()
     build = str(data.get("build_version") or "").strip()
@@ -104,11 +85,7 @@ def manifest_meta(manifest: dict) -> dict:
 
 
 def validate_manifest(manifest: dict) -> dict:
-    """校验清单身份，返回归一化字段；不通过就抛 UpdateError。
-
-    拒绝：别的产品、错误的 kind、build_version 和 version 冲突、接口不兼容。
-    缺 product / channel / public_version / build_version 的旧清单照常放行。
-    """
+    """Validate manifest identity and return normalized fields or raise UpdateError for wrong product, kind, conflicting build_version and version, or incompatible API while allowing legacy manifests missing optional fields."""
     if not isinstance(manifest, dict):
         raise UpdateError("manifest 不是 JSON 对象")
     meta = manifest_meta(manifest)
@@ -146,7 +123,7 @@ def validate_manifest(manifest: dict) -> dict:
     return meta
 
 
-# ---------------------------------------------------------------- 取 manifest
+# Fetch manifest.
 
 def is_url(source: str) -> bool:
     return str(source or "").strip().lower().startswith(("http://", "https://"))
@@ -180,7 +157,7 @@ def _manifest_url(source: str) -> str:
 
 
 def fetch_manifest(source: str, timeout: float = 20.0) -> tuple:
-    """读 manifest。返回 (manifest, 基准地址) —— 基准用于拼 zip 的相对路径。"""
+    """Read the manifest and return it with the base address used to resolve relative zip paths."""
     text = str(source or "").strip()
     if not text:
         raise UpdateError("没有填更新地址")
@@ -220,7 +197,7 @@ def fetch_manifest(source: str, timeout: float = 20.0) -> tuple:
 
 
 def resolve_file(base: str, name: str):
-    """把 manifest 里的文件名拼成可取的位置（相对地址就地拼，绝对地址原样用）。"""
+    """Resolves manifest filenames relative to the manifest location while using absolute URLs as-is."""
     name = str(name or "")
     if is_url(name):
         return name
@@ -229,14 +206,10 @@ def resolve_file(base: str, name: str):
     return str(Path(base) / name)
 
 
-# ---------------------------------------------------------------- 检查
+# Checks.
 
 def check(source: str, current: str, force: bool = False) -> dict:
-    """看看有没有新版本。source 为空就返回「没配置」。
-
-    升级比较只认内部 version：公开号 1.0.0-beta.1 看着比 1.8.90 小，
-    但它是新包，不能被当成降级。
-    """
+    """Check for a new version, returning not configured when source is empty, and compare upgrades only by internal version so higher public labels like 1.0.0-beta.1 are not treated as downgrades."""
     current_public = local_public_version(current)
     if not str(source or "").strip():
         return {"configured": False, "available": False, "current": current,
@@ -276,7 +249,7 @@ def invalidate_cache() -> None:
     _check_cache.clear()
 
 
-# ---------------------------------------------------------------- 安装
+# Installation.
 
 def _sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
@@ -287,7 +260,7 @@ def _sha256_of(path: Path) -> str:
 
 
 def _download(target_url: str, dest: Path, timeout: float = 120.0) -> None:
-    """下到本地文件。http 用流式，本地路径直接复制。"""
+    """Download to a local file using streaming HTTP or direct copy for local paths."""
     if is_url(target_url):
         request = urllib.request.Request(target_url, headers={"User-Agent": "sd-studio-updater"})
         try:
@@ -315,7 +288,7 @@ def _require_zip_header(prefix: bytes) -> None:
 
 
 def backup_current(client_dir, backup_dir, version: str, keep: int = 3) -> Path:
-    """把当前客户端整包备份（不含 data\\），返回备份文件路径。"""
+    """Back up the whole current client excluding data and return the backup file path."""
     client_dir = Path(client_dir)
     backup_dir = Path(backup_dir)
     backup_dir.mkdir(parents=True, exist_ok=True)
@@ -326,7 +299,7 @@ def backup_current(client_dir, backup_dir, version: str, keep: int = 3) -> Path:
         for rel in release_files.included_files(client_dir):
             bundle.write(client_dir / rel, rel.as_posix())
     tmp.replace(target)
-    # 只留最近几份，别让备份把磁盘吃满
+    # Keep only the most recent backups so they do not fill the disk.
     old = sorted(backup_dir.glob("client-*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
     for stale in old[max(1, keep):]:
         try:
@@ -337,7 +310,7 @@ def backup_current(client_dir, backup_dir, version: str, keep: int = 3) -> Path:
 
 
 def _safe_members(bundle: zipfile.ZipFile) -> list:
-    """只接受「正常相对路径」的条目：绝对路径、..、data\\ 一律跳过。"""
+    """Accepts only normal relative paths and skips absolute paths, parent traversal, and data directories."""
     out = []
     for info in bundle.infolist():
         if info.is_dir():
@@ -348,17 +321,14 @@ def _safe_members(bundle: zipfile.ZipFile) -> list:
         parts = [part for part in name.split("/") if part not in ("", ".")]
         if any(part == ".." for part in parts):
             continue
-        if parts and parts[0] == "data":       # 用户的图库和证书，绝不覆盖
+        if parts and parts[0] == "data":       # Never overwrite the user gallery and certificates.
             continue
         out.append((info, Path(*parts)))
     return out
 
 
 def install(source: str, manifest: dict, client_dir, data_dir) -> dict:
-    """按 manifest 装新版本。返回装了什么、备份在哪。出错会回滚。
-
-    装之前先拦住降级：清单内部号低于本机版本就一个字节都不写。
-    """
+    """Install a new version from the manifest, returning what was installed and where the backup is, rolling back on error, and blocking downgrades before writing any bytes when the manifest version is lower."""
     client_dir = Path(client_dir)
     data_dir = Path(data_dir)
     meta = validate_manifest(manifest)
@@ -374,8 +344,7 @@ def install(source: str, manifest: dict, client_dir, data_dir) -> dict:
     _manifest, base = fetch_manifest(source)
     target = resolve_file(base, name)
 
-    # 临时文件放在客户端目录旁边 —— 同一个盘，最后改名是原子的；
-    # 放系统临时目录的话，跨盘移动可能中途失败。
+    # Place temporary files next to the client directory on the same drive so the final rename is atomic; a system temp directory could fail mid-move across drives.
     package_name = urllib.parse.unquote(urllib.parse.urlsplit(name).path).replace('\\','/').rsplit('/',1)[-1]
     if not package_name or package_name in ['.','..']:
         raise UpdateError('更新包文件名无效')
@@ -412,7 +381,7 @@ def install(source: str, manifest: dict, client_dir, data_dir) -> dict:
                     with bundle.open(info) as src, dest.open("wb") as out:
                         shutil.copyfileobj(src, out, 1 << 20)
             except (OSError, zipfile.BadZipFile) as exc:
-                # 覆盖到一半失败 —— 把刚才那份备份解回去
+                # If overwrite fails midway, restore the backup just made.
                 restore(backup, client_dir)
                 raise UpdateError(f"覆盖失败，已经回滚：{exc}") from exc
     finally:
@@ -423,7 +392,7 @@ def install(source: str, manifest: dict, client_dir, data_dir) -> dict:
 
 
 def restore(backup_path, client_dir) -> int:
-    """把备份解回客户端目录（回滚用）。返回恢复了几个文件。"""
+    """Restore a backup into the client directory for rollback and return the number of restored files."""
     client_dir = Path(client_dir)
     count = 0
     with zipfile.ZipFile(Path(backup_path)) as bundle:
@@ -437,7 +406,7 @@ def restore(backup_path, client_dir) -> int:
 
 
 def _local_version(client_dir) -> str:
-    """读当前版本的版本号（不 import，免得更新模块被自己正在替换的代码影响）。"""
+    """Read the current version number without importing so the updater is not affected by code it is replacing."""
     try:
         text = (Path(client_dir) / "client_version.py").read_text(encoding="utf-8")
     except OSError:

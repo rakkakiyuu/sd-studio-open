@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLSocketFactory;
 
-/** 本地页面的 API 网关：本地图永不走网络，电脑请求保留双向证书认证。 */
+/* API gateway for local pages: local images never use the network, while computer requests keep mutual certificate authentication. */
 final class OfflineClient {
     static final String HOST = "appassets.androidplatform.net";
     static final String HOME = "https://" + HOST + "/index.html";
@@ -79,14 +79,14 @@ final class OfflineClient {
     OfflineClient(Context context, Store store, SSLSocketFactory factory, Listener listener) {
         this.context = context; this.store = store; this.factory = factory; this.listener = listener;
         gallery = new LocalGallery(context, store.localScope());
-        // 旧版本手机缓存中仅移除电脑下载凭据，保留待同步编辑。
+        // Legacy mobile cache migration removes only PC download credentials while keeping pending synced edits.
         try {
             JSONObject saved = gallery.cached("/api/settings");
             if (saved != null && (saved.has("civitai_token") || saved.has("network_proxy"))) {
                 gallery.cache("/api/settings", saved);
             }
         } catch (Exception ignored) {
-            // 损坏的缓存由下一次同步替换。
+            // A corrupted cache is replaced by the next sync.
         }
         String cachedPolicy = gallery.cachedText(GALLERY_CACHE_POLICY);
         galleryCachePolicy = cachedPolicy == null ? "0" : cachedPolicy;
@@ -178,7 +178,7 @@ final class OfflineClient {
         if (stopped || !paired()) return;
         try {
             JSONObject status = remoteJson("GET","/api/status",null);
-            // 本地页面不会因电脑重启而刷新，草稿不依赖电脑进程。
+            // The local page does not refresh when the desktop restarts; drafts do not depend on the desktop process.
             JSONObject server = status.optJSONObject("server");
             if (server != null) {
                 lastBoot=server.optString("boot","");
@@ -254,7 +254,7 @@ final class OfflineClient {
                     try {
                         if (syncImage(row, revision)) notifyState();
                     } catch (Exception e) {
-                        // 单张原图暂不可用时继续同步后续图片，下次补这一张。
+                        // Continue syncing later images when one original is temporarily unavailable and retry it next time.
                         incomplete=e;
                     }
                 }
@@ -299,7 +299,7 @@ final class OfflineClient {
 
     private void prioritizeImage(int id) {
         int revision=galleryCacheRevision;
-        // 当前电脑会话的历史可能早于手机更新/启用缓存时的基线，仍需按ID补齐。
+        // The current computer session history may predate the mobile cache update or enable baseline, so still backfill by ID.
         if (!galleryCacheEnabled() || stopped || paused() || imagesInFlight.contains(id)
                 || id==recentFailedId && android.os.SystemClock.elapsedRealtime()<recentRetryAt
                 || !recentImagePending.compareAndSet(false,true)) return;
@@ -307,7 +307,7 @@ final class OfflineClient {
             recentImages.execute(() -> {
                 try {
                     if (revision!=galleryCacheRevision || stopped || paused() || gallery.original(id)!=null) return;
-                    // 按图片 ID 直接取清单，历史同步仍可在另一个线程继续。
+                    // Fetch the manifest directly by image ID while history sync continues on another thread.
                     JSONObject manifest=remoteJson("GET","/api/mobile/gallery?after="+(id-1)+"&ceiling="+id+"&limit=1",null);
                     JSONObject row=manifest.getJSONArray("items").optJSONObject(0);
                     if (row==null || row.optInt("id")!=id) throw new IllegalStateException(UiText.t("新图暂不可用", "新しい画像がまだ利用できません", "New image is not available yet"));
@@ -460,7 +460,7 @@ final class OfflineClient {
                 if (path.equals("/api/controlnet")) return remoteOrCached(path,target,"{\"ok\":true,\"available\":false}");
                 if (path.equals("/api/library/custom")) return Result.json(customLibrary.read(paired() && connected));
                 if (path.equals("/api/poses")) return remoteOrCached(path,target,"{\"poses\":[]}");
-                // 出图历史只从已连接电脑读取；离线图库和草稿独立保留。
+                // Generation history is read only from a connected PC, while offline gallery and drafts are kept separately.
                 if (path.equals("/api/jobs")) {
                     if (paired() && connected) {
                         try {
@@ -553,7 +553,7 @@ final class OfflineClient {
                 if (path.equals("/api/models/negative")) gallery.cache("/api/settings",result.getJSONObject("settings"));
                 if (path.matches("/api/gallery/[0-9]+/delete")) gallery.remove(Integer.parseInt(path.split("/")[3]));
                 if (path.equals("/api/gallery/batch") && "delete".equals(input.optString("action"))) {
-                    // 只移除电脑确认删除或已不存在的图片；失败和未处理项必须留给用户重试。
+                    // Remove only images the computer confirms as deleted or missing; failed and unprocessed items must remain for the user to retry.
                     removeConfirmedGalleryImages(result);
                 }
                 if(!galleryOperationActive())sync();
@@ -732,7 +732,7 @@ final class OfflineClient {
     }
 
     Result binary(String target, String path) throws Exception {
-        // 重试参数不分裂永久缓存；同一封面只允许一个写入者。
+        // Retry parameters do not split the persistent cache, and only one writer is allowed per cover.
         boolean forced=false;
         if (path.equals("/api/online/cover")) {
             String image=Uri.parse(target).getQueryParameter("url");
@@ -840,7 +840,7 @@ final class OfflineClient {
             String mime=path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".json")?"application/json":path.endsWith(".png")?"image/png":"text/html";
             return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),LocalAssets.open(context,asset));
         } catch (Exception error) {
-            android.util.Log.e("SDLocalPage","加载失败："+uri,error);
+            android.util.Log.e("SDLocalPage","Page load failed: "+uri,error);
             try {return Result.error(UiText.t("本地资源无法读取（壳 "+MainActivity.SHELL_VERSION+"）：", "ローカルリソースを読み込めません（Shell "+MainActivity.SHELL_VERSION+"）：", "Could not read local asset (shell "+MainActivity.SHELL_VERSION+"): ")+uri.getPath(),404).web();} catch (Exception ignored) {return null;}
         }
     }
@@ -894,6 +894,6 @@ final class OfflineClient {
         stopped=true; heartbeats.shutdownNow(); recentImages.shutdownNow();
         requests.shutdownNow(); catalog.shutdownNow(); galleryRequests.shutdownNow(); onlineCovers.shutdownNow(); worker.shutdownNow();
         synchronized(connections) {for(HttpURLConnection conn:connections) conn.disconnect(); connections.clear();}
-        // 尚有 WebView 文件流时不能提前关闭共享 SQLite；由系统随 Activity 回收。
+        // Do not close the shared SQLite early while WebView file streams remain; let the system reclaim it with the Activity.
     }
 }

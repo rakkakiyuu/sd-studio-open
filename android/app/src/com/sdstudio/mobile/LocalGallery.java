@@ -17,7 +17,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 手机私有图库。电脑 CA 标识作为命名空间，换 IP 不丢图、换电脑不串图。 */
+/* Phone private gallery keyed by computer CA identity so IP changes keep images and different computers do not mix. */
 final class LocalGallery extends SQLiteOpenHelper {
     final String scope;
     final File root;
@@ -115,7 +115,7 @@ final class LocalGallery extends SQLiteOpenHelper {
         String page = " LIMIT " + limit + " OFFSET " + offset;
         String sql = "SELECT json FROM images WHERE " + where + " ORDER BY id DESC" + page;
         if (grouped) {
-            // 只对组分页。与桌面一致，任意成员命中时返回整组；一个游标避免逐组查库。
+            // Paginate by group only; matching the desktop behavior returns the whole group when any member matches, with one cursor to avoid querying the database per group.
             sql = "WITH page AS (SELECT " + key + " AS k, MAX(id) AS newest FROM images WHERE "
                     + where + " GROUP BY k ORDER BY newest DESC" + page + ") "
                     + "SELECT json, page.k FROM images JOIN page ON (" + key + ")=page.k "

@@ -107,7 +107,7 @@ async function api(path, body) {
         body: JSON.stringify(body || {}) };
   const res = await fetch(path, options);
   let data = {};
-  try { data = await res.json(); } catch (e) { /* 非 JSON 就按空处理 */ }
+  try { data = await res.json(); } catch (e) { /* Ignore non-JSON responses */ }
   if (!res.ok || data.ok === false) throw new Error(data.error || (path + " 出错：" + res.status));
   return data;
 }
@@ -159,8 +159,7 @@ function render() {
   const isBenchmark = (ip) => /^198\.(18|19)\./.test(String(ip || ""));
   const isPrivate = (ip) =>
     /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
-  // 老进程可能还没有 addresses_lan / addresses_benchmark 字段：就地按同样规则分，
-  // 这样只换前端文件也不会把 198.18/15 当成可连接地址。
+  // Older clients need local filtering of benchmark addresses.
   const allAddresses = state.addresses || [];
   const benchmark = state.addresses_benchmark ||
     allAddresses.filter((ip) => isBenchmark(ip));
@@ -180,7 +179,7 @@ function render() {
     addressNote = "198.18/15 是基准测试保留段（Clash/Meta TUN 常用），手机连不到；配对链接和探测只使用上面的物理局域网地址。";
   }
   $("addressNote").textContent = addressNote;
-  // 只拿物理 LAN 拼配对链接；没有 LAN 时退回 127.0.0.1，绝不把 198.18/15 混进可连接目标。
+  // Use physical LAN addresses or loopback and exclude benchmark ranges.
   const host = state.recommended || lan[0] || other[0] || "127.0.0.1";
   const fp = (state.ca_fp || "").slice(0, 16);
   $("connectionAddress").textContent = `${host}:${mobile.port || 7871}`;
@@ -286,7 +285,7 @@ async function refresh() {
       box.innerHTML = '<span class="tag">还没有 APK</span>' +
         `<span class="k">${latest.hint || ""}</span>`;
     }
-  } catch (e) { /* 分发接口不可用就不显示，不影响配对 */ }
+  } catch (e) { /* APK distribution is optional during pairing */ }
 }
 
 $("btnRefresh").onclick = async () => {

@@ -1,4 +1,4 @@
-"""持久化任务快照；新任务直接随机抽取，失败重试沿用已保存的种子。"""
+"""Persists task snapshots, drawing a fresh random seed for new tasks and reusing the saved seed on retry."""
 from __future__ import annotations
 
 import json
@@ -38,7 +38,7 @@ def public(job: dict, conn=None) -> dict:
 
 
 def create(job: dict, *, reuse: bool = False) -> None:
-    """先落盘再入队；不扫描历史、不查重、不维护种子排除表。"""
+    """Persist to disk before enqueuing without scanning history, deduplicating, or maintaining seed exclusions."""
     init()
     params = job["params"]
     with gallery.connect() as conn:
@@ -71,7 +71,7 @@ def load(limit: int = 200, *, include_failed: bool = False) -> list[dict]:
     init()
     with gallery.connect() as conn:
         if include_failed:
-            # 失败历史不参与近期任务上限，避免连续成功出图后重启丢失恢复入口。
+            # Failure history does not count toward the recent task limit, so recovery entries are not lost after consecutive successful generations and a restart.
             rows = conn.execute("""
                 SELECT state FROM generation_tasks
                 WHERE json_extract(state, '$.status') = 'failed'
@@ -100,7 +100,7 @@ def snapshot(job_id: str) -> dict | None:
 
 
 def find_request(request_id: str) -> dict | None:
-    """按请求号恢复已落盘的任务，覆盖服务重启及响应丢失后的重传。"""
+    """Restore persisted tasks by request number for retransmissions after service restarts or lost responses."""
     if not request_id:
         return None
     init()

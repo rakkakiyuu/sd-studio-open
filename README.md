@@ -13,14 +13,10 @@
 Windows Setup is unsigned. Download only from the official release page.
 The Android companion is signed. CI artifacts are for maintainers only.
 
-**1.0.3 installation note:** The optional detailer and upscaler groups can fail
-on a fresh install because three weights were incorrectly marked as bundled.
-Leave these groups unchecked if affected. The source fix applies to future builds.
-
-Download [SD-Studio-1.0.3.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.3/SD-Studio-1.0.3.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
+Download [SD-Studio-1.0.4.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.4/SD-Studio-1.0.4.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
 The GitHub-generated source archives do not contain the installer or APK.
 
-Version 1.0.3 improves model selection, grouped gallery browsing and download history. Windows shortcuts now support mixed-language paths. Extract the ZIP before running Setup. For an Android upgrade, install the APK over the existing app to keep pairing and offline data.
+Version 1.0.4 groups 1,550 tags into 12 navigation sections and improves Japanese labels and mobile readability. Existing English prompts and tag ordering are preserved. Setup restores optional detailer and upscaler downloads and uses the reduced LZMA SDK extractor. Extract the ZIP before running Setup. For an Android upgrade, install the APK over the existing app to keep pairing and offline data.
 
 - Windows: run Setup to install or update the existing installation. Setup downloads the portable backend and any models you select. Back up your personal data before upgrading. The installer does not have an Authenticode signature.
 - Android: install the signed companion APK, then pair it with your own Windows host on a trusted network. The phone does not run the diffusion model.
@@ -36,7 +32,7 @@ Choose **Combine** next to a clothing tag in the prompt library, select modifier
 ## Features
 
 - **Unified Studio Client (`client/`)**: Local web-based desktop UI & backend server wrapping ComfyUI portable runtime with isolated ports and automatic path migration.
-- **Multilingual Support**: English, 简体中文, and 日本語 across client UI, installer notices, and documentation.
+- **Multilingual Support**: English, Simplified Chinese, and Japanese across client UI, installer notices, and documentation.
 - **Android Companion (`android/`)**: LAN discovery, pairing, and mobile gallery/viewer shell.
 - **Modular Installer & Uninstaller (`installer/`)**: Resumable SHA-256 verified model/component downloader (`model-catalog.json`) and selective user-data retention during uninstall (`data-modules.json`).
 
@@ -88,7 +84,7 @@ uses .NET Framework C# and [LZMA SDK 26.02](https://github.com/ip7z/7zip/release
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.3-Setup.exe" --zip-out "<output>/SD-Studio-1.0.3.zip"
+python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.4-Setup.exe" --zip-out "<output>/SD-Studio-1.0.4.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition

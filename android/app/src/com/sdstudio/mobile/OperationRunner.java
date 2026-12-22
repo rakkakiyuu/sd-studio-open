@@ -7,7 +7,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Activity 后台操作的统一入口：同名操作去重、限制线程和队列、统一关闭。 */
+/* Unified entry for Activity background work that deduplicates same-name operations, bounds threads and queue, and shuts down uniformly. */
 final class OperationRunner implements AutoCloseable {
     private final Set<String> pending = new HashSet<>();
     private final ThreadPoolExecutor executor;

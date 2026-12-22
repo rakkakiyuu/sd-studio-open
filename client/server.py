@@ -1,9 +1,4 @@
-"""本地 HTTP 服务：给前端提供接口 + 托管静态页面。
-
-只用标准库（http.server.ThreadingHTTPServer）。桌面入口绑 127.0.0.1，不对外网开放；
-给手机用的第二个入口（MOBILE_PORT，见第 14 节设计）要带本机 CA 签发的客户端证书，
-没配对的设备只能访问 /api/pair/claim 这一条路。两个入口共用这一份 Handler。
-"""
+"""Run the local HTTP service with standard-library ThreadingHTTPServer serving the frontend API and static pages, binding desktop access to 127.0.0.1 and requiring a local-CA client certificate on the mobile port so unpaired devices can only reach /api/pair/claim."""
 
 from __future__ import annotations
 
@@ -71,14 +66,11 @@ mimetypes.add_type("application/vnd.android.package-archive", ".apk")
 
 _gallery_deletions = gallery_batch.DeletionJobs(gallery.delete_images)
 
-# 图片这类不会变的文件允许浏览器缓存一天（带 ETag，改了会立刻失效）。
-# 页面和接口仍然是 no-store —— 改完前端刷新就能看到新版，手机端也一样。
+# Immutable files like images may be cached by the browser for one day with an ETag that invalidates immediately on change, while pages and APIs remain no-store so frontend and mobile updates appear after refresh.
 IMAGE_CACHE = "private, max-age=86400"
 ONLINE_IMAGE_CACHE = "private, max-age=604800, immutable"
 
-# 「用户主动退出」的标记：界面上的「退出」写下它，托盘看到就把自己也收掉。
-# 以前退出只退客户端，托盘图标还亮着 —— 再点「打开界面」只有一张「拒绝连接」，
-# 用户根本看不出来客户端已经关了（2026-09-28 要求：退出就得看得出来）。
+# User-initiated exit marker: the UI Exit writes it and the tray exits too; previously exit only closed the client while the tray icon stayed lit and Open UI showed only connection refused, making shutdown invisible (2026-09-28 requirement that exit be visible).
 QUIT_MARKER = LOGS_DIR / "client-quit.marker"
 
 _DIAGNOSTIC_LOGS = (
@@ -100,7 +92,7 @@ _TASKBAR_ICON_HANDLES: list[int] = []
 
 
 def _start_taskbar_icon_guard() -> None:
-    """后台常驻守护：当 Edge/Chrome --app 窗口因页面切换被重置为低清 16px 灰框图标时，自动重新写入高 DPI 清晰 HICON。"""
+    """Background guard that rewrites a sharp high-DPI HICON when an Edge or Chrome app window resets to a low-resolution 16px gray icon after page navigation."""
     global _TASKBAR_GUARD_STARTED
     if os.name != "nt" or _TASKBAR_GUARD_STARTED:
         return
@@ -216,29 +208,24 @@ def _write_quit_marker() -> None:
     try:
         QUIT_MARKER.parent.mkdir(parents=True, exist_ok=True)
         QUIT_MARKER.write_text(datetime.now().isoformat(timespec="seconds"), encoding="utf-8")
-    except OSError as exc:                         # noqa: BLE001 - 写不下来也不该拦住退出
-        print(f"退出标记没写下来（托盘可能不会跟着退）：{exc}")
+    except OSError as exc:                         # Catch-all is intentional because a write failure must not block exit.
+        print(f"Exit marker was not written (tray may not exit with it): {exc}")
 
 _settings_lock = threading.RLock()
 WEB_LANGUAGE_PATH = DATA_DIR / "web-ui-language.txt"
 WEB_LANGUAGES = frozenset({"en", "ja", "zh"})
 _maintenance = GalleryMaintenance(gallery)
 
-# 不给子进程开控制台窗口（这个客户端本身跑在 pythonw 下，弹黑框很难看）
+# Do not open console windows for child processes because the client runs under pythonw and black windows look bad.
 _CREATE_NO_WINDOW = 0x08000000
 
-# 这一份进程的身份与年龄。启动器靠它判断「页面上这一份是不是已经过期了」，
-# 前端靠它判断「后端是不是重启过、我该刷新了」。
+# Identity and age of this process, used by the launcher to detect a stale page instance and by the frontend to detect a backend restart.
 SERVER_BOOT = uuid.uuid4().hex[:12]
 SERVER_STARTED = time.time()
 
 
 def newest_code_mtime() -> float:
-    """本目录里最新的 .py 修改时间。比 SERVER_STARTED 新 = 这份进程跑的是旧代码。
-
-    只算 .py：前端文件和 JSON 每次请求都重新读盘，改了不用重启。
-    launcher.py 不算 —— 它是启动器，改它不需要重启服务。
-    """
+    """Report the newest .py modification time in this directory, where anything newer than SERVER_STARTED means stale code, counting only .py files and excluding launcher.py since frontend files and JSON are reread per request."""
     newest = 0.0
     for path in Path(__file__).resolve().parent.glob("*.py"):
         if path.name == "launcher.py":
@@ -250,7 +237,7 @@ def newest_code_mtime() -> float:
     return newest
 
 
-# ---------------------------------------------------------------- 设置
+# Settings.
 
 def load_settings() -> dict:
     data = settings_store.load(SETTINGS_PATH, DEFAULT_SETTINGS)
@@ -354,7 +341,7 @@ def read_web_language() -> str:
 
 
 def _inject_web_language(html_text: str, language: str | None = None) -> str:
-    """给电脑页面的 html 起点注入已保存语言，不依赖其他属性保持固定顺序。"""
+    """Inject the saved language at a fixed position in the PC page HTML starting point without relying on other attributes."""
     value = read_web_language() if language is None else language
     if value not in WEB_LANGUAGES:
         value = ""
@@ -367,10 +354,10 @@ def _inject_web_language(html_text: str, language: str | None = None) -> str:
     )
 
 
-# ---------------------------------------------------------------- SD 后端在哪
+# Where the SD backend is
 
 def _backend_public(info: dict) -> dict:
-    """给界面看的后端信息。只走本机接口 —— 里面有本机路径，不能让手机端读到。"""
+    """Return backend information to the UI over localhost only because it contains local paths that mobile clients must not read."""
     if not info:
         return {}
     return {"root": info.get("root") or "", "kind": info.get("kind") or "",
@@ -381,7 +368,7 @@ def _backend_public(info: dict) -> dict:
 
 
 def backend_report() -> dict:
-    """当前在用的后端 + 上次扫盘时看到的其它候选。"""
+    """Returns the currently active backend plus other candidates seen at the last disk scan."""
     cache = detect.cached(DETECT_CACHE_PATH)
     current = _backend_public(dict(BACKEND, source=BACKEND_SOURCE, note=BACKEND_NOTE))
     candidates = [dict(item) for item in cache.get("all") or []]
@@ -401,18 +388,18 @@ def backend_report() -> dict:
             "args": list(engine.WEBUI_ARGS)}
 
 
-# ---------------------------------------------------------------- 自更新（后台定时查）
+# Self-update (background periodic check).
 
 _update_lock = threading.Lock()
 _update_state: dict = {"checked_at": 0.0, "configured": False, "available": False,
                        "current": CLIENT_VERSION, "current_public": PUBLIC_VERSION,
                        "remote": "", "public_version": "", "channel": "",
                        "notes": "", "error": ""}
-UPDATE_INTERVAL = 6 * 3600          # 每 6 小时查一次；没填 update_url 就什么都不做
+UPDATE_INTERVAL = 6 * 3600          # Check every 6 hours and do nothing when update_url is unset.
 
 
 def check_update_once(force: bool = False) -> dict:
-    """查一次有没有新版本，结果记在 _update_state 里（/api/status 会带出去）。"""
+    """Check once for a new version and record the result in _update_state for /api/status."""
     source = str((load_settings() or {}).get("update_url") or "")
     state = update.check(source, CLIENT_VERSION, force=force)
     with _update_lock:
@@ -432,30 +419,26 @@ def check_update_once(force: bool = False) -> dict:
 
 
 def _update_loop() -> None:
-    """后台线程：启动 1 分钟后查一次，之后每 6 小时一次。
-
-    没填 update_url 时整个循环等于空转 —— 不发任何请求，也不报错。
-    """
+    """Run a background thread that checks once 1 minute after startup and then every 6 hours, idling harmlessly without requests or errors when update_url is unset."""
     time.sleep(60)
     while True:
         try:
             if str((load_settings() or {}).get("update_url") or ""):
                 check_update_once()
-        except Exception as exc:                     # noqa: BLE001 - 后台线程不能因为网络问题死掉
+        except Exception as exc:                     # Lint suppression BLE001 keeps background threads from dying on network problems.
             with _update_lock:
                 _update_state.update({"checked_at": time.time(), "error": f"检查更新出错：{exc}"})
         time.sleep(UPDATE_INTERVAL)
 
 
-# ---------------------------------------------------------------- 手机通道
+# Phone channel.
 
 _mobile_lock = threading.Lock()
 _mobile: dict = {"server": None, "thread": None, "error": "", "started_at": 0.0}
 _dist_cache: dict = {}
-# 手机端自报的页面尺寸。手机排版出问题时，这是唯一能确认「布局宽度到底是多少」的办法 ——
-# 布局宽度 ≈ 980 说明是 WebView 用了宽视口（改壳），≈ 屏幕宽说明是 CSS（改样式）。
+# Page size self-reported by mobile, the only way to confirm actual layout width when mobile layout breaks, where about 980 means WebView used a wide viewport and needs a shell fix while about screen width means CSS needs a style fix.
 _screen_report: dict = {}
-# 手机上报回来的 JS 错误。手机上开不了 devtools，这是唯一能看到真实报错的办法。
+# JS errors reported from the phone; devtools cannot be opened on mobile, so this is the only way to see real errors.
 _mobile_logs: list = []
 
 
@@ -485,7 +468,7 @@ def remember_error(body: dict, ip: str) -> dict:
         "stack": str(body.get("stack") or "")[:1500],
     }
     _mobile_logs.append(entry)
-    del _mobile_logs[:-8]                 # 只留最近 8 条
+    del _mobile_logs[:-8]                 # Keep only the latest 8 entries.
     return {"ok": True, "count": len(_mobile_logs)}
 
 
@@ -504,18 +487,18 @@ def _configure_mobile_tls(httpd, context) -> None:
     httpd.tls_context = context
 
     def select_context(connection, hostname, initial_context):
-        # 回调在每次握手时执行（IP 连接的 hostname 为 None），此时连接已具备 SSL 对象。
+        # The callback runs on every handshake with an SSL object available, where IP connections have a None hostname.
         connection.context = httpd.tls_context
 
     context.set_servername_callback(select_context)
-    # 监听保持普通 TCP；TLS 握手放到请求线程，避免一条半开连接堵住所有手机请求。
+    # Keep the listener on plain TCP and run the TLS handshake in the request thread so one half-open connection does not block all phone requests.
     stat = pairing.PAIR_SERVER_CRT.stat()
     httpd.cert_stamp = (stat.st_mtime_ns, stat.st_size)
     httpd.cert_stop = threading.Event()
 
 
 def _refresh_mobile_tls(httpd) -> bool:
-    """换网后更新监听证书；已有连接和客户端授权不受影响。"""
+    """Update the listening certificate after network changes without affecting existing connections or granted client authorizations."""
     pairing.ensure_server_cert()
     stat = pairing.PAIR_SERVER_CRT.stat()
     stamp = (stat.st_mtime_ns, stat.st_size)
@@ -524,7 +507,7 @@ def _refresh_mobile_tls(httpd) -> bool:
     context = pairing.server_context()
     if httpd.cert_stop.is_set():
         return False
-    # 握手回调选择完整构建好的新上下文，已有连接继续使用旧上下文。
+    # Handshake callback selects the fully built new context while existing connections keep using the old context.
     httpd.tls_context = context
     httpd.cert_stamp = stamp
     return True
@@ -543,17 +526,13 @@ def _watch_mobile_tls(httpd) -> None:
 
 
 def start_mobile() -> dict:
-    """开手机入口：0.0.0.0:MOBILE_PORT + TLS + 客户端证书。
-
-    桌面入口（127.0.0.1:CLIENT_PORT）完全不受影响，也不受影响地被隔离 ——
-    手机那一路是另一条监听、另一套认证。要关就随时关，别的时候不留门。
-    """
+    """Opens the mobile endpoint on 0.0.0.0:MOBILE_PORT with TLS and client certificates as a separate listener and authentication path isolated from the unaffected 127.0.0.1 desktop endpoint."""
     with _mobile_lock:
         if _mobile.get("server") is not None:
             return mobile_status()
         try:
             context = pairing.server_context()
-        except Exception as exc:                  # noqa: BLE001 - 证书生成失败要让用户看到原因
+        except Exception as exc:                  # noqa: BLE001 - certificate generation failure must show the reason to the user.
             _mobile["error"] = str(exc)
             return mobile_status()
         try:
@@ -582,25 +561,20 @@ def stop_mobile() -> dict:
         try:
             httpd.shutdown()
             httpd.server_close()
-        except Exception:                         # noqa: BLE001 - 关不掉也别拦住用户
+        except Exception:                         # noqa BLE001: do not block the user even if it cannot be disabled.
             pass
         _mobile.update({"server": None, "thread": None, "started_at": 0.0})
         return mobile_status()
 
 
 def _version_from_apk_name(name: str) -> int:
-    """从 sd-shell-10.apk 这种文件名里抠出版本号。"""
+    """Extract the version number from filenames such as sd-shell-10.apk."""
     match = re.search(r"-(\d+)\.apk$", name or "", re.IGNORECASE)
     return int(match.group(1)) if match else 0
 
 
 def _read_dist_manifest() -> dict:
-    """读分发目录里的 latest.json。
-
-    utf-8-sig 而不是 utf-8：PowerShell 的 `Set-Content -Encoding UTF8`（5.1）会写 BOM，
-    带 BOM 的文件用 utf-8 解 json 会直接报错。2026-09-28 就是栽在这上面 ——
-    清单没读进来 → 版本号变成「没有」→ 手机端显示「已经是最新的」。
-    """
+    """Read latest.json in utf-8-sig because PowerShell 5.1 UTF8 Set-Content writes a BOM that breaks plain utf-8 JSON parsing and could falsely show phones as up to date."""
     path = APP_DIST_DIR / "latest.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -624,11 +598,7 @@ def _apk_sha256(path: Path) -> str:
 
 
 def app_latest() -> dict:
-    """壳 APK 的分发信息：手机连着 Wi-Fi 就能自己更新，不碰公网、不进应用商店。
-
-    版本号优先用 latest.json（build.ps1 写的），读不到就从文件名里抠 ——
-    返回里**必须**有 version，否则手机端会把「版本号缺失」当成「已经是最新的」。
-    """
+    """Provide shell APK distribution info for Wi-Fi self-update without public internet or app stores, taking the version from latest.json or the file name and always including version so the mobile side never mistakes a missing version for being current."""
     try:
         APP_DIST_DIR.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
@@ -640,7 +610,7 @@ def app_latest() -> dict:
     manifest = _read_dist_manifest()
     newest = files[0]
     claimed = APP_DIST_DIR / str(manifest.get("file") or "")
-    if claimed.is_file():                      # 清单指哪个就用哪个，别让 file 和 url 打架
+    if claimed.is_file():                      # Use whichever source the manifest points to; do not let file and url conflict.
         newest = claimed
     stat = newest.stat()
     info = {"ok": True, "available": True, "file": newest.name, "url": f"/app/{newest.name}",
@@ -658,7 +628,7 @@ class _InvalidBody(ValueError):
 
 
 def _mobile_payload(data):
-    # 手机只需电脑代发目录请求，无需在本地缓存电脑的下载凭据。
+    # The phone needs the computer to proxy catalog requests and stores no computer download credentials locally.
     def filtered(settings):
         return {k: v for k, v in settings.items() if k not in ("civitai_token", "network_proxy")}
 
@@ -671,14 +641,14 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "SDClient/0.1"
     protocol_version = "HTTP/1.1"
 
-    # ------------------------------------------------------------ 工具
+    # Tools.
 
-    def log_message(self, fmt: str, *args) -> None:      # 静音访问日志
+    def log_message(self, fmt: str, *args) -> None:      # Silence access logs.
         return
 
     def _send(self, code: int, body: bytes, content_type: str, extra: dict | None = None,
               cache: str = "no-store") -> None:
-        # 浏览器刷新/关标签页时会掐断连接，这是常态而不是错误，不该往日志里灌 traceback。
+        # Browser refresh or tab close drops connections routinely rather than indicating an error, so do not flood logs with tracebacks.
         try:
             self.send_response(code)
             self.send_header("Content-Type", content_type)
@@ -709,7 +679,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json(body, code)
 
     def handle_one_request(self):
-        # 空闲的持久连接不应长期占用请求线程；正文和响应保留完整读写时间。
+        # Idle persistent connections should not tie up request threads for long, while remaining body and response read and write timeouts are preserved.
         self.connection.settimeout(self.server.KEEP_ALIVE_TIMEOUT)
         super().handle_one_request()
 
@@ -746,8 +716,7 @@ class Handler(BaseHTTPRequestHandler):
         if download_name:
             extra["Content-Disposition"] = f'attachment; filename="{download_name}"'
         if cache != "no-store":
-            # 图片这类东西每次重下太浪费（手机上看图尤其明显）：给个 ETag，
-            # 让浏览器自己来问「变了没」，没变就 304，一个字节都不传。
+            # Redownloading images every time is wasteful, especially on mobile; provide an ETag so the browser asks whether it changed and gets 304 with no bytes when unchanged.
             try:
                 stat = path.stat()
             except OSError:
@@ -767,7 +736,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, path.read_bytes(), ctype, extra, cache=cache)
 
     def _image(self, data: bytes, content_type: str, cache: str = IMAGE_CACHE) -> None:
-        """带内容 ETag 的图片响应，缓存过期后也只需回一次 304。"""
+        """Serve image responses with content ETags so expired caches still need only one 304."""
         etag = f'"{hashlib.sha256(data).hexdigest()}"'
         extra = {"ETag": etag, "X-Content-Type-Options": "nosniff"}
         if self.headers.get("If-None-Match") == etag:
@@ -781,10 +750,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send(200, data, content_type, extra, cache=cache)
 
-    # ------------------------------------------------------------ 手机通道
+    # Phone channel.
 
     def _client_fingerprint(self) -> str:
-        """这次连接出示的客户端证书指纹（SHA-256 十六进制）。没带证书就是空串。"""
+        """Return the SHA-256 hex fingerprint of the client certificate presented on this connection, or an empty string when none is presented."""
         try:
             der = self.connection.getpeercert(binary_form=True)
         except (AttributeError, ValueError, OSError):
@@ -792,7 +761,7 @@ class Handler(BaseHTTPRequestHandler):
         return hashlib.sha256(der).hexdigest() if der else ""
 
     def _is_local(self) -> bool:
-        """是不是从本机发来的请求。配对管理只允许本机操作。"""
+        """Checks whether the request comes from this machine because pairing management is local-only."""
         host = (self.client_address or ("",))[0]
         return host in ("127.0.0.1", "::1", "localhost")
 
@@ -803,11 +772,7 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _mobile_gate(self, path: str) -> bool:
-        """手机入口的门禁。
-
-        只有配对和版本查询放行；其余请求必须带一张已登记、没被撤销的客户端证书。
-        没有证书的客户端能完成 TLS 握手（CERT_OPTIONAL），但只能走这一条路。
-        """
+        """Gate the phone entry so only pairing and version queries are allowed without a registered non-revoked client certificate, which clients without certificates cannot use after the CERT_OPTIONAL handshake."""
         if path in ("/api/pair/claim", "/api/version"):
             return True
         fingerprint = self._client_fingerprint()
@@ -819,7 +784,7 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _serve_app(self, name: str):
-        """壳 APK 的分发：新 APK 丢进 dist\\android\\，手机在局域网里就能自己更新。"""
+        """Distribute the shell APK by dropping new APKs into the dist android folder so phones update themselves over LAN."""
         if not name or ".." in name or "/" in name or "\\" in name:
             return self._error("非法路径", 403)
         target = APP_DIST_DIR / name
@@ -828,12 +793,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._file(target, cache="private, max-age=600")
 
     def _index(self) -> None:
-        """首页：给静态资源挂上 mtime 版本号再发出去。
-
-        手机上出过这种怪事：HTML 已经是新的（新按钮出来了），CSS 还是缓存里的旧版，
-        于是「更多」页里新旧内容混在一起。带上 ?v=mtime 之后，文件一改 URL 就变，
-        浏览器/WebView 想用旧的也用不成 —— 跟壳里怎么设缓存无关。
-        """
+        """Serve the homepage with mtime version query parameters on static assets so updated files change URL and browsers or WebViews cannot mix new HTML with cached old CSS."""
         try:
             html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
         except OSError:
@@ -850,13 +810,12 @@ class Handler(BaseHTTPRequestHandler):
                 stamp = int((WEB_DIR / name).stat().st_mtime)
             except OSError:
                 continue
-            # 只替换标签属性里的引用，别碰 JS 字符串里的同名路径
-            # （之前直接 replace 把 "style.css?v=" + Date.now() 拼成了 ?v=a?v=b）
+            # Replace only references in tag attributes and never same-named paths in JS strings, because a direct replace corrupted the style.css version query concatenation into ?v=a?v=b.
             html = html.replace(f'href="/static/{name}"', f'href="/static/{name}?v={stamp}"')
             html = html.replace(f'src="/static/{name}"', f'src="/static/{name}?v={stamp}"')
         self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
 
-    # ------------------------------------------------------------ 路由
+    # Routes.
 
     def do_GET(self) -> None:                        # noqa: N802
         self._route("GET")
@@ -886,18 +845,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error("非法路径", 403)
                 return self._file(WEB_DIR / name)
 
-            # ---- 手机通道：配对页 + 版本号 + 壳 APK 分发 ----
+            # Mobile channel: pairing page, version number, and shell APK distribution.
 
             if path in ("/pair", "/pair.html"):
-                # 配对页只在电脑本机上开：手机访问不到它，别人就没法给自己配对
+                # The pairing page opens only on the computer itself, so phones cannot reach it and others cannot pair themselves.
                 if not self._require_local():
                     return
                 return self._file(WEB_DIR / "pair.html")
 
             if path == "/api/version" and method == "GET":
-                # 手机在配对前也能问：接口版本、壳的最低版本、通道开没开。
-                # 这里不能带配对码之类的秘密 —— 它是不需要证书就能访问的。
-                # 也不能带本机路径（后端目录、用户名都在里面），只报「有没有找到」。
+                # Before pairing, phones can query API version, minimum shell version, and channel enabled status; this endpoint is reachable without certificates, so it must carry no secrets such as pairing codes and no local paths such as backend directory or username, only whether found.
                 return self._json({"ok": True, "api": API_VERSION,
                                    "shell_min": SHELL_MIN_VERSION,
                                    "client": CLIENT_VERSION,
@@ -948,14 +905,14 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/mobile/screen":
                 if method == "GET":
-                    # 手机自己上报用 POST；电脑查看用 GET（只限本机）
+                    # Phones report via POST while the computer reads locally via GET restricted to localhost.
                     if not self._require_local():
                         return
                     return self._json({"ok": True, "screen": _screen_report})
                 return self._json(remember_screen(self._body(), self.client_address[0]))
 
             if path == "/api/mobile/log" and method == "POST":
-                # 手机端 JS 报错自动送到这里，配对页上能看到
+                # Automatically send mobile JS errors here so the pairing page can display them.
                 return self._json(remember_error(self._body(), self.client_address[0]))
 
             if path == "/api/pair/code" and method == "POST":
@@ -1016,7 +973,7 @@ class Handler(BaseHTTPRequestHandler):
                                               "started_at": SERVER_STARTED,
                                               "code_mtime": newest_code_mtime()}})
 
-            # ---- 跑图安全阀（guard.py）：状态 + 手动释放底模 ----
+            # Generation safety guard in guard.py: status and manual base model release.
             if path == "/api/guard" and method == "GET":
                 if not self._require_local():
                     return
@@ -1050,7 +1007,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(302, b"", "text/plain; charset=utf-8",
                                   extra={"Location": f"http://127.0.0.1:{port}/"})
 
-            # 关闭后端只给电脑本机用；生成中的请求会随进程结束而中断。
+            # Closing the backend is desktop-local only, and active generation requests are interrupted when the process exits.
             if path == "/api/engine/stop" and method == "POST":
                 if not self._require_local():
                     return
@@ -1062,30 +1019,28 @@ class Handler(BaseHTTPRequestHandler):
                 result = engine.stop_webui()
                 return self._json({"ok": bool(result.get("stopped")), **result})
 
-            # 重启后端：停旧进程 + 拉起新的，一两分钟起步。这里只管发起，
-            # 进度看 /api/status 的 restart 字段（界面靠它显示「重启中…」）。
+            # Restarts the backend by stopping the old process and starting a new one, which takes a minute or two; this only initiates it, and progress comes from the restart field in /api/status for the UI restarting label.
             if path == "/api/engine/restart" and method == "POST":
                 return self._json({"ok": True, **engine.begin_restart()})
 
             if path == "/api/resources" and method == "GET":
                 snap = resources.snapshot(force="force" in query)
-                # defaults：本机实际可用的默认值 + 被替换掉的（换机器时靠这个说清楚）
+                # defaults: locally effective defaults plus overridden values so machine changes can be explained.
                 return self._json({**snap, "defaults": resources.effective_defaults(load_settings(), snap)})
 
-            # ---- 参考图（ControlNet）----
+            # Reference images for ControlNet.
             if path == "/api/controlnet" and method == "GET":
-                # 前端启动时问一次：有没有装、有哪些控制类型 / 模型。
-                # force=1 可以绕开 60 秒缓存（刚装了新模型时用）。
+                # Ask once at frontend startup which controls and models are installed; force=1 bypasses the 60-second cache after installing a new model.
                 data = a1111.controlnet_info(ttl=0.0 if "force" in query else 60.0)
                 if comfy_compat.enabled():
                     data = {**data, "anima": a1111.controlnet_info(family="anima")}
                 return self._json({"ok": True, **data})
 
-            # ---- 姿势编辑器：骨架存成一个个 JSON，跟着客户端数据走 ----
+            # Pose editor stores skeletons as JSON files alongside client data.
             if path == "/api/poses" and method == "GET":
                 return self._json(_handle_pose_list())
 
-            # 读姿势：跑在 A1111 那侧，慢的时候十几秒（前端会转圈等）
+            # Read pose runs on the A1111 side and can take a dozen-plus seconds when slow while the frontend waits with a spinner.
             if path.startswith("/uploads/") and method == "GET":
                 name = path[len("/uploads/"):]
                 if not name or ".." in name or "/" in name or "\\" in name:
@@ -1093,7 +1048,7 @@ class Handler(BaseHTTPRequestHandler):
                 target = UPLOADS_DIR / name
                 if not target.is_file():
                     return self._error("这张参考图不在了", 404)
-                # ?dl=1 = 让下载监听器接住（安卓壳会存进相册）；不带参数就正常内联显示
+                # dl=1 lets the download listener intercept the file, and the Android shell saves it to the gallery; without the parameter the file displays inline normally.
                 download = "dl" in query
                 return self._file(target, download_name=name if download else None,
                                   cache="private, max-age=3600")
@@ -1164,7 +1119,7 @@ class Handler(BaseHTTPRequestHandler):
                         staged.replace(WEB_LANGUAGE_PATH)
                 return self._json({"ok": True})
 
-            # ---- SD 后端：探测结果 / 重新探测（只给本机看，里面有本机路径）----
+            # SD backend: probe results and reprobe (local-only, includes local machine paths).
             if path == "/api/backend" and method == "GET":
                 if not self._require_local():
                     return
@@ -1182,7 +1137,7 @@ class Handler(BaseHTTPRequestHandler):
                     "candidates": [_backend_public(item) for item in result.get("all") or []],
                     "manual": bool(result.get("manual")),
                     "changed": changed,
-                    # 路径是 import 时算好的，换后端必须重启客户端才生效
+                    # Paths are computed at import time, so switching backends requires restarting the client.
                     "restart_required": bool(changed or not BACKEND.get("root")),
                 })
 
@@ -1207,7 +1162,7 @@ class Handler(BaseHTTPRequestHandler):
                     "message": "后端已保存，重新启动 SD出图台 后生效",
                 })
 
-            # ---- 自更新：检查 / 安装（只给本机操作）----
+            # Self-update check and install, available only from the local machine.
             if path == "/api/update/check" and method in ("GET", "POST"):
                 if not self._require_local():
                     return
@@ -1387,20 +1342,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not target.exists():
                     return self._error(f"文件不在了：{target}", 404)
                 try:
-                    # explorer 的 /select 要在同一个参数里带逗号，路径不用加引号也行
+                    # Explorer /select needs commas in the same parameter value, and paths do not need quotes.
                     subprocess.Popen(["explorer", f"/select,{target}"])
                 except OSError as exc:
                     return self._error(f"打不开资源管理器：{exc}")
                 return self._json({"ok": True, "path": str(target)})
 
-            # 打开数据目录：只给电脑本机用（从手机配对通道进来的请求一律拒绝）
+            # Open data directory is desktop-local only and requests from the mobile pairing channel are always rejected.
             if path == "/api/open-folder" and method == "POST":
                 if not self._require_local():
                     return
                 return self._json(_handle_open_folder(self._body()))
 
-            # 前端是每次刷新都从磁盘读的，后端却要重启才会换代码。
-            # 所以「接口不存在」基本都意味着：页面比进程新，重启一下客户端即可。
+            # The frontend is read from disk on each refresh but the backend needs a restart to switch code, so an endpoint missing usually means the page is newer than the process and restarting the client fixes it.
             return self._error(
                 f"没有这个接口：{path}\n"
                 "这个功能需要重启客户端（页面是新版，后端还是旧进程）——"
@@ -1416,15 +1370,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(f"服务端异常：{exc}", 500)
 
 
-# ---------------------------------------------------------------- 请求处理
+# Request handling.
 
 def _family_from_base(base: str) -> str:
-    """把 Civitai 写的适用底模归到代次上（映射表在 resources.py，两边共用一份）。"""
+    """Maps Civitai base-model names to generations using the shared mapping table in resources.py."""
     return resources.family_from_base(base)
 
 
 class _DownloadRedirect(urllib.request.HTTPRedirectHandler):
-    """兼容 Python 3.10 缺失的 308 GET/HEAD 跳转，保留 Range 与循环检测。"""
+    """Support Python 3.10 missing 308 GET and HEAD redirect handling while preserving Range and loop detection."""
 
     def redirect_request(self, request, fp, code, msg, headers, newurl):
         if code == 308 and request.get_method() in ("GET", "HEAD"):
@@ -1435,19 +1389,7 @@ class _DownloadRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _net_opener() -> urllib.request.OpenerDirector:
-    """给「要出网」的请求用的 opener（Civitai 搜索 / 封面 / 下载）。
-
-    为什么不能直接用 urllib.request.urlopen：本机环境里设了
-    NO_PROXY=127.0.0.1,localhost，urllib 的 getproxies() 一看到 *_proxy 变量就直接
-    返回（{'no': ...}），**不再去读 Windows 的系统代理** —— 于是 Clash 的
-    127.0.0.1:7890 被顶掉：浏览器能打开 civitai.com，客户端自己直连却超时
-    （2026-10-07 用户报的「电脑能连 civitai，在线搜索连不上」）。
-
-    顺序：data\\settings.json 的 network_proxy > 环境变量代理 > Windows 系统代理。
-    不填也有兜底，所以用户不用为了这个去改设置。
-    本机地址（127.0.0.1 / 192.168.* …）由 Windows 的 ProxyOverride 自动直连，
-    所以 A1111 的本地接口不会被绕进代理。
-    """
+    """Provide a network opener for Civitai search, covers, and downloads using data settings network_proxy first, then environment proxies, then Windows system proxy, avoiding the urllib NO_PROXY quirk while local addresses bypass the proxy."""
     def pick(source: dict) -> dict:
         return {key: value for key, value in (source or {}).items()
                 if key in ("http", "https") and value}
@@ -1460,7 +1402,7 @@ def _net_opener() -> urllib.request.OpenerDirector:
     if not proxies:
         try:
             proxies = pick(urllib.request.getproxies_registry())
-        except Exception:                      # noqa: BLE001 - 非 Windows / 读注册表失败
+        except Exception:                      # Catch-all is intentional for non-Windows systems and registry read failures.
             proxies = {}
     if not proxies:
         return urllib.request.build_opener(_DownloadRedirect())
@@ -1471,7 +1413,7 @@ CIVITAI_HOSTS = {"civitai.com", "civitai.red"}
 
 
 def _civitai_host(value: str | None) -> str:
-    """只允许 Civitai 的两个官方域名，避免前端把任意主机带进代理。"""
+    """Allow only Civitai official domains so the frontend cannot proxy arbitrary hosts."""
     host = str(value or "").strip().lower()
     if not host or host == "civitai":
         return "civitai.com"
@@ -1484,7 +1426,7 @@ def _civitai_host(value: str | None) -> str:
 
 def _civitai_items(query: str, kind: str, base_filter: str = "",
                    cursor: str = "", source_host: str = "civitai.com") -> tuple[list[dict], str]:
-    """目录查询与完整版本适配；保留既有下载元数据契约。"""
+    """Provides directory queries and full version adaptation while preserving the existing download metadata contract."""
     host = _civitai_host(source_host)
     def get_json(url):
         headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
@@ -1501,11 +1443,7 @@ def _civitai_items(query: str, kind: str, base_filter: str = "",
 
 
 def _fetch_civitai_version(version_id, source_host: str = "civitai.com") -> dict:
-    """按 versionId 取「这一个版本」的完整元数据（下载时的持久化源）。
-
-    列表可同时展示多个版本；下载仍按用户选中的 versionId 再读取一次，
-    确保触发词、底模和旁车属于同一版本。接口失败时保留请求体并明确标记。
-    """
+    """Fetch complete metadata for a single version by versionId as the persistent download source, rereading it for downloads so triggers, base model, and sidecar match, marking failures clearly while keeping the request body."""
     try:
         vid = int(version_id)
     except (TypeError, ValueError) as exc:
@@ -1554,7 +1492,7 @@ def _fetch_civitai_version(version_id, source_host: str = "civitai.com") -> dict
 
 
 def _merge_version_meta(meta: dict) -> dict:
-    """请求体元数据 + 按版本抓到的完整元数据；抓取失败保留请求体并打标记。"""
+    """Attach request-body metadata plus version-fetched full metadata, keeping the request body with a failure marker if fetching fails."""
     merged = dict(meta or {})
     version_id = merged.get("versionId")
     if not version_id:
@@ -1562,13 +1500,13 @@ def _merge_version_meta(meta: dict) -> dict:
         return merged
     try:
         fetched = _fetch_civitai_version(version_id, merged.get("source_host") or "civitai.com")
-    except Exception as exc:                     # noqa: BLE001 - 下载本身还可以继续
+    except Exception as exc:                     # Lint suppression BLE001 allows the download itself to continue.
         merged["metadata_fetched"] = False
         merged["metadata_error"] = f"{type(exc).__name__}: {exc}"
         return merged
-    # 只覆盖元数据字段；name / kind / thumb 这些下载参数沿用请求体。
+    # Override metadata fields only; keep download parameters such as name, kind, and thumb from the request body.
     for key, value in fetched.items():
-        # 所选版本的空字段也是事实，不能保留列表里其它版本的旧触发词/说明。
+        # Empty fields for the selected version are facts, so do not keep old triggers or descriptions from other versions in the list.
         if key in {"modelDescription", "preview_urls"} and not value:
             continue
         merged[key] = value
@@ -1577,11 +1515,7 @@ def _merge_version_meta(meta: dict) -> dict:
 
 
 def _handle_online_models(params: dict) -> dict:
-    """在线搜模型 / LoRA（只接 Civitai）。
-
-    可选参数：base = 按底模筛（Civitai 原生支持）；
-    cursor = 翻页游标（点「加载更多」时带回来）。
-    """
+    """Search models and LoRAs online through Civitai only, with optional base model filter and pagination cursor."""
     query = (params.get("query", [""])[0] or "").strip()[:2048]
     kind = (params.get("type", ["LORA"])[0] or "").strip()
     base_filter = (params.get("base", [""])[0] or "").strip()
@@ -1616,7 +1550,7 @@ def _handle_online_models(params: dict) -> dict:
             "next_cursor": next_cursor, "source_host": source_host}
 
 
-# ---------------------------------------------------------------- 在线下载安装
+# Online download and install
 
 _downloads: dict[str, dict] = {}
 _downloads_lock = threading.Lock()
@@ -1625,8 +1559,7 @@ _DOWNLOAD_READ_CHUNK = 256 << 10
 _DOWNLOAD_MIN_SEGMENT = 4 << 20
 _DOWNLOAD_MAX_CONNECTIONS = 8
 _DOWNLOAD_LAYOUT_VERSION = 1
-# 重启时自动清理的边界：完成记录只在任务中心保留 24 小时；没有断点的失败记录
-# 保留 7 天；取消记录没有续传价值，重启即清理。带有效 .part 的失败任务不受期限影响。
+# Auto-cleanup on restart: completed records stay 24 hours in the task center; failure records without checkpoints stay 7 days; canceled records have no resume value and are cleaned on restart; failed tasks with a valid .part are exempt from these limits.
 _DOWNLOAD_MAX_ROWS = 30
 _DOWNLOAD_DONE_TTL = 24 * 60 * 60
 _DOWNLOAD_FAILED_TTL = 7 * 24 * 60 * 60
@@ -1641,23 +1574,23 @@ _download_next_start: dict[str, float] = {}
 
 
 class _DownloadCancelled(Exception):
-    """用户点了「取消」——不是错误，走单独的收尾分支。"""
+    """Treats user cancellation as a normal separate completion branch rather than an error."""
 
 
 class _IncompleteDownload(RuntimeError):
-    """连接提前结束；保留 .part，下一次重试从断点继续。"""
+    """Retain the .part file when connections end early so retries resume from the breakpoint."""
 
 
 class _DownloadReconnect(Exception):
-    """用户切了线路；主动关闭旧连接，从当前字节位置新建连接。"""
+    """When the user switches routes, actively close the old connection and open a new one from the current byte position."""
 
 
 class _DownloadCooling(Exception):
-    """同一下载源刚被限流；在途连接让出带宽，等主机冷却结束后再续传。"""
+    """Handle rate limiting from a download source by yielding bandwidth to in-flight connections and resuming after the host cooldown ends."""
 
 
 class _DownloadUnavailable(RuntimeError):
-    """源站返回页面而不是所选版本文件；停止自动重试，保留原任务。"""
+    """Stops automatic retries and keeps the original task when the origin returns an HTML page instead of the selected version file."""
 
 
 def _download_limits() -> tuple[int, int]:
@@ -1694,7 +1627,7 @@ def _download_route_limits() -> tuple[int, int, int]:
 
 def _download_transport_limits(source_host: str, connections: int,
                                route_chunk: int) -> tuple[int, int]:
-    """减少同一来源短时间内收到的 Range 请求：Civitai 固定单流 + 256 MB 大块，大幅降低 429 概率。"""
+    """Reduce short-interval Range requests from one source with a fixed single stream and 256 MB chunks for Civitai, greatly lowering 429 risk."""
     host = str(source_host or "").lower()
     if host in {"civitai.com", "civitai.red"}:
         return 1, max(route_chunk, 256 << 20)
@@ -1702,7 +1635,7 @@ def _download_transport_limits(source_host: str, connections: int,
 
 
 def _download_url(version_id, source_host: str = "civitai.com", file_id=None) -> str:
-    """按当前设置重建下载地址，避免把带 token 的 URL 持久化到磁盘。"""
+    """Rebuild the download URL from current settings to avoid persisting tokenized URLs to disk."""
     host = _civitai_host(source_host)
     url = f"https://{host}/api/download/models/{int(version_id)}"
     params = {}
@@ -1770,7 +1703,7 @@ def _has_active_download_for_host(host: str) -> bool:
 
 
 def _handle_online_file_info(params: dict) -> dict:
-    """限制读取量，只解析实际权重的 Safetensors 文件头；带持久化缓存且避让正在进行的下载。"""
+    """Limit reads to parse only the safetensors header of actual weights, with persistent caching and cooperation with ongoing downloads."""
     size = 0
     target = ""
     inspected = False
@@ -1791,7 +1724,7 @@ def _handle_online_file_info(params: dict) -> dict:
             return {"ok": True, "file_size": int(cached.get("file_size") or 0),
                     "train_target": str(cached.get("train_target") or ""),
                     "header_inspected": bool(cached.get("header_inspected")), "error": ""}
-    # 下载进行中或源站限流冷却期，不向 /api/download/models 发探测请求，避免把下载拖进 429。
+    # Skip probing /api/download/models during active downloads or source rate-limit cooldowns to avoid 429 responses.
     if _has_active_download_for_host(source_host) or _download_cooldown_remaining(f"https://{source_host}/") > 0:
         return {"ok": False, "error": "下载源限流或下载中，暂缓头探测"}
     if not _online_header_slots.acquire(blocking=False):
@@ -1856,7 +1789,7 @@ def _handle_online_file_info(params: dict) -> dict:
             _set_download_cooldown(f"https://{source_host}/", _download_retry_delay(exc, 1))
         failure = str(exc)
     except Exception as exc:
-        # 上游拒绝、超时或格式不支持时，保留列表已有的大小。
+        # Keep the existing list size when upstream rejects, times out, or returns an unsupported format.
         failure = str(exc)
     finally:
         _online_header_slots.release()
@@ -1880,10 +1813,7 @@ def _download_target_dir(item: dict) -> str:
 
 
 def _download_identity(item: dict) -> tuple:
-    """同一下载任务的身份：同一版本装到同一目录只应该有一条记录。
-
-    早期记录没有 version_id 时退化成「名称 + 目录」，避免把不同模型误合并。
-    """
+    """Defines download task identity so the same version installed into the same directory has one record, falling back to name plus directory for old records without version_id."""
     meta = _download_request_meta(item)
     version = item.get("version_id") or meta.get("versionId")
     kind = str(item.get("kind") or meta.get("kind") or "").casefold()
@@ -1891,7 +1821,7 @@ def _download_identity(item: dict) -> tuple:
     target = _download_target_dir(item)
     if version:
         return ("version", str(version), kind, target, host)
-    # 没有版本号的老记录再带上 id，避免把两个无关任务当成重复项合并。
+    # Old records without a version number include the id to avoid merging two unrelated tasks as duplicates.
     return ("name", str(item.get("name") or "").casefold(), kind, target, host,
             str(item.get("id") or ""))
 
@@ -1904,7 +1834,7 @@ def _download_match_rank(item: dict) -> tuple:
 
 
 def _matching_download_locked(identity: tuple) -> dict | None:
-    """调用方持有 _downloads_lock；返回同一版本/目录下最值得复用的一条记录。"""
+    """Caller holds _downloads_lock and receives the most reusable record for the same version and directory."""
     matches = [item for item in _downloads.values()
                if _download_identity(item) == identity]
     return max(matches, key=_download_match_rank) if matches else None
@@ -1919,12 +1849,12 @@ def _download_tmp_path(item: dict) -> Path | None:
     final = _download_file_path(item)
     if final is None:
         return None
-    # 一律用字符串拼接，和下载器里 Path.with_suffix(... + ".part") 的结果一致。
+    # Always use string concatenation so the result matches the downloader path using Path.with_suffix with a .part suffix.
     return Path(str(final) + ".part")
 
 
 def _download_partial_bytes(item: dict) -> int:
-    """按磁盘上真实的 .part / .part.segments 统计断点，不信任上次保存的 done。"""
+    """Count resume progress from actual .part and .part.segments files on disk rather than trusting the last saved done value."""
     tmp = _download_tmp_path(item)
     if tmp is None:
         return 0
@@ -1977,32 +1907,32 @@ def _download_finished_at(item: dict) -> float:
 
 
 def _download_row_priority(item: dict) -> tuple:
-    """重复记录里优先保留还有断点的，其次优先文件仍可用的，最后取更新的。"""
+    """Prefer duplicate records with a resumable checkpoint first, then those whose file still exists, then the newer one."""
     return (1 if _download_partial_bytes(item) > 0 else 0,
             1 if _download_output_available(item) else 0,
             _download_finished_at(item))
 
 
 def _prune_download_rows(rows: list[dict], now: float | None = None) -> list[dict]:
-    """重启清理：去掉过期/失效/取消/重复的旧任务，保留有效断点和可重试失败任务。"""
+    """Restart cleanup removes expired, invalid, cancelled, and duplicate old tasks while keeping valid checkpoints and retryable failed tasks."""
     now = time.time() if now is None else now
     kept: list[dict] = []
     for item in rows:
         status = item.get("status")
         finished = _download_finished_at(item)
         if status == "done":
-            # 本地文件已经删掉的完成记录没有展示价值，重启后直接清掉。
+            # Completed records whose local files are already deleted have no display value and are cleared after restart.
             if not _download_output_available(item):
                 continue
             if finished and now - finished > _DOWNLOAD_DONE_TTL:
                 continue
         elif status == "failed":
-            # 有断点的失败任务无限期保留；没有断点的按 7 天清理。
+            # Failed tasks with checkpoints are kept indefinitely; those without are cleaned after 7 days.
             if (_download_partial_bytes(item) <= 0 and finished
                     and now - finished > _DOWNLOAD_FAILED_TTL):
                 continue
         elif status == "cancelled":
-            # 取消时断点已清理，记录不再可重试，重启即清理。
+            # After cancellation the checkpoint is cleared, the record is no longer retryable, and restart cleans it up.
             continue
         elif status not in ("running", "starting", "cancelling"):
             continue
@@ -2021,7 +1951,7 @@ def _prune_download_rows(rows: list[dict], now: float | None = None) -> list[dic
 
 
 def _download_snapshot(item):
-    # 同一份脱敏快照供任务创建、去重、列表和落盘使用。
+    # Use one redacted snapshot for task creation, deduplication, listing, and persistence.
     row = {k: v for k, v in item.items() if not k.startswith("_")}
     row["request"] = {k: v for k, v in _download_request(item).items() if k != "url"}
     for field in ("error", "note", "meta_error", "group_error"):
@@ -2047,7 +1977,7 @@ def _persisted_download_rows_locked() -> list[dict]:
 
 
 def _persist_downloads_locked() -> None:
-    """保存任务描述和状态，不保存 Civitai token；调用方必须持有下载锁。"""
+    """Save task description and state without the Civitai token, requiring the caller to hold the download lock."""
     payload = {"version": 1, "downloads": _persisted_download_rows_locked()}
     try:
         DOWNLOADS_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -2055,15 +1985,11 @@ def _persist_downloads_locked() -> None:
         temp.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
         temp.replace(DOWNLOADS_STATE_PATH)
     except OSError as exc:
-        print(f"在线下载任务保存失败：{exc}")
+        print(f"Failed to save online download task: {exc}")
 
 
 def _restore_downloads() -> None:
-    """启动时恢复失败/完成记录；上次运行中的任务改成可续传的失败项。
-
-    这里同时做一次过期清理：完成但本地文件已删除、超过保留期、以及取消/重复
-    的旧任务不再出现在列表里；带有效 .part 的失败任务和近期可重试的失败任务保留。
-    """
+    """Restore failed or completed records at startup and convert previously running tasks to resumable failures while cleaning up expired entries and keeping failed tasks with valid .part files or recent retryable failures."""
     if not DOWNLOADS_STATE_PATH.is_file():
         return
     try:
@@ -2072,7 +1998,7 @@ def _restore_downloads() -> None:
         if not isinstance(rows, list):
             return
     except (OSError, ValueError, TypeError) as exc:
-        print(f"在线下载任务记录读取失败：{exc}")
+        print(f"Failed to read online download task records: {exc}")
         return
     now = time.time()
     candidates: list[dict] = []
@@ -2133,7 +2059,7 @@ def _restore_downloads() -> None:
                 if size:
                     item.update({"percent": 100, "done": size, "total": item.get("total") or size})
         elif status == "failed":
-            # 失败任务刷新为磁盘上真实断点，避免重启后面板停在旧进度。
+            # Refresh failed tasks to the real disk checkpoint so the panel does not stay at stale progress after restart.
             done = _download_partial_bytes(item)
             if done:
                 expected = _download_int(item.get("total")) or _download_int(meta.get("fileSize"))
@@ -2159,7 +2085,7 @@ def _restore_downloads() -> None:
 
 
 def _restored_complete_download(item: dict) -> tuple[int, float] | None:
-    """重启前若文件已经完整落盘、但状态还没来得及保存，恢复成完成。"""
+    """Recover records as completed before restart when the file is fully on disk but the state was not yet saved."""
     target = str(item.get("path") or "")
     if not target:
         return None
@@ -2218,8 +2144,7 @@ def _retry_after_seconds(exc: BaseException | None) -> float:
 
 def _download_retry_delay(exc: BaseException | None, attempt: int) -> float:
     if isinstance(exc, urllib.error.HTTPError) and exc.code == 429:
-        # 429 是服务端限流，短重试只会继续撞墙。第一次至少等 15 秒，
-        # 后续指数退避；有 Retry-After 时以服务端要求为准。
+        # 429 means server rate limiting and short retries only hit the wall again, so wait at least 15 seconds first and then back off exponentially while honoring Retry-After when present.
         return max(_retry_after_seconds(exc),
                    min(90.0, 15.0 * (2 ** min(6, max(0, attempt - 1)))))
     if isinstance(exc, urllib.error.HTTPError) and exc.code in (502, 503, 504):
@@ -2234,7 +2159,7 @@ def _download_host(url: str) -> str:
 
 
 def _download_source_slot(url: str):
-    """同源允许两个文件同时下载；每文件分段数仍有独立限制。"""
+    """Allows two files from the same source to download concurrently while keeping independent per-file segment limits."""
     host = _download_host(url) or "unknown"
     with _download_slots_lock:
         return _download_source_slots.setdefault(host, threading.BoundedSemaphore(2))
@@ -2257,7 +2182,7 @@ def _wait_download_start(state, url):
 
 
 def _open_download(state, url, headers, timeout):
-    # 复用该文件已解析的签名CDN地址，避免每个Range都再次访问下载授权API。
+    # Reuse the parsed signed CDN URL for this file to avoid calling the download authorization API again for every Range request.
     target = state.get("_transfer_url") or url
     if target == url:
         _wait_download_start(state, url)
@@ -2266,7 +2191,7 @@ def _open_download(state, url, headers, timeout):
     except urllib.error.HTTPError as error:
         if target == url or error.code not in (401, 403):
             raise
-        state.pop("_transfer_url", None)  # 签名到期，只重新解析同一文件，绝不换版本。
+        state.pop("_transfer_url", None)  # When a signed URL expires, re-resolve only the same file and never switch versions.
         _wait_download_start(state, url)
         response = _net_opener().open(urllib.request.Request(url, headers=headers), timeout=timeout)
     try:
@@ -2276,7 +2201,7 @@ def _open_download(state, url, headers, timeout):
         raise
     resolved = response.geturl() or ""
     if resolved.startswith("https://") and resolved != url:
-        state["_transfer_url"] = resolved  # 下划线字段不会公开或持久化。
+        state["_transfer_url"] = resolved  # Underscore-prefixed fields are never exposed or persisted.
     return response
 
 
@@ -2366,7 +2291,7 @@ def _bump_download_progress(state: dict, count: int) -> None:
 
 def _probe_download(url: str, state: dict, target_dir: Path, base_name: str,
                     task_id: str, expected_size: int, retries: int) -> tuple[Path, Path, int, bool]:
-    """用 1 字节 Range 探测总长度、文件名和服务端是否支持分段。"""
+    """Probe total length, filename, and range support with a 1-byte Range request."""
     headers = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "identity", "Range": "bytes=0-0"}
     last_exc: BaseException | None = None
     attempt = 0
@@ -2404,7 +2329,7 @@ def _probe_download(url: str, state: dict, target_dir: Path, base_name: str,
 def _download_segment(url: str, destination: Path, start: int, end: int,
                       state: dict, retries: int, route_chunk: int,
                       stall_seconds: int, stall_min_bytes: int) -> None:
-    """下载一个闭区间；每小段重新建连，断流或换线都从现有长度继续。"""
+    """Download one inclusive byte range with a fresh connection per chunk, resuming from the current length after interruption or route changes."""
     expected = end - start + 1
     if expected <= 0:
         return
@@ -2457,7 +2382,7 @@ def _download_segment(url: str, destination: Path, start: int, end: int,
                         current_generation = _download_route_generation(state)
                         if current_generation != seen_generation:
                             raise _DownloadReconnect
-                        # 429只阻止新请求；已经获准的健康响应继续读完，避免制造更多重连。
+                        # 429 blocks only new requests; already approved healthy responses finish reading to avoid creating more reconnects.
                         chunk = response.read(min(_DOWNLOAD_READ_CHUNK,
                                                   request_expected - request_received))
                         if not chunk:
@@ -2481,7 +2406,7 @@ def _download_segment(url: str, destination: Path, start: int, end: int,
         except _DownloadCancelled:
             raise
         except _DownloadCooling:
-            # 冷却不算一次失败重试；回到循环顶部等待主机冷却结束再续传。
+            # Cooldown is not a failed retry; return to the loop top and wait for host cooldown before resuming.
             attempts = max(0, attempts - 1)
             with _downloads_lock:
                 state["note"] = "下载源正在限流，暂停当前连接等待冷却"
@@ -2497,8 +2422,7 @@ def _download_segment(url: str, destination: Path, start: int, end: int,
             last_exc = exc
             if not _download_retryable(exc) and not isinstance(exc, _IncompleteDownload):
                 raise
-            # 有效断点在增长时不消耗“连续无进展”的失败预算。
-            # 慢连接被主动换线、或每次都有部分数据的断流，仍可持续续传。
+            # A growing valid resume point does not consume the consecutive no-progress failure budget, so a slow connection that gets switched or a stream with repeated partial data can keep resuming.
             if existing > attempt_start:
                 attempts = 0
             if attempts >= retries:
@@ -2522,7 +2446,7 @@ def _check_download_cancelled(state):
 def _merge_download_segments(tmp: Path, segments: list[Path], segments_dir: Path,
                              expected_size: int, *, state=None) -> None:
     _check_download_cancelled(state)
-    # 单连接的完整文件已经在 tmp 中；再次复制会无端多占一整份模型空间。
+    # The complete single-connection file is already in tmp, and copying it again would needlessly occupy an entire extra model copy.
     if len(segments) == 1 and segments[0] == tmp:
         actual = tmp.stat().st_size
         if expected_size and actual != expected_size:
@@ -2562,7 +2486,7 @@ def _download_segment_specs(total: int, connections: int) -> list[tuple[int, int
 
 
 def _legacy_segment_connections(segments_dir: Path) -> int:
-    """没有 manifest 的旧目录：用连续 segment-00N.part 数量恢复旧布局。"""
+    """Recover the old layout of legacy directories without a manifest from consecutive segment-00N.part files."""
     indices = set()
     try:
         for path in segments_dir.glob("segment-*.part"):
@@ -2626,7 +2550,7 @@ def _write_download_layout(manifest: Path,
 def _download_segmented(url: str, tmp: Path, total: int, state: dict,
                         connections: int, retries: int, route_chunk: int,
                         stall_seconds: int, stall_min_bytes: int) -> None:
-    """最多 connections 路并发 Range；旧单流 .part 直接作为第 0 段断点。"""
+    """Uses up to connections concurrent Range requests and treats an old single-stream .part file as segment zero for resumption."""
     segments_dir = tmp.with_name(tmp.name + ".segments")
     segments_dir.mkdir(parents=True, exist_ok=True)
     manifest = segments_dir / "manifest.json"
@@ -2677,7 +2601,7 @@ def _download_segmented(url: str, tmp: Path, total: int, state: dict,
                 if not isinstance(exc, _DownloadCancelled):
                     state["_abort"] = str(exc)
 
-    # 保留旧断点的分段布局，同时遵守当前并发限制。
+    # Preserve the segment layout of old checkpoints while respecting current concurrency limits.
     parts = [(*spec, path) for spec, path in zip(specs, paths)]
     for offset in range(0, len(parts), connections):
         threads = [threading.Thread(target=worker, args=part, daemon=True)
@@ -2702,7 +2626,7 @@ def _download_segmented(url: str, tmp: Path, total: int, state: dict,
 
 
 def _download_single_stream(url: str, tmp: Path, state: dict) -> None:
-    """Range 不可用时的兼容路径；仍支持从现有 .part 续传（若服务端接受 Range）。"""
+    """Provide a fallback when Range is unavailable while still resuming from an existing .part if the server accepts Range."""
     _wait_download_cooldown(state, url)
     resume_from = tmp.stat().st_size if tmp.is_file() else 0
     headers = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "identity"}
@@ -2776,7 +2700,7 @@ def _remove_download_partial(tmp: Path | None) -> None:
 
 
 def _safe_filename(name: str, fallback: str) -> str:
-    """把模型名变成安全的文件名。"""
+    """Convert a model name into a safe filename."""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", (name or "").strip())
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
     if not cleaned:
@@ -2786,10 +2710,7 @@ def _safe_filename(name: str, fallback: str) -> str:
 
 def _verify_weight_file(path: Path, expected_size: int = 0,
                         expected_sha256: str = "", *, state=None) -> None:
-    """下载完的体检。拦的是「下回来的其实是网页」这类静默失败 —— 实测踩过：
-    Civitai 上要登录的模型会 302 到登录页，HTTP 还是 200，结果把一个 10KB 的 HTML
-    当成 .safetensors 装进了模型目录，A1111 加载时报错还查不出原因。
-    """
+    """Validate completed downloads by blocking silent failures such as a login-page HTML returned with HTTP 200 instead of a safetensors file."""
     try:
         size = path.stat().st_size
     except OSError as exc:
@@ -2841,11 +2762,7 @@ def _verify_weight_file(path: Path, expected_size: int = 0,
 
 
 def _save_source_cover(path: Path, meta: dict | None) -> str:
-    """把下载来源给的预览图存成本地封面（下完立刻能看出这个 LoRA 长什么样）。
-
-    只在用户还没自己设过封面时才写 —— 手动挑的图永远优先。
-    下载来源没给图（或者图挂了）就什么都不做，返回空串。
-    """
+    """Saves download-source preview images as local covers only when the user has not set one, returning an empty string when no preview is available."""
     meta = meta or {}
     base = path.stem if meta.get("kind") == "Checkpoint" else resources.parse_variant(path.stem)[0]
     urls = list(dict.fromkeys(filter(None, [*(meta.get("preview_urls") or []), meta.get("thumb")])))
@@ -2857,7 +2774,7 @@ def _save_source_cover(path: Path, meta: dict | None) -> str:
             if resources.cover_path(base, path)[0]:
                 break
             saved = resources.save_cover_bytes(base, data)
-        except Exception:  # noqa: BLE001 - 拉不到图不影响权重安装
+        except Exception:  # Catch-all is intentional because failing to fetch an image must not affect weight installation.
             continue
         resources.invalidate()
         return saved.name
@@ -2865,7 +2782,7 @@ def _save_source_cover(path: Path, meta: dict | None) -> str:
 
 
 def _reserve_download_locked(state, path):
-    """必须与写入 state.file 在同一临界区，避免不同版本共享同名断点。"""
+    """Perform this in the same critical section as writing state.file to prevent same-name breakpoints shared across versions."""
     reserved = {_download_file_path(item) for item in _downloads.values()
                 if item is not state and item.get("status") != "done"}
     reserved.update(item.get("_final_path") for item in _downloads.values() if item is not state)
@@ -2881,7 +2798,7 @@ def _reserve_download_locked(state, path):
 
 
 def _install_verified_download(state, tmp, path, expected_size):
-    """取消与进入安装阶段互斥，文件移动不占用下载列表锁。"""
+    """Make cancellation mutually exclusive with entering the install phase and avoid holding the download list lock during file moves."""
     with _downloads_lock:
         if state.get("cancel") or state.get("_abort"):
             raise _DownloadCancelled
@@ -2895,7 +2812,7 @@ def _install_verified_download(state, tmp, path, expected_size):
         import errno
         if exc.errno != errno.EXDEV:
             raise
-        # 跨盘先复制到目标目录的临时文件，避免暴露半成品。
+        # Copy across drives to a temporary file in the target directory first to avoid exposing a partial file.
         with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as fh:
             staged = Path(fh.name)
         try:
@@ -2914,9 +2831,9 @@ def _install_verified_download(state, tmp, path, expected_size):
 
 def _download_worker(task_id: str, url: str, target_dir: Path, base_name: str,
                      meta: dict | None = None) -> None:
-    """分段下载到 .part；单段自动续传，完整长度和来源哈希都通过才安装。"""
+    """Download in segments to .part files with automatic single-segment resume and install only after full length and source hash verification."""
     state = _downloads[task_id]
-    # 续传任务可能在等待下载槽位时就被取消，提前定位旧断点以便清理。
+    # Resumed tasks may be canceled while waiting for a download slot, so locate the old checkpoint early for cleanup.
     tmp: Path | None = _download_tmp_path(state)
     path: Path | None = None
     total = 0
@@ -2961,7 +2878,7 @@ def _download_worker(task_id: str, url: str, target_dir: Path, base_name: str,
                 _persist_downloads_locked()
         target_dir.mkdir(parents=True, exist_ok=True)
         source_host = str(meta.get("source_host") or state.get("source_host") or "")
-        # 同一版本可有多个量化文件，按官方主文件 ID 精确选择，不依赖源站的默认文件选择。
+        # One version can have multiple quantization files, so select exactly by official primary file ID instead of relying on the source site default file choice.
         version_id = meta.get("versionId") or state.get("version_id")
         if version_id and meta.get("fileId"):
             url = _download_url(version_id, source_host, file_id=meta["fileId"])
@@ -3056,7 +2973,7 @@ def _download_worker(task_id: str, url: str, target_dir: Path, base_name: str,
         hint = ""
         if isinstance(exc, urllib.error.HTTPError) and exc.code in (401, 403):
             hint = "（这个模型需要登录 Civitai，去设置里填 API key）"
-        # 自己抛的 RuntimeError 已经是给人看的话，不用再挂个异常类名在前面
+        # A RuntimeError raised by our own code is already human-readable, so do not prefix it with the exception class name.
         message = str(exc) if isinstance(exc, RuntimeError) else f"{type(exc).__name__} {exc}"
         error_kind = ("unavailable" if isinstance(exc, _DownloadUnavailable)
                       else "checksum" if "SHA256 不一致" in message
@@ -3091,7 +3008,7 @@ def _download_worker(task_id: str, url: str, target_dir: Path, base_name: str,
 
 def _model_download_dir(kind: str, settings: dict, *, name: str, base_model: str,
                         package_layout: str = "") -> Path:
-    """ComfyUI 模式统一进模型根目录；A1111 兼容模式保留旧设置。"""
+    """Unifies ComfyUI mode under the model root and preserves legacy settings for A1111 compatibility mode."""
     if resources.comfy_compat.enabled():
         return resources.comfy_model_dir(
             kind, name=name, base_model=base_model, package_layout=package_layout,
@@ -3105,7 +3022,7 @@ def _model_download_dir(kind: str, settings: dict, *, name: str, base_model: str
 
 
 def _handle_online_download(body: dict) -> dict:
-    """下载一个模型到本地目录（只接 Civitai）。地址由后端拼，不接受前端传 URL。"""
+    """Download a model to a local directory from Civitai only, with backend-built URLs rather than frontend-supplied URLs."""
     kind = str(body.get("kind") or "")
     settings = load_settings()
     note = ""
@@ -3129,7 +3046,7 @@ def _handle_online_download(body: dict) -> dict:
     if not target_dir.is_absolute():
         return {"ok": False, "error": "请配置绝对路径作为下载目标目录"}
     url = _download_url(version_id, source_host)
-    # 作者给的预览图；要 512 宽那版当封面（卡片用的 300 宽太小）
+    # Author-provided preview image; use the 512-wide version as cover because the 300-wide card version is too small.
     thumb = str(body.get("thumb") or "")
     if thumb:
         thumb = thumb.replace("/width=300/", "/width=512/")
@@ -3140,8 +3057,7 @@ def _handle_online_download(body: dict) -> dict:
         "modelId": body.get("model_id"),
         "versionName": str(body.get("version_name") or ""),
         "baseModel": str(body.get("base") or ""),
-        # 不截断：作者可能写几十行衣装，[:20] 会把后面的永久丢掉。
-        # 但请求体只是 fallback，worker 会按 versionId 再取完整版。
+        # Do not truncate because authors may write dozens of outfit lines; the request body is only a fallback and the worker fetches the full version by versionId.
         "trainedWords": [str(w).strip() for w in (body.get("trained_words") or [])
                          if str(w).strip()],
         "description": str(body.get("description") or ""),
@@ -3166,7 +3082,7 @@ def _handle_online_download(body: dict) -> dict:
             "percent": 0, "done": 0, "total": 0, "speed_mb": 0,
             "path": "", "error": "", "dir": str(target_dir), "note": note, "cover": "",
             "cancel": False,
-            # 记住原始请求：失败后「重试」要能原地重开，不用回搜索结果里再点一遍
+            # Remember the original request so retry can reopen it in place without returning to search results.
             "request": {"url": url, "target_dir": str(target_dir), "base_name": name,
                         "meta": meta, "note": note},
         }
@@ -3179,12 +3095,11 @@ def _handle_online_download(body: dict) -> dict:
         existing = _matching_download_locked(identity)
         if existing is not None:
             state = existing.get("status")
-            # 正在跑的重复点击：直接回同一条任务，不再起第二个 worker。
-            # 已经装好且文件还在的，也不需要重新下一遍。
+            # Repeated clicks on a running task return the same task without spawning a second worker; installed tasks whose files still exist are not downloaded again.
             if (state in ("running", "starting", "cancelling")
                     or (state == "done" and _download_output_available(existing))):
                 return {"ok": True, "task": _download_snapshot(existing), "deduplicated": True}
-            # 失败/完成但文件已不在：复用旧任务（保留它的 .part 断点）重开。
+            # If a task failed or completed but the file is gone, reuse the old task keeping its .part breakpoint and reopen it.
             reuse_id = str(existing.get("id") or "")
         if not reuse_id:
             task = create_locked()
@@ -3197,7 +3112,7 @@ def _handle_online_download(body: dict) -> dict:
             if current is not None and current.get("status") in (
                     "running", "starting", "cancelling"):
                 return {"ok": True, "task": _download_snapshot(current), "deduplicated": True}
-            # 旧任务已被移除时才重新创建，避免并发重试重复启动。
+            # Recreate only when the old task has been removed so concurrent retries do not start duplicates.
             if current is not None:
                 return result
             existing = _matching_download_locked(identity)
@@ -3235,7 +3150,7 @@ def _handle_download_list() -> dict:
 
 
 def _handle_download_cancel(body: dict) -> dict:
-    """取消一个还在跑的下载。worker 每读一块都会看一眼这个标记。"""
+    """Cancel a running download by setting a flag checked by the worker after every chunk."""
     task_id = str(body.get("id") or "")
     with _downloads_lock:
         state = _downloads.get(task_id)
@@ -3252,7 +3167,7 @@ def _handle_download_cancel(body: dict) -> dict:
 
 
 def _handle_download_reconnect(body: dict) -> dict:
-    """用户切换 Clash/网络节点后，让所有分段立即关闭旧连接并重新路由。"""
+    """Force all segments to close old connections and reroute immediately after the user switches Clash or network nodes."""
     task_id = str(body.get("id") or "")
     with _downloads_lock:
         state = _downloads.get(task_id)
@@ -3269,7 +3184,7 @@ def _handle_download_reconnect(body: dict) -> dict:
 
 
 def _handle_download_retry(body: dict) -> dict:
-    """失败/取消的任务原地重开；重启后按 version_id 重建下载地址。"""
+    """Reopens failed or cancelled tasks in place and rebuilds download URLs from version_id after restart."""
     task_id = str(body.get("id") or "")
     with _downloads_lock:
         state = _downloads.get(task_id)
@@ -3311,12 +3226,12 @@ def _handle_download_retry(body: dict) -> dict:
 
 
 def _handle_download_dismiss(body: dict) -> dict:
-    """把已经结束的任务从列表里去掉（界面上的 ✕）。跑着的先取消，别直接抹记录。"""
+    """Remove finished tasks from the list while cancelling running ones first instead of deleting their records."""
     task_id = str(body.get("id") or "")
     with _downloads_lock:
         state = _downloads.get(task_id)
         if state is None:
-            return {"ok": True}                      # 已经没了就当成功
+            return {"ok": True}                      # Treat an already-gone item as success.
         if state.get("status") in ("running", "starting", "cancelling"):
             return {"ok": False, "error": "还在跑，先点「取消」"}
         if state.get("status") != "done":
@@ -3330,10 +3245,10 @@ def _handle_download_dismiss(body: dict) -> dict:
     return {"ok": True}
 
 
-# ---------------------------------------------------------------- 删除已装的 LoRA
+# Delete installed LoRA.
 
 def _allowed_model_dirs() -> list[Path]:
-    """允许删除的目录白名单：设置里配置的 LoRA 目录 + A1111 的 LoRA / 底模目录。"""
+    """Allow deletion only in whitelisted directories including configured LoRA directories plus A1111 LoRA and base model directories."""
     settings = load_settings()
     raw = list(settings.get("lora_dirs") or [])
     for key in ("webui_lora_dir", "webui_ckpt_dir"):
@@ -3360,10 +3275,7 @@ def _allowed_model_dirs() -> list[Path]:
 
 
 def _lora_files_for(base: str) -> tuple[list[Path], list[Path]]:
-    """找出某个 LoRA 组的所有文件：各 epoch 快照、旁边的 .civitai.info、你手工设的封面。
-
-    返回 (可删的, 跳过的)。跳过的那些不在白名单目录里 —— 一律不动。
-    """
+    """Find all files of a LoRA group including epoch snapshots, adjacent .civitai.info files and manual covers, returning deletable and skipped lists while never touching files outside the whitelisted directories."""
     allowed = _allowed_model_dirs()
 
     def inside(path: Path) -> bool:
@@ -3391,7 +3303,7 @@ def _lora_files_for(base: str) -> tuple[list[Path], list[Path]]:
         break
     cover, cover_source = resources.cover_path(base)
     if cover is not None and cover_source == "user":
-        targets.append(cover)                        # 手工封面跟着一起清
+        targets.append(cover)                        # Clear the manual cover as well.
         original = resources.cover_original_file(base)
         if original is not None:
             targets.append(original)
@@ -3426,7 +3338,7 @@ def _lora_in_active_jobs(base: str, paths: list[Path], active: dict) -> bool:
 
 
 class _AssetDeletion:
-    """先操作本地文件。仅在文件被占用且队列空闲时尝试一次释放。"""
+    """Operates on local files first and attempts one release only when the file is busy and the queue is idle."""
     def __init__(self):
         self.attempted = False
         self.warning = ""
@@ -3445,7 +3357,7 @@ class _AssetDeletion:
             except Exception as exc:
                 self.warning = f"后端释放失败：{exc}"
                 raise PermissionError(f"{path}: {self.warning}") from exc
-        # /free 异步释放文件映射，短时等候，不重复发卸载命令。
+        # /free releases file mappings asynchronously with a short wait and does not send unload commands repeatedly.
         for delay in (0.05, 0.15, 0.3):
             time.sleep(delay)
             try:
@@ -3461,7 +3373,7 @@ def _delete_asset(check, operation):
     if error := check(active):
         return {"ok": False, "error": error}
     try:
-        # 正在生成时只允许删除无关文件，绝不卸载。空闲时快速获取锁并复核队列。
+        # While generating, only unrelated files may be deleted and unload is never allowed; when idle, acquire the lock quickly and recheck the queue.
         if active["busy"]:
             return operation(None)
         with safety.gpu_slot(wait_for_slot=False):
@@ -3492,7 +3404,7 @@ def _handle_checkpoint_delete(body: dict) -> dict:
     def refresh_backend():
         try:
             a1111.refresh_checkpoints(timeout=8.0)
-        except Exception:  # noqa: BLE001 - 后端离线时，本地索引仍可更新
+        except Exception:  # noqa BLE001: the local index can still update when the backend is offline.
             pass
 
     threading.Thread(target=refresh_backend, daemon=True, name="checkpoint-refresh").start()
@@ -3504,9 +3416,8 @@ def _handle_checkpoint_delete(body: dict) -> dict:
 
 
 def _handle_lora_delete(body: dict) -> dict:
-    """删除某个已安装的 LoRA。默认先 dry_run 让前端列出要删的文件，确认后再真删。"""
-    # base是列表给出的精确组标识，尾空格可能是文件名的一部分。
-    # 不可清理后再匹配：既可能找不到，也可能误选另一个不带空格的模型。
+    """Delete an installed LoRA, defaulting to dry_run so the frontend lists files before confirmed deletion."""
+    # base is the exact group identifier from the list and trailing spaces may be part of the filename; do not clean it before matching or lookup may fail or select another model without spaces.
     base = str(body.get("base") or "")
     if not base.strip():
         return {"ok": False, "error": "缺少 base"}
@@ -3545,7 +3456,7 @@ def _handle_lora_delete(body: dict) -> dict:
         from file_delete import permanent_delete
         delete = deletion.delete if deletion else permanent_delete
         for path in existing:
-            # 权重删除失败时保留其余旁车和封面，避免破坏仍能使用的模型。
+            # If weight deletion fails, keep the remaining sidecars and cover to avoid breaking a model that still works.
             if failed:
                 break
             try:
@@ -3574,15 +3485,7 @@ def _handle_lora_delete(body: dict) -> dict:
 
 
 def _handle_lora_triggers(body: dict) -> dict:
-    """改 / 恢复某个 LoRA 的触发词。存 data\\lora_triggers.json，按组名生效。
-
-    逐套编辑使用 structured，保留原衣装ID和基础第0套；兼容旧接口两种模式：
-      * raw    —— 原始触发词（不分组），整份写入；
-      * manual —— 公共基础词 + 多个手工命名组，切换时只写基础词 + 当前组。
-
-    手工分组先完整校验（空名 / 空组 / 重名 / 类型不对）再落盘；校验失败
-    直接返回错误，旧文件一个字节都不动。reset=true 删掉覆盖、恢复自动识别。
-    """
+    """Edit or restore a LoRA trigger words in the lora_triggers.json file under data by group name, supporting structured per-outfit editing and legacy raw or manual modes with full validation before disk writes and reset=true restoring auto-detection."""
     base = str(body.get("base") or "").strip()
     if not base:
         return {"ok": False, "error": "缺少 base"}
@@ -3607,11 +3510,7 @@ def _handle_lora_triggers(body: dict) -> dict:
             current = next((l for l in resources.list_loras() if l["base"] == base), None)
             if current is None:
                 raise ValueError("LoRA 已不在本地，请刷新资源")
-            # 手工编辑器允许从零新增 version，也允许删除某个版本；不能再用
-            # “组 ID 集合必须与旧快照完全相等”拦掉正常编辑。保存仍以本弹窗
-            # 当前提交为准，normalize_structured_override 已校验空组、重名和
-            # 重复 ID，失败时不会触碰旧文件。
-            # 用户可明确清空训练元数据里的触发词；空数组是有效覆盖，不等于恢复自动值。
+            # The manual editor allows adding a version from scratch and deleting any version, so the old rule requiring the group ID set to equal the snapshot is removed; saving still uses the current popup submission, normalize_structured_override validates empty groups, duplicate names, and duplicate IDs, failure leaves old files untouched, and an explicit empty trigger-word array is a valid override rather than a reset to automatic values.
             resources.save_trigger_override(base, payload)
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
@@ -3637,8 +3536,7 @@ def _handle_lora_triggers(body: dict) -> dict:
         return {"ok": False, "error": "mode 只能是 structured / raw / manual"}
     raw = body.get("triggers")
     if isinstance(raw, str):
-        # 只按换行 / 分号切分组，逗号留给组内用：
-        # 「fubuki_base, white blouse, ...」是一组，不是七个词
+        # Split groups only on newlines or semicolons and keep commas inside groups, so fubuki_base, white blouse, and similar lines form one group rather than seven terms.
         parts = re.split(r"[\n;；]+", raw)
     elif isinstance(raw, list):
         if not all(isinstance(x, str) for x in raw):
@@ -3658,7 +3556,7 @@ def _handle_lora_triggers(body: dict) -> dict:
 
 
 def _handle_lora_favorite(body: dict) -> dict:
-    """收藏 / 取消收藏一个 LoRA；只改独立收藏文件，不动权重和触发词。"""
+    """Favorite or unfavorite a LoRA by changing only the separate favorites file without modifying weights or trigger words."""
     name = str(body.get("name") or "")
     favorite = body.get("favorite")
     if not name:
@@ -3673,14 +3571,10 @@ def _handle_lora_favorite(body: dict) -> dict:
     return {"ok": True, "favorite": favorite}
 
 
-# ---------------------------------------------------------------- LoRA 封面
+# LoRA covers.
 
 def _handle_lora_cover(body: dict) -> dict:
-    """给 LoRA 设封面（从图库里挑一张）或清掉。
-
-    只认图库里的 image_id —— 前端拿不到本地路径，也没必要让浏览器传路径进来。
-    存的是缩好的副本，所以以后把那张原图删了，封面也不会变成破图。
-    """
+    """Sets a LoRA cover from a gallery image_id or clears it, accepting only gallery image_ids and storing a resized copy so deleting the original later does not break the cover."""
     name = str(body.get("name") or "").strip()
     if not name:
         return {"ok": False, "error": "缺少 name"}
@@ -3700,19 +3594,19 @@ def _handle_lora_cover(body: dict) -> dict:
         return {"ok": False, "error": "这张图的原文件已经不在了"}
     try:
         saved = resources.save_cover(name, source)
-    except Exception as exc:                      # noqa: BLE001 - Pillow 的报错原样给前端看
+    except Exception as exc:                      # noqa BLE001: pass Pillow errors to the frontend unchanged.
         return {"ok": False, "error": f"封面生成失败：{exc}"}
-    resources.invalidate()                        # 下次刷资源时带上新封面
+    resources.invalidate()                        # Include the new cover on the next resource refresh.
     try:
         mtime = int(saved.stat().st_mtime_ns)
     except OSError:
         mtime = 0
-    # 把新版本号给前端，它拼封面地址时会带上（不然浏览器还显示旧图）
+    # Pass the new version to the frontend so cover URLs include it and browsers do not show stale images.
     return {"ok": True, "cover": True, "file": saved.name, "mtime": mtime}
 
 
 def _attention_enabled(body: dict, settings: dict) -> bool:
-    """请求显式给了就用请求值；没给则跟随设置，默认开启。"""
+    """Use the explicit request value when provided, otherwise follow settings which default to enabled."""
     value = (body or {}).get("attention_preserve")
     if isinstance(value, bool):
         return value
@@ -3725,7 +3619,7 @@ def _attention_enabled(body: dict, settings: dict) -> bool:
 
 def _attention_for_request(prompt: str, body: dict, settings: dict,
                            loras: list[dict]) -> dict:
-    """返回完整分析；调用方只把 effective 送入任务，把 summary 写入审计。"""
+    """Return the full analysis while callers pass only effective to tasks and write summary to the audit log."""
     return prompt_attention.analyze_prompt(
         prompt, enabled=_attention_enabled(body, settings), loras=loras)
 
@@ -3748,7 +3642,7 @@ def _batch_ids(body: dict, limit: int = 10000) -> list[int]:
 
 
 def _load_custom_library() -> list[dict]:
-    """自定义提示词：存在 data\\custom_library.json，结构 {items: [{id, name, text}]}。"""
+    """Store custom prompts in data/custom_library.json with the structure items containing id, name and text."""
     if not CUSTOM_LIBRARY_PATH.exists():
         return []
     try:
@@ -3766,7 +3660,7 @@ def _save_custom_library(items: list[dict]) -> None:
 
 
 def _custom_library_tags(text: str) -> list[str]:
-    """按英文逗号拆自定义组合，去空、去重并保留首次写法。"""
+    """Splits custom combinations by English commas, dropping empties and duplicates while keeping the first spelling."""
     tags: list[str] = []
     seen: set[str] = set()
     for raw in str(text or "").split(","):
@@ -3779,7 +3673,7 @@ def _custom_library_tags(text: str) -> list[str]:
 
 
 def _handle_custom_library(body: dict) -> dict:
-    """加/删自定义提示词。name 只是备注，text 才是真正插进提示词的内容。"""
+    """Add or delete custom prompts where name is only a note and text is what gets inserted into prompts."""
     action = str(body.get("action") or "")
     items = _load_custom_library()
     if action == "add":
@@ -3788,7 +3682,7 @@ def _handle_custom_library(body: dict) -> dict:
             return {"ok": False, "error": "提示词不能空"}
         text = ", ".join(tags)
         name = (body.get("name") or "").strip()[:60] or text[:24]
-        # 同名的直接覆盖，省得反复添加攒出一堆重复项
+        # Overwrite entries with the same name directly to avoid accumulating duplicates.
         items = [x for x in items if x.get("name") != name]
         items.insert(0, {"id": uuid.uuid4().hex[:8], "name": name, "text": text,
                          "created": datetime.now().isoformat(timespec="seconds")})
@@ -3814,7 +3708,7 @@ def _handle_custom_library(body: dict) -> dict:
 
 
 def _handle_batch(body: dict) -> dict:
-    """图库批量操作：收藏 / 取消收藏 / 永久删除。"""
+    """Perform gallery batch operations for favoriting, unfavoriting, and permanent deletion."""
     ids = _batch_ids(body)
     if not ids:
         return {"ok": False, "error": "没有选中任何图片"}
@@ -3844,7 +3738,7 @@ def _request_negative(body, settings, model):
 
 
 def _request_loras(body: dict) -> list[dict]:
-    """生成请求的显式条目逐份保留，不能被另一端的默认设置吞掉。"""
+    """Keep each explicit entry from the generation request individually so default settings on the other side cannot absorb it."""
     enabled = body.get("experimental_lora_stack")
     if enabled is not None and not isinstance(enabled, bool):
         raise ValueError("LoRA 叠加开关必须为布尔值")
@@ -3852,17 +3746,12 @@ def _request_loras(body: dict) -> list[dict]:
     names = [entry["name"].casefold() for entry in entries]
     if enabled is False and len(names) != len(set(names)):
         raise ValueError("请求含多份同名 LoRA，但本页叠加开关已关闭，请刷新页面后重试")
-    # 旧安卓壳没有请求开关字段，但主动提交多份就是本次明确选择；兼容保留。
+    # Older Android shells lack the request toggle field, but actively submitting multiple items is this run explicit choice, so keep compatibility.
     return entries
 
 
 def _clean_loras(raw, allow_duplicates: bool = False) -> list[dict]:
-    """整理请求里的 LoRA 列表。
-
-    - 只传了单个对象（不是数组）时包成数组，丢掉结构不对的条目；
-    - 保留 group：多外观 LoRA 用的是哪套装（前端 activeLoras() 带上来的），
-      一起存进图库，「复用参数」时直接照着还原；老图没这个字段就退回按提示词里的标签判断。
-    """
+    """Normalizes request LoRA lists by wrapping a single object and dropping malformed entries while preserving group for multi-outfit selections that can be saved and restored."""
     items = raw or []
     if isinstance(items, dict):
         items = [items]
@@ -3871,19 +3760,19 @@ def _clean_loras(raw, allow_duplicates: bool = False) -> list[dict]:
     for item in items:
         if not isinstance(item, dict) or not item.get("name"):
             continue
-        # 与资源列表、删除入口一致：名称空格属于文件身份，不作模糊归并。
+        # Consistent with the resource list and delete entry, spaces in a name are part of file identity and are not merged fuzzily.
         name = str(item["name"])
         if not name.strip():
             continue
         entry = {"name": name, "weight": float(item.get("weight", 1.0))}
-        # 独立值是绝对权重，不能在请求整理时丢掉后再回退到旧总权重。
+        # The independent value is an absolute weight and must not be dropped during request normalization before falling back to the old total weight.
         for field in ("unet_weight", "te_weight"):
             if item.get(field) is not None:
                 entry[field] = float(item[field])
         group = str(item.get("group") or "").strip()
         if group:
             entry["group"] = group
-        # 同一请求重复出现同一个 LoRA 时以后出现的为准，避免 <lora:X> 被追加两次。
+        # If the same LoRA appears multiple times in one request, the later occurrence wins, preventing duplicate <lora:X> appends.
         key = name.casefold()
         if key in seen and not allow_duplicates:
             cleaned[seen[key]] = entry
@@ -3893,17 +3782,17 @@ def _clean_loras(raw, allow_duplicates: bool = False) -> list[dict]:
     return cleaned
 
 
-# ---------------------------------------------------------------- 参考图（ControlNet）
+# Reference images for ControlNet.
 
 UPLOAD_MAX_BYTES = 12 * 1024 * 1024
 UPLOAD_SUFFIX = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                  ".webp": "image/webp", ".bmp": "image/bmp", ".gif": "image/gif"}
-# 存成什么后缀由图片本身说了算（见 _handle_upload）：手机给的 MIME 可能是空的
+# The image itself determines the saved extension, as in _handle_upload, because the phone may send an empty MIME type.
 PIL_SUFFIX = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp", "BMP": ".bmp", "GIF": ".gif"}
 
 
 def _suffix_from_mime(head: str) -> str:
-    """PIL 认不出格式时的兜底：按浏览器给的 MIME 猜一个后缀。"""
+    """Fall back to guessing an extension from the browser MIME type when PIL cannot recognize the format."""
     for ext, mime in UPLOAD_SUFFIX.items():
         if mime in head:
             return ext
@@ -3911,15 +3800,11 @@ def _suffix_from_mime(head: str) -> str:
 
 
 def _handle_upload(body: dict) -> dict:
-    """收一张参考图（浏览器选文件 / 手机相册），存到 data\\uploads\\。
-
-    只认 data URL，上限 12 MB —— 参考图不需要原图那么大，手机上原图动辄几十兆。
-    存下来而不是每次现传：出图要重试、要排队，图片得有个稳定的名字给任务引用。
-    """
+    """Save a reference image from browser file picker or phone album into the data uploads folder, accepting only data URLs up to 12 MB so queued or retried tasks can reference a stable name."""
     blob, width, height, suffix, error = _decode_image_data_url(str(body.get("data") or ""))
     if error:
         return {"ok": False, "error": error}
-    # 参考图和蒙版共用这个端点：前缀区分一下，翻 uploads 目录时看得懂
+    # Reference images and masks share this endpoint with different prefixes so the uploads directory remains understandable.
     prefix = str(body.get("prefix") or "ref")
     if prefix not in ("ref", "mask"):
         prefix = "ref"
@@ -3931,12 +3816,8 @@ def _handle_upload(body: dict) -> dict:
 
 
 def _decode_image_data_url(raw: str) -> tuple:
-    """把前端传来的图片 data URL 解成 (blob, width, height, suffix, 错误说明)。
-
-    上传和读姿势两条路都用它，保证「什么算合法图片」只有一处标准。
-    """
-    # 只要求「是张 data URL」——手机给的 MIME 可能是 application/octet-stream，
-    # 到底是不是图由下面的 PIL 说了算，别在门口就把能用的图挡了
+    """Decode an image data URL into blob, width, height, suffix and error message as the single validity standard shared by upload and pose reading."""
+    # Only require that the value is a data URL because mobile MIME may be application/octet-stream and the PIL check below decides whether it is an image, so usable images are not rejected at the door.
     if not raw.startswith("data:"):
         return None, 0, 0, "", "只接受图片"
     head, _, payload = raw.partition(",")
@@ -3953,16 +3834,14 @@ def _decode_image_data_url(raw: str) -> tuple:
         with Image.open(io.BytesIO(blob)) as img:
             width, height = img.size
             fmt = (img.format or "").upper()
-    except Exception:                              # noqa: BLE001 - 任何读图失败都算格式不对
+    except Exception:                              # noqa BLE001: any image read failure counts as a wrong format.
         return None, 0, 0, "", "这张图读不出来（HEIC / RAW 先转成 JPG 或 PNG）"
-    # 后缀跟着图片本身的格式走：手机选的图有时没有 MIME，按 MIME 存会张冠李戴
+    # The extension follows the image actual format because mobile-selected images sometimes lack MIME and saving by MIME would mislabel them.
     suffix = PIL_SUFFIX.get(fmt) or _suffix_from_mime(head)
     return blob, width, height, suffix, ""
 
 
-# ---------------------------------------------------------------- 打开数据目录
-
-# 只允许打开这几个固定目录，绝不接受前端传来的任意路径
+# Opening the data directory allows only these fixed directories and never accepts arbitrary frontend paths.
 OPEN_FOLDER_TARGETS = {
     "images": ("图片（按月分目录）", IMAGES_DIR),
     "thumbs": ("缩略图缓存", THUMBS_DIR),
@@ -3975,7 +3854,7 @@ OPEN_FOLDER_TARGETS = {
 
 
 def _handle_open_folder(body: dict) -> dict:
-    """在电脑上打开一个数据目录（只给桌面端用，手机上由调用方挡掉）。"""
+    """Opens a data directory on the desktop only, with mobile callers responsible for blocking it."""
     which = str(body.get("which") or "images").strip().lower()
     entry = OPEN_FOLDER_TARGETS.get(which)
     if entry is None:
@@ -3984,14 +3863,14 @@ def _handle_open_folder(body: dict) -> dict:
     if not target.exists():
         return {"ok": False, "error": f"{label}还没有生成：{target}", "path": str(target)}
     try:
-        # explorer 打开目录就这一种写法；Popen 会立刻返回，不阻塞请求
+        # This is the only way to open a directory in explorer; Popen returns immediately and does not block the request.
         subprocess.Popen(["explorer", str(target)])
     except OSError as exc:
         return {"ok": False, "error": f"打不开资源管理器：{exc}", "path": str(target)}
     return {"ok": True, "path": str(target)}
 
 
-# ---------------------------------------------------------------- 姿势（OpenPose 骨架）
+# Poses (OpenPose skeletons).
 
 POSE_MAX_PEOPLE = 8
 POSE_POINTS = 18
@@ -3999,7 +3878,7 @@ POSE_ID_RE = re.compile(r"^[0-9a-f]{12}$")
 
 
 def _pose_clean(payload: dict) -> tuple:
-    """校验姿势数据。返回 (记录, 错误说明)；错误说明为空串表示通过。"""
+    """Validate pose data returning record and error description, with an empty error string meaning valid."""
     name = str(payload.get("name") or "").strip()
     if not name:
         return None, "给姿势起个名字"
@@ -4039,7 +3918,7 @@ def _pose_clean(payload: dict) -> tuple:
 
 
 def _handle_pose_list() -> dict:
-    """列出所有存下来的姿势（骨架很小，直接把 people 一起给前端，载入不用再问一次）。"""
+    """List all saved poses and include people in the payload since skeletons are small, avoiding another request on load."""
     POSES_DIR.mkdir(parents=True, exist_ok=True)
     poses = []
     for path in POSES_DIR.glob("*.json"):
@@ -4077,8 +3956,7 @@ def _handle_pose_save(body: dict) -> dict:
             json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
     except OSError as exc:
         return {"ok": False, "error": f"姿势文件写不进去：{exc}"}
-    # 把整条记录回给前端：让它直接插进本地列表，不用再发一次 /api/poses。
-    # （2026-10-01：内存紧张时那次列表请求失败过，界面就成了「提示成功但列表没变」）
+    # Return the whole record to the frontend so it inserts directly into the local list without another /api/poses call, because on 2026-10-01 that list request failed under memory pressure and the UI showed success while the list stayed unchanged.
     return {"ok": True, "id": pose_id, "pose": record}
 
 
@@ -4092,13 +3970,12 @@ def _handle_pose_delete(body: dict) -> dict:
     return {"ok": True}
 
 
-# 读姿势优先用 DWPose（最准），退到带手脸的 CMU，再退到纯身体
+# Read poses with DWPose first as the most accurate option, then CMU with hands and face, then body-only.
 POSE_DETECT_MODULES = ("dw_openpose_full", "openpose_full", "openpose")
-# CMU 那两个预处理器要先联网下模型；这台机器上跑不起来时会把错误记下来，
-# 后面不再重试（否则每次读姿势都要卡一两分钟）
+# The two CMU preprocessors download models first; when they cannot run on this machine, record the error and stop retrying or every pose read stalls for one to two minutes.
 _POSE_MODULE_BROKEN: set[str] = set()
 
-# 与前端 pose.js 同一套 18 点模板和基准对（缺的点按这套相对位置补）
+# Use the same 18-point template and reference pairs as frontend pose.js, filling missing points by relative positions.
 POSE_TEMPLATE = [[241, 77], [241, 120], [191, 118], [177, 183], [163, 252], [298, 118],
                  [317, 182], [332, 245], [225, 241], [213, 359], [215, 454], [270, 240],
                  [282, 360], [286, 456], [232, 59], [253, 60], [225, 70], [260, 72]]
@@ -4108,19 +3985,14 @@ POSE_TEMPLATE_HEIGHT = max(point[1] for point in POSE_TEMPLATE) - min(point[1] f
 
 
 def _fill_pose_points(points: list, width: int, height: int) -> list:
-    """把检测到的 18 点补齐：缺失的点按模板的相对位置、缩放和旋转补出来。
-
-    DWPose / OpenPose 对遮挡或出画的关节会给 0,0,0；直接丢掉的话编辑器里就缺胳膊少腿。
-    做法：找一对都检出来的关节点当基准，算出这个人的缩放和旋转，再把模板里缺失点的
-    相对位置旋过去。补出来的点只是「有个能拖的起点」，拖两下就准了。
-    """
+    """Fill in missing joints among the 18 detected points using template relative positions, scale and rotation because DWPose and OpenPose report zeroed occluded joints that would otherwise leave limbs missing in the editor."""
     out = [list(point) if point else None for point in points]
     present = [index for index, point in enumerate(out) if point]
     if not present:
         return []
     reference = next(((a, b) for a, b in POSE_REF_PAIRS if out[a] and out[b]), None)
     if reference is None:
-        # 没有成对的点：按已知点的包围盒估个比例，锚在质心，角度当 0
+        # With fewer than two paired points, estimate scale from the known-point bounding box, anchor at the centroid, and use zero rotation.
         xs = [out[index][0] for index in present]
         ys = [out[index][1] for index in present]
         scale = min(max(max(xs) - min(xs), 1.0) / 169.0,
@@ -4156,7 +4028,7 @@ def _fill_pose_points(points: list, width: int, height: int) -> list:
 
 
 def _handle_pose_detect(body: dict) -> dict:
-    """上传一张图 → 让 A1111 的 ControlNet 检测姿势 → 返回可编辑的 18 点骨架。"""
+    """Uploads an image, has A1111 ControlNet detect the pose, and returns an editable 18-point skeleton."""
     raw = str(body.get("data") or "")
     blob, image_width, image_height, suffix, error = _decode_image_data_url(raw)
     if error:
@@ -4170,8 +4042,7 @@ def _handle_pose_detect(body: dict) -> dict:
         return {"ok": False, "error": "这台机器的 ControlNet 里没有 openpose 预处理器"}
     mime = UPLOAD_SUFFIX.get(suffix.lower(), "image/png")
     data_url = f"data:{mime};base64,{base64.b64encode(blob).decode('ascii')}"
-    # 依次退让：先用 DWPose，没人就把阈值降到 0.25 再试；
-    # 还不行为才轮到 CMU 系（它们要联网下模型，失败一次就记进黑名单，超时也短）
+    # Fallback order: use DWPose first, lower the threshold to 0.25 if no one is detected, then try CMU models, which download online, get blacklisted after one failure, and use short timeouts.
     attempts = [(available[0], -1.0, 180.0),
                 (available[0], 0.25, 180.0)]
     attempts += [(name, -1.0, 20.0) for name in available[1:]
@@ -4219,7 +4090,7 @@ def _handle_pose_detect(body: dict) -> dict:
                      "换一张「全身、单人、清晰」的图最稳；实在没有就用左侧手动摆。",
             "detail": last_error,
         }
-    # 原图也存一份：前端会把它当描图背景，同时留个 id 以后能复用
+    # Store the original image as well because the frontend uses it as a tracing background and keeps an id for later reuse.
     name = f"ref-{secrets.token_hex(6)}{suffix}"
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     (UPLOADS_DIR / name).write_bytes(blob)
@@ -4228,14 +4099,7 @@ def _handle_pose_detect(body: dict) -> dict:
 
 
 def _controlnet_slot(cn: dict, info: dict, *, embed_image: bool = True) -> tuple:
-    """解一个 ControlNet 槽位。返回 (unit 关键字参数, 给图库看的标签)。
-
-    前端只需要给「控制类型」和权重；预处理器按类型自动挑（哪个装了用哪个），
-    模型没特别指定就用本机第一个。这样换台电脑、换个 ControlNet 模型也不用改前端。
-
-    ``embed_image=False`` 时只保留 ``image_id``，不把几 MB 的 data URL 放进排队
-    任务；运行前由 jobs 按 id 读文件再编码。提交时仍然检查文件存在。
-    """
+    """Resolve a ControlNet slot into unit keyword arguments and a gallery label, auto-picking the preprocessor by type and the first local model when unspecified, queuing only image_id when embed_image is False while still checking file existence."""
     name = str(cn.get("image_id") or "").strip()
     if not name or ".." in name or "/" in name or "\\" in name:
         return None, ""
@@ -4265,13 +4129,12 @@ def _controlnet_slot(cn: dict, info: dict, *, embed_image: bool = True) -> tuple
         "resize_mode": str(cn.get("resize_mode") or "Crop and Resize"),
         "pixel_perfect": bool(cn.get("pixel_perfect", True)),
         "control_mode": str(cn.get("control_mode") or "Balanced"),
-        # union_control_type 只有 union 系模型认；专用模型（openpose / lineart / …）别乱传
+        # union_control_type is recognized only by union-family models; do not pass it to dedicated models like openpose or lineart.
         "union_control_type": (str(kind.get("union_control_type") or "")
                                if "union" in model.lower() else ""),
         "processor_res": safety.number(cn.get("processor_res") or -1,
                                        "ControlNet 预处理尺寸", -1, 1536, integer=True),
-        # 不让扩展把「检测到的骨架/线稿图」也发回来：那张只有 2 KB，
-        # 会跟着生成结果一起进图库，看着像多出来一张废图（踩过）。
+        # Do not let the extension return detected skeleton or line-art images too; that 2 KB image would enter the gallery with results as a stray junk image (learned the hard way).
         "save_detected_map": bool(cn.get("save_detected_map", False)),
     }
     if params["guidance_start"] > params["guidance_end"]:
@@ -4282,11 +4145,7 @@ def _controlnet_slot(cn: dict, info: dict, *, embed_image: bool = True) -> tuple
 
 
 def _controlnet_units(body: dict, *, embed_image: bool = True, model: str = "") -> tuple:
-    """解前端传来的整组 ControlNet 槽位，返回 (unit 列表, 给图库看的标签)。
-
-    上限跟扩展一致：一个块最多 3 个 unit。没有槽位时返回 ([], "")。
-    ``embed_image=False`` 给排队任务用，避免把参考图 base64 留在内存里。
-    """
+    """Parse the posted group of ControlNet slots into units and gallery labels, limiting each block to 3 units, returning empty results without slots, and avoiding base64 retention in queued tasks when embed_image=False."""
     raw = body.get("controlnets")
     if raw is None:
         raw = [body.get("controlnet") or {}]
@@ -4315,14 +4174,14 @@ def _controlnet_units(body: dict, *, embed_image: bool = True, model: str = "") 
 
 
 def _controlnet_block(body: dict) -> tuple:
-    """兼容旧调用：把槽位直接拼成 alwayson 块（测试/旧调用用）。"""
+    """Support legacy calls by assembling slots directly into alwayson blocks."""
     units, label = _controlnet_units(body, embed_image=True)
     block = a1111.build_controlnets(units) if units else {}
     return (block, label) if block else ({}, "")
 
 
 def _generation_input(kind: str):
-    """在数字被 int/min/max 隐式截断之前拒绝非法参数，并给调用方明确原因。"""
+    """Rejects invalid parameters before implicit int/min/max truncation and gives callers a clear reason."""
     def decorate(handler):
         def wrapped(body: dict) -> dict:
             try:
@@ -4335,8 +4194,8 @@ def _generation_input(kind: str):
                     checked.setdefault("height", 1216)
                 checked = safety.validate_params(kind, checked)
                 if kind == "upscale" and "resize" not in body:
-                    checked.pop("resize", None)  # 保留用户已配置的默认倍率。
-                # 可选扩展的数值也不能把 NaN/Infinity 带入后端。
+                    checked.pop("resize", None)  # Preserve the user-configured default multiplier.
+                # Optional extension values must not pass NaN or Infinity into the backend.
                 soft = checked.get("soft_inpainting")
                 if isinstance(soft, dict):
                     for key, value in soft.items():
@@ -4349,11 +4208,7 @@ def _generation_input(kind: str):
 
 
 def _adetailer_for_body(body: dict, defaults: dict) -> tuple[dict, str]:
-    """按本次勾选构造 ADetailer；未勾选就返回空块，绝不沿用上一请求。
-
-    手部是独立 unit：不限制检测框数量、独立 prompt/negative、较大上下文 padding，
-    默认合并双手 mask（保留双手交互），也可逐手分别修。模型名仍取本机有效项。
-    """
+    """Build ADetailer from current selections without carrying over the previous request, treating hands as an independent unit with unlimited boxes, separate prompts, larger padding, and mask merging by default or per-hand repair."""
     face = bool(body.get("face_fix"))
     hand = bool(body.get("hand_fix"))
     if face and defaults.get("face_available") is False:
@@ -4389,7 +4244,7 @@ def _adetailer_for_body(body: dict, defaults: dict) -> tuple[dict, str]:
 
 def _generation_settings_snapshot(body: dict, params: dict, *,
                                   reference_image: dict | None = None) -> dict:
-    """冻结复用图片参数时需要的出图设置，不包含大图或蒙版二进制。"""
+    """Freeze generation settings needed for reusing image parameters without large images or mask binaries."""
     editor = params.get("prompt_editor")
     editor = editor if isinstance(editor, dict) else {}
     settings = {
@@ -4442,8 +4297,7 @@ def _handle_generate(body: dict) -> dict:
             raise ValueError("参考图文件名无效")
         strength = safety.number(reference.get("strength", 0.45), "参考图强度", 0.15, 0.9)
         source["denoise"] = round(1 - strength, 4)
-    # 默认值要先对着本机实际有的东西核一遍：换台电脑时 default_model / 放大算法 /
-    # ADetailer 模型名都可能是上一台机器的资产，直接用会报错或者白跑一趟。
+    # Validate defaults against what this machine actually has, since default_model, upscaler, and ADetailer model names may come from another machine and fail or waste a run.
     defaults = resources.effective_defaults(settings)
     model = body.get("model") or defaults.get("default_model")
     if not model:
@@ -4460,8 +4314,7 @@ def _handle_generate(body: dict) -> dict:
     attention = _attention_for_request(effective_prompt, body, settings, loras)
     alwayson, adetailer_label = _adetailer_for_body(body, defaults)
 
-    # 参考图（ControlNet）只存轻量 unit，运行前再由 jobs 读图编码；不把
-    # 多张 data URL 留在排队任务里。ADetailer 的 alwayson 参数很小，照常存。
+    # ControlNet reference images store only lightweight units and jobs read and encode them before running, avoiding multiple data URLs kept in queued tasks, while small ADetailer alwayson params are stored as usual.
     controlnet_units, controlnet_label = _controlnet_units(body, embed_image=False, model=model)
 
     params = {
@@ -4509,13 +4362,7 @@ def _handle_generate(body: dict) -> dict:
 
 @_generation_input("img2img")
 def _handle_img2img(body: dict) -> dict:
-    """图生图：拿图库里的一张图（或刚上传的图）当底图重绘。
-
-    和 txt2img 的区别只有两处：必须给底图，必须给重绘幅度（denoise）。
-    底模 / LoRA / ControlNet / ADetailer 沿用生成页的同一套参数。
-    denoise 越低越贴着底图（动作和构图保留得越完整），0.45~0.55 换衣服、
-    0.55~0.65 换角色，再高动作就开始漂。
-    """
+    """Run img2img by redrawing from a gallery image or freshly uploaded image, requiring a base image and denoise while reusing the txt2img settings for model, LoRA, ControlNet and ADetailer, with lower denoise retaining composition and 0.45 to 0.55 for outfit changes and 0.55 to 0.65 for character changes."""
     settings = load_settings()
     if not engine.webui_alive():
         return {"ok": False, "error": "后端没在运行，先点「启动后端」"}
@@ -4538,7 +4385,7 @@ def _handle_img2img(body: dict) -> dict:
     denoise = min(max(denoise, 0.05), 0.95)
 
     alwayson, adetailer_label = _adetailer_for_body(body, defaults)
-    # 底图上再叠一层 ControlNet（比如重绘 + 骨架双保险）是可选的
+    # Adding another ControlNet layer over the base image, such as inpainting plus a skeleton for double safety, is optional.
     controlnet_units, controlnet_label = _controlnet_units(
         body, embed_image=False, model=body.get("model") or defaults.get("default_model"))
 
@@ -4563,7 +4410,7 @@ def _handle_img2img(body: dict) -> dict:
         "controlnets": controlnet_units,
         "adetailer": adetailer_label,
         "controlnet": controlnet_label,
-        # 贴图模式：底图带透明时，出图也保持透明（见 jobs._prepare_texture / _restore_alpha）
+        # Texture mode: when the base image has transparency, keep the output transparent (see jobs._prepare_texture and _restore_alpha).
         "keep_alpha": bool(body.get("keep_alpha", True)),
     }
     params["generation_settings"] = _generation_settings_snapshot(body, params)
@@ -4573,20 +4420,7 @@ def _handle_img2img(body: dict) -> dict:
 
 @_generation_input("img2img")
 def _handle_inpaint(body: dict) -> dict:
-    """局部重绘（inpaint）：在图生图的基础上多一张蒙版，只重画涂过的地方。
-
-    和 PixAI「リペイント」的对应关系（2026-10-03 实机验证过）：
-
-      * ``mask_round=False``  → 蒙版的半透明区域按灰度混合 = マスク不透明度
-      * ``mask_blur`` 0~32    → 蒙版边界羽化 = ぼかし（默认 8）
-      * Only masked           → 蒙版外像素原样贴回（实测平均差 0.01）
-      * ``denoise`` 默认 0.50 → 重画幅度 = 強度
-      * ``soft_inpainting``   → A1111 自带的 Soft Inpainting 脚本（構造保持 /
-                                クリエイティブ度 那一组旋钮），不传就只走普通 inpaint
-
-    蒙版由前端画布导出、经 /api/upload 落到 data\\uploads\\，任务里只记文件名，
-    这样 /api/jobs 不会把几百 KB 的 base64 塞进接口返回里。
-    """
+    """Inpaint adds a mask to image-to-image and redraws only painted areas, with mask_round=False blending translucent mask regions by grayscale, mask_blur 0 to 32 feathering edges, Only masked mode pasting outside pixels back, denoise default 0.50 controlling strength, and optional soft_inpainting using the built-in script; masks come from the frontend canvas via /api/upload and tasks store only filenames to keep /api/jobs free of large base64 data."""
     settings = load_settings()
     if not engine.webui_alive():
         return {"ok": False, "error": "后端没在运行，先点「启动后端」"}
@@ -4622,8 +4456,7 @@ def _handle_inpaint(body: dict) -> dict:
     alwayson, adetailer_label = _adetailer_for_body(body, defaults)
     controlnet_units, controlnet_label = _controlnet_units(
         body, embed_image=False, model=body.get("model") or defaults.get("default_model"))
-    # Soft Inpainting（A1111 自带扩展）：key 必须是脚本的 title()，
-    # 写 "soft_inpainting" 会 422「Script not found」——实测踩过。
+    # For the built-in Soft Inpainting extension the key must be the script title, since soft_inpainting returns 422 Script not found.
     soft = body.get("soft_inpainting")
     if isinstance(soft, dict) or soft is True:
         soft = soft if isinstance(soft, dict) else {}
@@ -4706,11 +4539,7 @@ def _handle_hires(body: dict) -> dict:
 
 
 def _handle_lora_import(body: dict) -> dict:
-    """把训练产出的 LoRA 复制进 A1111 的 LoRA 目录。
-
-    只在用户明确点了「导入」并确认之后才会走到这里 —— 勾选 LoRA 不触发导入。
-    两道限制：源文件必须位于已配置的 LoRA 目录里，且不能已经在 A1111 目录内。
-    """
+    """Copy a training LoRA into the A1111 LoRA directory only after explicit user import confirmation, requiring the source to be within a configured LoRA directory and outside the A1111 directory."""
     raw = str(body.get("path") or "").strip()
     if not raw:
         return {"ok": False, "error": "没有指定文件"}
@@ -4797,10 +4626,7 @@ class Server(ThreadingHTTPServer):
     CONNECTION_IDLE_TIMEOUT = 30
     KEEP_ALIVE_TIMEOUT = 4
 
-    # 同时在跑的请求数上限。ThreadingHTTPServer 默认来一个请求开一个线程，内存
-    # 紧张时线程开不出来会直接抛 "can't start new thread"（2026-10-01 的
-    # client.err.log 里出现过，紧跟着还有 MemoryError），一个请求都处理不了还
-    # 会把异常刷进日志。超过上限时快速回 503，让前端自己重试，比雪崩强。
+    # Limit concurrent requests because ThreadingHTTPServer spawns a thread per request and memory pressure can raise can not start new thread followed by MemoryError, leaving no request handled and flooding logs; return 503 quickly above the limit so the frontend retries instead of collapsing.
     _active = 0
     _active_lock = threading.Lock()
     MAX_ACTIVE_REQUESTS = 32
@@ -4823,7 +4649,7 @@ class Server(ThreadingHTTPServer):
             return
         try:
             super().process_request(request, client_address)
-        except Exception:                     # noqa: BLE001 - 线程没开起来也要把名额还回去
+        except Exception:                     # Ignore broad exception warnings here because the slot must be released even if thread startup fails.
             with Server._active_lock:
                 Server._active = max(0, Server._active - 1)
             self.close_request(request)
@@ -4849,10 +4675,10 @@ class Server(ThreadingHTTPServer):
                 Server._active = max(0, Server._active - 1)
 
     def handle_error(self, request, client_address) -> None:
-        """连接被浏览器掐断是日常现象，只记真正的异常。"""
+        """Logs only real exceptions because browser-disconnected connections are routine."""
         import sys
         exc = sys.exc_info()[1]
-        # SSLError：手机那一路是 TLS，没证书 / 中途退出的客户端会在这里报错，是常态。
+        # SSLError occurs here for the mobile TLS path when clients lack certificates or disconnect midway, which is normal.
         if isinstance(exc, (ConnectionError, BrokenPipeError, TimeoutError, ssl.SSLError)):
             return
         super().handle_error(request, client_address)
@@ -4862,44 +4688,43 @@ def serve(port: int = CLIENT_PORT) -> None:
     ensure_dirs()
     _start_taskbar_icon_guard()
     _restore_downloads()
-    # 上一次「界面退出」留下的标记先清掉：那是给上一次那个托盘看的，
-    # 留着的话新起的托盘会以为「用户刚点了退出」，立刻自己收掉
+    # Clear the marker left by the previous UI exit first because it belongs to the previous tray; keeping it would make the new tray think the user just clicked exit and immediately shut itself down.
     try:
         QUIT_MARKER.unlink(missing_ok=True)
     except OSError:                                # noqa: BLE001
         pass
     gallery.init_db()
-    # 启动时自动把训练产出的 LoRA 链接进 A1111 目录（不用手动导入）
+    # On startup, automatically hard-link training-output LoRA into A1111 directories to avoid manual imports.
     try:
         result = resources.sync_loras_to_webui()
         if result.get("linked") or result.get("copied"):
-            print(f"自动同步 LoRA：硬链接 {len(result['linked'])} 个，复制 {len(result['copied'])} 个")
+            print(f"Auto-sync LoRA: hard links {len(result['linked'])} items, copied {len(result['copied'])} total")
         for item in result.get("failed") or []:
-            print(f"  LoRA 同步失败：{item}")
-    except Exception as exc:                     # noqa: BLE001 - 同步失败不该拦住启动
-        print(f"LoRA 自动同步出错（不影响使用）：{exc}")
+            print(f"  LoRA sync failed: {item}")
+    except Exception as exc:                     # Catch-all is intentional because sync failure must not block startup.
+        print(f"LoRA auto-sync error (does not affect use): {exc}")
     if (load_settings() or {}).get("mobile_enabled"):
         result = start_mobile()
         if result.get("running"):
             addresses = pairing.local_ipv4()
             shown = addresses[0] if addresses else "本机地址"
-            print(f"手机通道已启动：https://{shown}:{MOBILE_PORT}（要配对，配对页在 "
-                  f"http://127.0.0.1:{port}/pair）")
+            print(f"Mobile channel started: https://{shown}:{MOBILE_PORT} (pair at "
+                  f"http://127.0.0.1:{port}/pair)")
         else:
-            print(f"手机通道没起来：{result.get('error') or '未知原因'}")
-    # 后台查更新：填了 update_url 才会真的发请求（见 _update_loop）
+            print(f"Mobile channel failed to start: {result.get('error') or 'Unknown reason'}")
+    # Background update checks send a request only when update_url is configured, as in _update_loop.
     threading.Thread(target=_update_loop, daemon=True, name="update-check").start()
-    # 跑图安全阀：防睡眠 + 跑图期间资源采样 + 空闲释放底模（见 guard.py 开头说明）
+    # Generation safety guard: prevent sleep, sample resources during runs, and release the base model when idle, as documented at the top of guard.py.
     guard.start()
     httpd = Server(("127.0.0.1", port), Handler)
-    print(f"SD 客户端已启动：http://127.0.0.1:{port}")
-    # 后台先把资源清单扫一遍：手机/浏览器第一次打开时，底模和 LoRA 就不用现等
+    print(f"SD client started: http://127.0.0.1:{port}")
+    # Background scans the resource manifest once so the first mobile or browser open does not wait for base models and LoRAs.
     threading.Thread(target=lambda: resources.snapshot(force=True), daemon=True,
                      name="resources-warmup").start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("收到中断，退出")
+        print("Interrupted, exiting")
     finally:
         httpd.server_close()
 

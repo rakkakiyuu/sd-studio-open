@@ -7,7 +7,7 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.widget.Toast;
 
-/** 收安装结果。要么弹系统的「确认安装」，要么把失败原因说清楚。 */
+/* Collect installation results, either showing the system confirm-install prompt or clearly explaining the failure. */
 public class InstallReceiver extends BroadcastReceiver {
 
     static final String ACTION = "com.sdstudio.mobile.INSTALL_RESULT";

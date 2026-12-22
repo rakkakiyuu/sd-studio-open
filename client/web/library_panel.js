@@ -146,12 +146,6 @@ function renderLibraryResults(cats, sel) {
   $("libTitle").textContent = sel === "__page" ? `提示词库（${pageName}）`
     : (sel || "提示词库（全部）");
   $("libCount").textContent = `${total} 条${q ? "（搜索结果）" : ""}`;
-  if ($("libJpHint")) {
-    const stats = S.libDuplicateStats;
-    $("libJpHint").textContent = stats && stats.duplicate_groups
-      ? `已采用社区标签 ${stats.community_labels || 0} 条；仍有 ${stats.duplicate_groups} 组同名待核实`
-      : (stats?.community_labels ? `已采用社区标签 ${stats.community_labels} 条` : "");
-  }
   const pickedSet = new Set(pickedTerms().map((p) => promptTermKey(p.text)));
   $("libList").innerHTML = rows.length
     ? rows.map((r) => `

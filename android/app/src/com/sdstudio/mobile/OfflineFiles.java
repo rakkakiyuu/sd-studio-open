@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 
-/** 原图逐字节保存；只有长度和 SHA-256 均通过才替换正式文件。 */
+/* Save original images byte for byte and replace the official file only when both length and SHA-256 match. */
 final class OfflineFiles {
     private OfflineFiles() {}
 
@@ -43,7 +43,7 @@ final class OfflineFiles {
             }
             if (size != expectedSize || !hex(hash.digest()).equals(expectedHash))
                 throw new IOException(UiText.t("原图未完整传输，稍后重新同步", "原画像の転送が不完全でした。後で再同期します", "Original image transfer incomplete; will retry sync"));
-            // 正式文件按内容哈希命名；未完成文件始终不可见。
+            // Final files are named by content hash; unfinished files stay invisible.
             if (target.exists()) {
                 if (!target.delete()) throw new IOException(UiText.t("无法更新本地原图", "ローカル原画像を更新できません", "Could not update local original image"));
             }

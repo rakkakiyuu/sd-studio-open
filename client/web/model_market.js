@@ -1,5 +1,4 @@
-/* Civitai 底模市场。只处理底模搜索、下载和本机底模切换；
-   LoRA 的外部导航页继续复用现有本地/在线 LoRA 库。 */
+/* Civitai base model marketplace handles only base search, download, and local base switching; external LoRA navigation continues using existing local and online LoRA libraries. */
 (function () {
   "use strict";
 
@@ -223,7 +222,7 @@
     autoFillFrame = requestAnimationFrame(() => {
       const grid = $("modelMarketGrid");
       if (!state.active || state.retry || !state.cursor || state.loading || !grid || grid.offsetParent === null) return;
-      // 首屏不足一屏时继续补，滚动到接近底部时也继续补。
+      // Keep filling when the first screen is not full and when scrolling near the bottom.
       if (grid.scrollHeight <= grid.clientHeight + 180 || atLoadThreshold()) search(false);
     });
   }

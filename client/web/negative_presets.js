@@ -9,8 +9,7 @@ function splitNegativeTerms(text) {
     const char = source[index];
     if (escaped) { current += char; escaped = false; continue; }
     if (char === "\\") { current += char; escaped = true; continue; }
-    // 只有真正完整的附加网络标签才把尖括号当容器；>` 这类表情里的 `<`
-    // 必须保持普通字符，否则它后面的逗号会全部被吞成一个巨型 tag。
+    // Treat angle brackets as containers only for truly complete extra network tags and keep < literal in emoticons so later commas are not swallowed into one giant tag.
     const angleTag = char === "<" && /^<(?:lora|lyco|hypernet|embedding):[^>]*>/i.test(source.slice(index));
     if (char === "(" || char === "[" || angleTag) {
       stack.push({"(": ")", "[": "]", "<": ">"}[char]);

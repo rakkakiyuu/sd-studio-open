@@ -1,20 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  SD 出图台 手机壳。
-  安装包内置编辑页面，手机私有目录保留图库原图与参数。
-  配对证书仅用于原生网关与电脑通信；保存到系统相册是独立操作。
--->
+<!-- SD Generator mobile shell with a built-in editor page; gallery originals and parameters stay in the app private directory, the pairing certificate is only for native gateway communication with the PC, and saving to the system album is a separate action. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.sdstudio.mobile">
-    <!-- 版本号故意不写在这里：由 tools\build.ps1 注入，
-         它读的是 MainActivity.SHELL_VERSION，两处不会跑偏。 -->
+    <!-- Version is intentionally not written here; tools/build.ps1 injects it from MainActivity.SHELL_VERSION so the two cannot drift. -->
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- 自动搜索要问 ConnectivityManager 当前真实的 Wi-Fi 网络（不能把 VPN 网卡当网段） -->
+    <!-- Auto-discovery must query ConnectivityManager for the current real Wi-Fi network and never treat VPN interfaces as LAN subnets. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- 自己更新自己（装新 APK 时系统会再问一次，用户点「允许」） -->
+    <!-- Updates itself; installing a new APK triggers another system prompt where the user taps Allow. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application

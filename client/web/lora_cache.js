@@ -1,5 +1,4 @@
-/* 安卓本地模式：把 LoRA 封面提前交给原生网关缓存。
-   只在手机壳内启用；桌面浏览器仍按原生的 lazy-load 加载。 */
+/* Android local mode sends LoRA covers to the native gateway cache ahead of time, enabled only in the phone shell while desktop browsers keep native lazy loading. */
 (function () {
   "use strict";
 
@@ -35,9 +34,9 @@
           completed.add(url);
         })
         .catch(() => {
-          // 断线或单张损坏时允许下次资源刷新再试，不把失败永久记进 completed。
+          // On disconnect or a corrupt item, allow retry on the next resource refresh instead of marking it permanently completed.
           queued.delete(url);
-          // 切到在线下载页时主动让出本地网关线程，回来后再继续离线预取。
+          // Actively yield local gateway threads when switching to the online download page, then resume offline prefetch on return.
           if (paused && !completed.has(url)) {
             queued.add(url);
             queue.push(url);

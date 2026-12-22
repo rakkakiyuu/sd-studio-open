@@ -1,6 +1,6 @@
 // Compact Windows-native installer. Engine is streamed; downloads start only after consent.
 using Microsoft.Win32;using System;using System.Collections.Generic;using System.ComponentModel;using System.Diagnostics;using System.Drawing;using System.Drawing.Drawing2D;using System.IO;using System.Linq;using System.Net;using System.Reflection;using System.Runtime.InteropServices;using System.Security.Cryptography;using System.Text;using System.Threading;using System.Threading.Tasks;using System.Web.Script.Serialization;using System.Windows.Forms;
-[assembly:AssemblyTitle("SD Studio Setup")][assembly:AssemblyProduct("SD Studio")][assembly:AssemblyVersion("1.0.3.0")][assembly:AssemblyFileVersion("1.0.3.0")]
+[assembly:AssemblyTitle("SD Studio Setup")][assembly:AssemblyProduct("SD Studio")][assembly:AssemblyVersion("1.0.4.0")][assembly:AssemblyFileVersion("1.0.4.0")]
 namespace SDStudioSetup {
 sealed class DataModule {public string id{get;set;}public Dictionary<string,string> titles{get;set;}public string[] paths{get;set;}}
 sealed class ModuleCatalog {public DataModule[] modules{get;set;}}
@@ -407,7 +407,7 @@ void UpdateEstimate(){
     stepText.Text=T("spaceEstimate")+RequiredDiskGiB(totalBytes)+" GiB";
 }
 long RequiredDiskBytes(long downloadBytes){
-    // 全新安装硬性保底 20 GiB（ComfyUI 下载+解压+至少1个底模+缓存预留）；覆盖更新已有 ComfyUI 保底 2 GiB + 勾选模型。
+    // A fresh install requires a hard reserve of 20 GiB for ComfyUI download and extraction, at least one base model, and cache headroom, while an overwrite update of an existing ComfyUI reserves 2 GiB plus selected models.
     long floorGiB=NeedsComfyUIDownload()?20L:2L;
     return floorGiB*1073741824L+EstimatedModelDownload();
 }
@@ -647,7 +647,7 @@ void RequestClose(){
         Word("directory","Select destination location","选择安装位置","インストール先の指定");
         Word("directorySub","Where should SD Studio be installed?","你想将 SD Studio 安装在哪里？","SD Studio のインストール先を指定してください。");
         Word("path","Click Install to continue, or Browse to choose a different folder.","选择 SD Studio 的安装位置，然后点击安装。需要更换文件夹时，请点击“浏览”。","インストール先を確認してください。変更するには「参照」をクリックします。");
-        Word("setupTitle","Setup - SD Studio 1.0.3","安装 - SD Studio 1.0.3","セットアップ - SD Studio 1.0.3");
+        Word("setupTitle","Setup - SD Studio 1.0.4","安装 - SD Studio 1.0.4","セットアップ - SD Studio 1.0.4");
         Word("notice","Release notice and third-party licenses","许可与发布声明","公開に関する説明と第三者ライセンス");
         Word("noticeSub","Please read the following information before continuing.","继续前请阅读以下说明。","続ける前に以下の説明をお読みください。");
         Word("readNotice","I have read this notice","我已阅读此声明","この説明を読みました");Word("notReadNotice","I have not read this notice","我尚未阅读此声明","まだ読んでいません");
@@ -680,8 +680,7 @@ void RequestClose(){
     bool HasRetainedData(){return HasRetainedDataAt(target);}
     bool HasRetainedDataAt(string root){
         try{
-            // 卸载凭据标识本目录；额外的用户文件不属于清理模块，也不能使
-            // 保留数据失去身份。实际删除仍受模块清单和 Owned-Path 边界约束。
+            // The uninstall credential identifies this directory; extra user files are outside the cleanup module and must not lose the identity of retained data, while actual deletion still obeys the module manifest and Owned-Path boundary.
             var receiptPath=Path.Combine(root,"retained-data.json");
             if(File.Exists(receiptPath)){
                 var receipt=json.Deserialize<Dictionary<string,object>>(File.ReadAllText(receiptPath));
@@ -1086,7 +1085,7 @@ void RequestClose(){
             var installer=Path.Combine(target,"installer");var nonce=Guid.NewGuid().ToString("N");File.WriteAllText(Path.Combine(installer,"uninstall-request.json"),json.Serialize(new{product="sd-studio",root=target,nonce=nonce,data_modules=selectedData.ToArray()}),new UTF8Encoding(false));
             var preserved=new List<string>();if(!selectedData.Contains("auxiliary"))foreach(var item in package.components.Where(m=>m.embedded)){var file=Path.Combine(target,item.path.Replace('/',Path.DirectorySeparatorChar));if(File.Exists(file)){var save=Path.Combine(workspace,"retained-assets",item.path.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(save));File.Copy(file,save,true);preserved.Add(item.path);}}
             var completion=Path.Combine(workspace,"sd-studio-uninstall.done");bool needsCompletion=File.Exists(Path.Combine(installer,"uninstall-engine-version.txt"));
-            // 旧版原生卸载器会尝试删除空的安装根目录，临时文件用于保护用户原有目录。
+            // Legacy native uninstaller tries to delete an empty install root, and the temporary file protects the user existing directory.
             var guard=OwnsCreatedRoot(target)?null:Path.Combine(target,".sd-studio-preserve-"+nonce);
             if(guard!=null)using(new FileStream(guard,FileMode.CreateNew,FileAccess.Write)){}
             try{

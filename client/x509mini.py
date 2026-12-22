@@ -1,29 +1,4 @@
-"""纯标准库的 RSA / X.509 生成器（手机配对专用）。
-
-为什么有这个东西：配对流程要生成一套本机 CA、一张服务器证书，以及每台手机的
-客户端证书。原来的做法是调 Git for Windows 自带的 openssl.exe，但「任何装了 SD
-的电脑」上不保证有 Git；而 SD 环境自己的 Python 里也没有 cryptography —— 实测
-A1111 venv（3.10）、ComfyUI 便携版 python_embeded（3.12）、kohya venv 三个环境
-都是 False。想做成「有 SD 就能装」，就不能再挑机器上装了什么，于是这里用标准库
-把那几件小事自己做掉。
-
-只做这套协议要用的部分：
-
-  * 生成 RSA 密钥（2048 位），PKCS#8 / PKCS#1 的读与写
-  * 自签 CA、用 CA 签发服务器 / 客户端证书（sha256WithRSAEncryption）
-  * PEM / DER 互转、解析证书、算 SHA-256 指纹、解析并校验 CSR
-
-不做：证书链校验、CRL / OCSP、TLS 本身（TLS 交给标准库的 ssl）。
-
-安全取舍（都写在明面上，不藏着）：
-
-  * 随机数一律走 secrets（操作系统 CSPRNG），代码里不出现 random。
-  * 素数判定 = 小素数试除 + 随机底 Miller-Rabin；并保证 p≠q、|p−q| 足够大、
-    e 与 φ(n) 互素 —— 即避开 RSA 密钥生成里那几种经典的坑。
-  * 私钥明文落盘（与之前 openssl -nodes 的行为一致），靠文件权限保护。
-  * 纯 Python 的模幂不是常数时间运算，理论上本机可以靠侧信道观测。这是一台
-    局域网自用工具，接受这个取舍；不要拿它去对外网提供服务。
-"""
+"""Pure-stdlib RSA and X.509 generator for phone pairing that creates the local CA, server certificate, and per-phone client certificates without Git openssl or cryptography, covering RSA keys, PKCS8 and PKCS1, CA-signed certificates, PEM and DER conversion, certificate parsing, SHA-256 fingerprints, and CSR validation, but not chain validation, CRL or OCSP, or TLS itself."""
 
 from __future__ import annotations
 
@@ -43,7 +18,7 @@ __all__ = [
     "parse_csr", "csr_from_key",
 ]
 
-# ---------------------------------------------------------------- OID 常量
+# OID constants
 
 OID_RSA_ENCRYPTION = "1.2.840.113549.1.1.1"
 OID_SHA256_WITH_RSA = "1.2.840.113549.1.1.11"
@@ -59,7 +34,7 @@ OID_AUTHORITY_KEY_ID = "2.5.29.35"
 EKU_SERVER_AUTH = "1.3.6.1.5.5.7.3.1"
 EKU_CLIENT_AUTH = "1.3.6.1.5.5.7.3.2"
 
-# 密钥用途位（X.509 KeyUsage 的位序号，0 是最高位）
+# Key usage bits (X.509 KeyUsage bit index, 0 is most significant).
 KU_DIGITAL_SIGNATURE = 0
 KU_KEY_ENCIPHERMENT = 2
 KU_KEY_CERT_SIGN = 5
@@ -67,11 +42,11 @@ KU_CRL_SIGN = 6
 
 
 class X509Error(Exception):
-    """带中文说明的错误，可以直接显示给用户。"""
+    """Raise an error with a Chinese message that can be shown directly to users."""
 
 
 class RsaKey:
-    """一把 RSA 私钥（含 CRT 参数，签名时用中国剩余定理加速）。"""
+    """Represent an RSA private key with CRT parameters for faster signing via the Chinese remainder theorem."""
 
     __slots__ = ("n", "e", "d", "p", "q", "dp", "dq", "qinv")
 
@@ -91,7 +66,7 @@ class RsaKey:
         return (self.n.bit_length() + 7) // 8
 
 
-# ---------------------------------------------------------------- DER 编码
+# DER encoding.
 
 def _length(count: int) -> bytes:
     if count < 0x80:
@@ -118,7 +93,7 @@ def _int(value: int) -> bytes:
     if value == 0:
         return _tlv(0x02, b"\x00")
     body = value.to_bytes((value.bit_length() + 7) // 8, "big")
-    if body[0] & 0x80:                       # 最高位是符号位，补一个 0 保持正数
+    if body[0] & 0x80:                       # The top bit is the sign bit, so prepend a zero to keep the number positive.
         body = b"\x00" + body
     return _tlv(0x02, body)
 
@@ -151,21 +126,21 @@ def _oid(dotted: str) -> bytes:
 
 
 def _time(when: datetime) -> bytes:
-    """1950–2049 用 UTCTime，其余用 GeneralizedTime（RFC 5280 的规定）。"""
+    """Encode years 1950 to 2049 as UTCTime and others as GeneralizedTime per RFC 5280."""
     if 1950 <= when.year < 2050:
         return _tlv(0x17, when.strftime("%y%m%d%H%M%SZ").encode("ascii"))
     return _tlv(0x18, when.strftime("%Y%m%d%H%M%SZ").encode("ascii"))
 
 
 def _name_cn(cn: str) -> bytes:
-    """一个只有 CN 的 Name（RDNSequence），与 openssl 的写法一致。"""
+    """Builds a CN-only Name RDNSequence matching openssl formatting."""
     return _seq(_set(_seq(_oid(OID_CN), _tlv(0x0C, cn.encode("utf-8")))))
 
 
-# ---------------------------------------------------------------- DER 解析
+# DER parsing.
 
 def _tlv_at(data: bytes, pos: int) -> tuple:
-    """读一个 TLV，返回 (tag, 内容起点, 整个 TLV 的终点)。"""
+    """Read one TLV and return tag, content start, and end of the whole TLV."""
     if pos + 2 > len(data):
         raise X509Error("DER 数据被截断")
     tag = data[pos]
@@ -188,7 +163,7 @@ def _tlv_at(data: bytes, pos: int) -> tuple:
 
 
 def _children(data: bytes) -> list:
-    """把一个 constructed 值的内容拆成 [(tag, 整个 TLV, 内容)]。"""
+    """Split a constructed value into a list of tag, full TLV, and content."""
     items = []
     pos = 0
     while pos < len(data):
@@ -210,7 +185,7 @@ def _int_value(content: bytes) -> int:
 
 
 def der_from_pem(text: str) -> bytes:
-    """把 PEM 拆成 DER。不校验标签 —— 证书、公钥、CSR 都用它。"""
+    """Convert PEM to DER without validating labels, used for certificates, public keys and CSRs."""
     body = []
     inside = False
     for line in str(text or "").splitlines():
@@ -239,7 +214,7 @@ def pem(der: bytes, label: str = "CERTIFICATE") -> str:
     return "\n".join(lines) + "\n"
 
 
-# ---------------------------------------------------------------- RSA 密钥
+# RSA keys.
 
 def _small_primes(limit: int = 3000) -> tuple:
     flags = bytearray([1]) * limit
@@ -283,17 +258,17 @@ def _random_prime(bits: int, e: int) -> int:
         candidate = secrets.randbits(bits) | (1 << (bits - 1)) | 1
         if any(candidate % prime == 0 for prime in _SMALL_PRIMES):
             continue
-        if (candidate - 1) % e == 0:        # 保证 gcd(p−1, e) = 1（e 是素数）
+        if (candidate - 1) % e == 0:        # Ensure gcd(p-1, e) = 1, since e is prime.
             continue
-        if not _is_probable_prime(candidate, 2):      # 先用两轮筛掉绝大多数合数
+        if not _is_probable_prime(candidate, 2):      # Use two rounds to filter out most composite numbers.
             continue
-        if not _is_probable_prime(candidate, 16):     # 过了再认真确认
+        if not _is_probable_prime(candidate, 16):     # Confirm seriously only after passing.
             continue
         return candidate
 
 
 def generate_rsa(bits: int = 2048) -> RsaKey:
-    """生成一把 RSA 私钥。2048 位在这台机器上约 1 秒。"""
+    """Generates a 2048-bit RSA private key in about one second on this machine."""
     if bits < 2048:
         raise X509Error("RSA 密钥不短于 2048 位")
     e = 65537
@@ -303,7 +278,7 @@ def generate_rsa(bits: int = 2048) -> RsaKey:
         q = _random_prime(bits - half, e)
         if p == q:
             continue
-        if abs(p - q) < (1 << (half - 100)):    # 两个素数离太近会被 Fermat 分解
+        if abs(p - q) < (1 << (half - 100)):    # Primes that are too close can be factored by Fermat method.
             continue
         n = p * q
         if n.bit_length() != bits:
@@ -318,7 +293,7 @@ def _pkcs1_private_der(key: RsaKey) -> bytes:
 
 
 def rsa_private_pem(key: RsaKey) -> str:
-    """写成 PKCS#8（BEGIN PRIVATE KEY）—— ssl 与各家工具都认这种。"""
+    """Write PKCS#8 BEGIN PRIVATE KEY format accepted by ssl and common tools."""
     inner = _octet_string(_pkcs1_private_der(key))
     pkcs8 = _seq(_int(0), _seq(_oid(OID_RSA_ENCRYPTION), _null()), inner)
     return pem(pkcs8, "PRIVATE KEY")
@@ -333,14 +308,14 @@ def _parse_pkcs1_private(content: bytes) -> RsaKey:
 
 
 def private_key_from_pem(text: str) -> RsaKey:
-    """读 PKCS#8 / PKCS#1 两种写法的 RSA 私钥（PKCS#8 支持带属性或带公钥的版本）。"""
+    """Read RSA private keys in PKCS#8 or PKCS#1 form, including PKCS#8 variants with attributes or a public key."""
     der = der_from_pem(text)
     outer = _children(der)
     if not outer:
         raise X509Error("私钥是空的")
     inner = _children(outer[0][2])
     if len(inner) >= 3 and inner[1][0] == 0x30:
-        # PKCS#8：version, algorithm, privateKey(OCTET STRING), 可能还有 [0]/[1]
+        # PKCS#8: version, algorithm, privateKey as OCTET STRING, and possibly [0] or [1].
         for tag, _raw, content in inner:
             if tag == 0x04:
                 return _parse_pkcs1_private(_only_child(content)[2])
@@ -349,13 +324,13 @@ def private_key_from_pem(text: str) -> RsaKey:
 
 
 def rsa_public_spki_der(key: RsaKey) -> bytes:
-    """RSAPublicKey 外面套上 SubjectPublicKeyInfo。"""
+    """Wrap an RSAPublicKey in SubjectPublicKeyInfo."""
     rsa_public = _seq(_int(key.n), _int(key.e))
     return _seq(_seq(_oid(OID_RSA_ENCRYPTION), _null()), _bit_string(rsa_public))
 
 
 def rsa_public_from_spki(spki: bytes) -> tuple:
-    """从 SPKI 里取出 (模数, 指数)，顺便确认它确实是 RSA。"""
+    """Extracts modulus and exponent from SPKI and confirms the key is RSA."""
     items = _children(_only_child(spki)[2])
     if len(items) < 2:
         raise X509Error("公钥结构不对")
@@ -365,7 +340,7 @@ def rsa_public_from_spki(spki: bytes) -> tuple:
     bits = items[1][2]
     if not bits or bits[0] != 0:
         raise X509Error("公钥 BIT STRING 的格式不对")
-    # BIT STRING 的内容是 RSAPublicKey 的 DER，再往里一层才是 modulus / exponent
+    # BIT STRING content is the DER of RSAPublicKey, with modulus and exponent one level deeper.
     values = _children(_only_child(bits[1:])[2])
     if len(values) < 2:
         raise X509Error("RSAPublicKey 结构不对")
@@ -387,9 +362,9 @@ def _oid_text(content: bytes) -> str:
 
 
 def spki_from_public_pem(text: str) -> bytes:
-    """手机送来的是 SubjectPublicKeyInfo（BEGIN PUBLIC KEY）。原样返回 DER。"""
+    """Return DER unchanged from the SubjectPublicKeyInfo BEGIN PUBLIC KEY sent by the phone."""
     der = der_from_pem(text)
-    modulus, exponent = rsa_public_from_spki(der)      # 顺带做格式校验
+    modulus, exponent = rsa_public_from_spki(der)      # Also validate the format.
     if modulus.bit_length() < 1024:
         raise X509Error(f"公钥太短（{modulus.bit_length()} 位），至少要 1024 位")
     if exponent < 3 or exponent % 2 == 0:
@@ -398,7 +373,7 @@ def spki_from_public_pem(text: str) -> bytes:
 
 
 def _spki_key_id(spki: bytes) -> bytes:
-    """RFC 5280 的 SKI 做法之一：对 BIT STRING 的内容取 SHA-1。"""
+    """Compute the RFC 5280 SKI variant by taking SHA-1 over the BIT STRING content."""
     items = _children(_only_child(spki)[2])
     bits = items[-1][2]
     if not bits or bits[0] != 0:
@@ -406,14 +381,14 @@ def _spki_key_id(spki: bytes) -> bytes:
     return hashlib.sha1(bits[1:]).digest()
 
 
-# ---------------------------------------------------------------- 签名
+# Signing.
 
 def _pkcs1_digest_info(digest: bytes) -> bytes:
     return _seq(_seq(_oid(OID_SHA256), _null()), _octet_string(digest))
 
 
 def _rsa_private_op(key: RsaKey, value: int) -> int:
-    """中国剩余定理版的私钥运算（比直接算 m^d mod n 快三倍左右）。"""
+    """Use CRT-based private key operations, roughly three times faster than direct m^d mod n."""
     m1 = pow(value % key.p, key.dp, key.p)
     m2 = pow(value % key.q, key.dq, key.q)
     h = (key.qinv * (m1 - m2)) % key.p
@@ -443,7 +418,7 @@ def _verify(spki: bytes, data: bytes, signature: bytes) -> bool:
     return hmac.compare_digest(value.to_bytes(size, "big"), block)
 
 
-# ---------------------------------------------------------------- 证书
+# Certificates.
 
 def _key_usage_der(bits: list) -> bytes:
     highest = max(bits)
@@ -469,7 +444,7 @@ def _general_name(spec: str) -> bytes:
     if kind.upper() == "DNS":
         try:
             raw = value.encode("ascii")
-        except UnicodeEncodeError:                 # 中文主机名走 IDNA，别让证书签不出来
+        except UnicodeEncodeError:                 # Chinese hostnames use IDNA so the certificate can be issued.
             raw = value.encode("idna")
         return _tlv(0x82, raw)
     if kind.upper() == "IP":
@@ -486,7 +461,7 @@ def _build_cert(subject: bytes, spki: bytes, issuer: bytes, issuer_key: RsaKey,
                 is_ca: bool = False) -> bytes:
     now = datetime.now(timezone.utc).replace(microsecond=0)
     extensions = [
-        # CA 必须标 critical；叶子证书写 CA:FALSE（Java 对这条比较在意）
+        # CA must be marked critical; leaf certificates write CA:FALSE because Java is sensitive to this.
         _extension(OID_BASIC_CONSTRAINTS,
                    _seq(b"\x01\x01\xff") if is_ca else _seq(), True),
     ]
@@ -523,7 +498,7 @@ def _build_cert(subject: bytes, spki: bytes, issuer: bytes, issuer_key: RsaKey,
 
 
 def make_self_signed(cn: str, days: int = 3650, is_ca: bool = True) -> tuple:
-    """生成一把新密钥 + 一张自签证书。返回 (证书 DER, 私钥)。"""
+    """Generates a new key and self-signed certificate, returning certificate DER and private key."""
     key = generate_rsa()
     spki = rsa_public_spki_der(key)
     name = _name_cn(cn)
@@ -534,7 +509,7 @@ def make_self_signed(cn: str, days: int = 3650, is_ca: bool = True) -> tuple:
 
 
 def parse_cert(der: bytes) -> dict:
-    """取出后续要用的字段：签发者 / 主体 / 公钥 / SKI / 序列号。"""
+    """Extract issuer, subject, public key, SKI, and serial number for later use."""
     top = _children(_only_child(der)[2])
     if len(top) < 3:
         raise X509Error("证书结构不对")
@@ -575,7 +550,7 @@ def parse_cert(der: bytes) -> dict:
 def issue_cert(cn: str, spki: bytes, ca_cert_der: bytes, ca_key: RsaKey,
                days: int = 825, sans: tuple = (), eku: str = "",
                subject_der: bytes = None) -> bytes:
-    """用 CA 签一张叶子证书。subject_der 不为空时原样使用（CSR 里带的主题）。"""
+    """Sign a leaf certificate with the CA, using subject_der verbatim when non-empty for the CSR-provided subject."""
     ca = parse_cert(ca_cert_der)
     return _build_cert(subject=subject_der or _name_cn(cn), spki=spki,
                        issuer=ca["subject_der"], issuer_key=ca_key,
@@ -584,16 +559,12 @@ def issue_cert(cn: str, spki: bytes, ca_cert_der: bytes, ca_key: RsaKey,
 
 
 def cert_fingerprint(der: bytes) -> str:
-    """证书的 SHA-256 指纹（十六进制小写）—— 设备身份就是这个。"""
+    """Compute the SHA-256 fingerprint of a certificate in lowercase hex as the device identity."""
     return hashlib.sha256(der).hexdigest()
 
 
 def subject_alt_names(der: bytes) -> list:
-    """把证书里的 SAN 读成人看得懂的列表：["DNS:localhost", "IP:127.0.0.1"]。
-
-    注意 IP 在 DER 里是 4 字节二进制，不是字符串 —— 手机端的 hostMatches()
-    也是按这个规则比对的。
-    """
+    """Parses certificate SAN entries into a readable list such as DNS:localhost and IP:127.0.0.1, noting IP values are four-byte binary in DER and hostMatches uses the same rule."""
     extension = parse_cert(der)["extensions"].get(OID_SUBJECT_ALT_NAME)
     if not extension:
         return []
@@ -611,14 +582,14 @@ def subject_alt_names(der: bytes) -> list:
 # ---------------------------------------------------------------- CSR
 
 def csr_from_key(cn: str, key: RsaKey) -> str:
-    """生成一张 CSR（自检工具用；手机那边是自己生成密钥、直接送公钥）。"""
+    """Generate a CSR for self-check tooling since phones generate their own keys and send public keys directly."""
     body = _seq(_int(0), _name_cn(cn), rsa_public_spki_der(key), _tlv(0xA0, b""))
     csr = _seq(body, _seq(_oid(OID_SHA256_WITH_RSA), _null()), _bit_string(_sign(key, body)))
     return pem(csr, "CERTIFICATE REQUEST")
 
 
 def parse_csr(text_or_der) -> dict:
-    """解析 CSR：取出主题与公钥，并校验它自己的签名。"""
+    """Parse a CSR to extract its subject and public key and verify its own signature."""
     der = text_or_der if isinstance(text_or_der, bytes) else der_from_pem(text_or_der)
     top = _children(_only_child(der)[2])
     if len(top) < 3:

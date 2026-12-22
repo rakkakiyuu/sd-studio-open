@@ -1,4 +1,4 @@
-"""以出图台现有请求和响应格式调用 ComfyUI。"""
+"""Call ComfyUI using the existing image generation request and response format."""
 
 from __future__ import annotations
 
@@ -94,14 +94,13 @@ def _object_options(api: ComfyBackend, node: str, key: str) -> list[str]:
 
 
 def match_model_option(wanted: str, names: list[str]) -> str:
-    """按 ComfyUI 的实际匹配规则返回唯一资源名；缺失或重名返回空串。"""
+    """Returns the unique resource name under actual ComfyUI matching rules, or an empty string when missing or duplicated."""
     requested = re.sub(r"\s+\[[a-fA-F0-9]+\]$", "", str(wanted or ""))
     requested = requested.replace("\\", "/").casefold()
     exact = [name for name in names if name.replace("\\", "/").casefold() == requested]
     if len(exact) == 1:
         return exact[0]
-    # LoRA 版本名常含点（如 chen-bin_v4.0）；Path.stem 会把 ".0" 当扩展名，
-    # 因而必须只剥掉 ComfyUI 认识的模型后缀，再按文件名本身比较。
+    # LoRA version names often contain dots such as chen-bin_v4.0, and Path.stem treats .0 as an extension, so strip only model suffixes recognized by ComfyUI before comparing the filename itself.
     path_matches = [name for name in names if _without_model_extension(name) == requested]
     if len(path_matches) == 1:
         return path_matches[0]
@@ -328,7 +327,7 @@ def _inpaint_sampling_size(original_size: tuple[int, int],
     width, height = original_size
     longest = max(width, height)
     crop_width, crop_height = crop_box[2] - crop_box[0], crop_box[3] - crop_box[1]
-    # Anima Turbo 对照通过的范围。大蒙版和狭长裁剪保留底图尺寸。
+    # Anima Turbo comparison range; large masks and narrow crops keep the base image dimensions.
     if adaptive and 1024 < longest <= 1536 and max(crop_width, crop_height) <= 768:
         scaled_width = width * 1024 // longest // 8 * 8
         scaled_height = height * 1024 // longest // 8 * 8
@@ -444,7 +443,7 @@ def _completed_event(state: dict, event: dict) -> bool:
     if not prompt_id or "node" not in data or data["node"] is not None:
         return False
     with _lock:
-        # 每段工作流使用独立 client_id；缓存命中时完成事件可能先于 POST 回包。
+        # Each workflow uses a distinct client_id; a cached completion event may arrive before the POST response.
         if state["id"] not in (None, prompt_id):
             return False
         state["completed"].set()
@@ -521,7 +520,7 @@ def _watch_progress(api: ComfyBackend, client_id: str, state: dict, ready: Event
                     break
                 _apply_progress_event(state, event)
     except (OSError, RuntimeError, ValueError, TypeError, WebSocketException) as exc:
-        # 断线仍可以用 history 取回结果。进度保留最后一次真实采样事件。
+        # Results can still be fetched with history after disconnection; progress keeps the last real sampling event.
         _set_progress_error(state, exc)
     finally:
         ready.set()
@@ -529,7 +528,7 @@ def _watch_progress(api: ComfyBackend, client_id: str, state: dict, ready: Event
 
 async def _watch_progress_aiohttp(api: ComfyBackend, client_id: str, state: dict,
                                   ready: Event, stop: Event, aiohttp) -> None:
-    """优先复用 ComfyUI 自带的 aiohttp，避免客户端漏装 websockets 时进度静默归零。"""
+    """Prefer reusing the bundled ComfyUI aiohttp to prevent silently zeroed progress when clients lack websockets."""
     address = api.base.replace("http://", "ws://", 1) + "/ws?clientId=" + client_id
     async with aiohttp.ClientSession(trust_env=False) as session:
         async with session.ws_connect(address, timeout=2, heartbeat=30) as conn:
@@ -622,7 +621,7 @@ def active_control_unit(unit: dict) -> bool:
     try:
         return weight in (None, "") or float(weight) != 0
     except (TypeError, ValueError):
-        # 交给现有请求校验报错，别把无效权重当作零。
+        # Let existing request validation report the error instead of treating invalid weights as zero.
         return True
 
 
@@ -684,7 +683,7 @@ def _diffusion(kind: str, p: dict, timeout: float, *, adaptive_inpaint: bool = T
         raise ComfyError("ComfyUI 需要明确选择底模")
     if opts.get("CLIP_stop_at_last_layers", 1) != 1:
         raise ComfyError("ComfyUI 迁移模式尚未支持自定义 Clip skip")
-    # 运行时惰性导入，避免 resources -> comfy_compat 的模块初始化环。
+    # Lazy runtime import avoids the resources to comfy_compat module initialization cycle.
     import resources
     capability = resources.checkpoint_capabilities(checkpoint)
     if not capability["supported"]:
@@ -756,7 +755,7 @@ def _diffusion(kind: str, p: dict, timeout: float, *, adaptive_inpaint: bool = T
                     if min(size) <= 0:
                         raise ComfyError("底图太小，无法编码")
                     data = _encode(original.crop(box).resize(size, Image.Resampling.LANCZOS))
-                    # 合成只做一次。节点生成裁剪区，旧尺寸上的蒙版控制回贴透明度。
+                    # Compose only once; the node generates the crop region and the mask on the old size controls paste-back opacity.
                     raw_mask = _encode(original_mask.crop(box).resize(size, Image.Resampling.LANCZOS))
                     composite = (original.copy(), original_mask.crop(box), box)
                     control_size = original.size
@@ -850,7 +849,7 @@ def _refine(image: str, request: dict, seed: int, units: list[dict], timeout: fl
 
 
 def available_moss_encoder(api: ComfyBackend | None = None) -> str:
-    """返回 ComfyUI 中已安装的 MOSS / Qwen3.5 文本编码器文件名，缺失返回空串。"""
+    """Return the installed ComfyUI MOSS or Qwen3.5 text encoder filenames, or an empty string if missing."""
     client = api or _api()
     options = _object_options(client, "CLIPLoader", "clip_name")
     for name in workflow.MOSS_ENCODERS:
@@ -865,14 +864,14 @@ def generate_text(
     max_length: int = 1024, seed: int = 42, temperature: float = 0.65,
     timeout: float = 180,
 ) -> str:
-    """通过 ComfyUI 内置 Qwen3.5-9B + TextGenerateV2 执行文本/多模态生成。"""
+    """Run text and multimodal generation through ComfyUI built-in Qwen3.5-9B with TextGenerateV2."""
     api = _api()
     encoder = available_moss_encoder(api)
     if not encoder:
         raise ComfyError("未找到 Qwen3.5 文本编码器（需要安装 " + " / ".join(workflow.MOSS_ENCODERS) + "）")
     image_name = ""
     if image_bytes:
-        # 统一转 PNG 并限制最长边 768px，加快 Qwen3.5-VL 编码且不占多余显存。
+        # Convert to PNG and cap the longest side at 768px to speed up Qwen3.5-VL encoding without extra VRAM.
         with Image.open(BytesIO(image_bytes)) as opened:
             img = opened.convert("RGB")
             if max(img.size) > 768:
@@ -892,7 +891,7 @@ def generate_text(
     try:
         return api.wait_text(prompt_id, output, timeout=timeout)
     finally:
-        # 释放 TextGenerateV2 的 KV/执行缓存，保留已加载的 Qwen3.5 权重供紧随其后的生图复用。
+        # Release TextGenerateV2 KV and execution caches while keeping loaded Qwen3.5 weights for the following image generation.
         try:
             api._request("/free", {"unload_models": False, "free_memory": True})
         except Exception:

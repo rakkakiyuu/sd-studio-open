@@ -1,8 +1,4 @@
-/* 图库缩略图条：24 张一页，可一直加载到第 25 张及以后。
-
-   i2i.js / inpaint.js 共用同一个实现：分页 offset 由服务端返回的 total 约束，
-   按 id 去重；失败保留已加载的图并显示「重试」；切换面板/重新打开时选中态保留。
-   本文件不依赖 app.js 的私有变量，只使用全局 api() / escapeHtml()。 */
+/* Gallery thumbnail strip: 24 per page and it can keep loading to the 25th item and beyond; i2i.js and inpaint.js share one implementation where paging offset is bounded by the server total, items are deduped by id, failures keep loaded images and show Retry, and selection persists when switching panels or reopening; this file uses only global api() and escapeHtml() without private app.js variables. */
 (function () {
   "use strict";
 
@@ -116,7 +112,7 @@
         if (generation !== state.generation) return;
         const incoming = (Array.isArray(data?.items) ? data.items : [])
           .filter((item) => item && Number.isFinite(Number(item.id)));
-        // offset 按服务端实际返回条数前进；即使全部是重复项也必须前进，避免死循环。
+        // Advance offset by the actual number of items returned by the server, even when all are duplicates, to avoid an infinite loop.
         state.offset += incoming.length;
         if (data && Number.isFinite(Number(data.total))) state.total = Number(data.total);
         incoming.forEach((item) => {
@@ -171,7 +167,7 @@
     }
 
     function keepAlive() {
-      // 面板重新打开：刷新最新图库列表，同时保留当前选中项，确保新生成的图片立即可选。
+      // Reopening the panel refreshes the latest gallery list while keeping the current selection so newly generated images are immediately selectable.
       return refresh();
     }
 

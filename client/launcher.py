@@ -1,23 +1,4 @@
-"""无窗口启动器：双击启动用的 .vbs 之后，真正干活的就是这个文件。
-
-由 pythonw.exe 调起，所以全程不弹控制台窗口。它负责四件事：
-
-  1. 挑一个**能 import PIL 的解释器**。ComfyUI 模式优先使用
-     `comfyui\runtime\aux-python`，再回退到探测到的后端 Python、客户端自带 venv
-     和系统 Python。系统 Python 常常没装 Pillow，所以排最后。
-  2. 判断旧客户端该不该关：正在出图就绝不动它；没任务在跑、而且后台跑的
-     是**改过代码之后的旧版本**，才关掉重开。
-  3. 启动 HTTP 服务（`run.py --no-browser`），日志写 data\\logs\\client.log。
-  4. 开界面：已经有「SD Studio」窗口就把它拉到前面，没有才新开一个 —— 避免
-     双击几次就堆出好几个窗口。
-
-命令行（给自己调试用，正常双击不用管）：
-
-    --dry-run     只看它打算怎么做，什么都不改
-    --no-window   只重启服务，不开界面
-    --restart     不管代码旧不旧，强制重启（没有任务在跑才生效）
-    --keep-size   不动界面窗口尺寸（不想让它纠正浏览器记住的大小时用）
-"""
+"""Windowless launcher run by pythonw after the startup vbs, choosing an interpreter that can import PIL, closing an old client only when no job is running and its code is outdated, starting the HTTP service with logs to data/logs/client.log, and reusing an existing SD Studio window; supports debug flags such as - -dry-run, - -no-window and - -restart."""
 
 from __future__ import annotations
 
@@ -46,13 +27,10 @@ LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Default\AppData\Lo
 
 
 def interpreter_candidates() -> list:
-    """按「最可能能用」排序的解释器候选。
-
-    换台电脑时这里不用改：探测到的 SD 后端自带 python，路径已经算好了。
-    """
+    """Orders interpreter candidates by likelihood of working, requiring no edits on another machine because the detected SD backend bundled Python path is already computed."""
     out: list = []
     if BACKEND.get("api") == detect.API_COMFY:
-        # ComfyUI 辅助环境与主运行时分离，避免复用或扫描旧 A1111 安装。
+        # Keep the ComfyUI helper environment separate from the main runtime to avoid reusing or scanning old A1111 installations.
         override = os.environ.get("SD_STUDIO_COMFY_AUX_PYTHON")
         if override:
             out.append(Path(override))
@@ -68,7 +46,7 @@ def interpreter_candidates() -> list:
     for name in ("pythonw.exe", "python.exe"):
         out.append(LOCALAPPDATA / "Programs" / "Python" / "Python310" / name)
         out.append(LOCALAPPDATA / "Programs" / "Python" / "Python312" / name)
-    # 去重但保持顺序
+    # Deduplicate while preserving order.
     seen: set = set()
     unique: list = []
     for item in out:
@@ -90,7 +68,7 @@ CHROME_BROWSERS = [
 
 
 def ordered_browsers() -> list[Path]:
-    """按系统默认浏览器优先级排列可用 Chromium 浏览器（Chrome / Edge）。"""
+    """List available Chromium browsers Chrome and Edge in system default browser priority order."""
     prog_id = ""
     try:
         with winreg.OpenKey(
@@ -113,11 +91,11 @@ def ordered_browsers() -> list[Path]:
 
 LOG = LOGS_DIR / "launcher.log"
 WINDOW_TITLE = f"SD Studio · {CLIENT_PORT}"
-DETACHED = 0x00000008          # DETACHED_PROCESS：子进程不带控制台窗口
+DETACHED = 0x00000008          # DETACHED_PROCESS runs the child process without a console window.
 CREATE_NO_WINDOW = 0x08000000
 
 
-# ------------------------------------------------------------------ 小工具
+# Utilities.
 
 def log(message: str) -> None:
     LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -130,7 +108,7 @@ def log(message: str) -> None:
 
 
 def resolve_ui_language() -> str:
-    """与 portable.py / tray.ps1 一致：优先读 web-ui-language.txt，否则按系统 UI 语言回退。"""
+    """Match portable.py and tray.ps1 by reading web-ui-language.txt first and falling back to the system UI language."""
     try:
         saved = (HERE / "data" / "web-ui-language.txt").read_text(encoding="utf-8").strip().lower()
     except (OSError, UnicodeError):
@@ -219,7 +197,7 @@ def launcher_text(key: str, **params: object) -> str:
 
 
 def message_box(text: str, title: str = "SD Studio") -> None:
-    """pythonw 没有控制台，出问题只能靠弹窗。"""
+    """Show a popup on errors because pythonw has no console."""
     try:
         ctypes.windll.user32.MessageBoxW(None, text, title, 0x40000 | 0x10)  # MB_ICONERROR
     except Exception:                              # noqa: BLE001
@@ -239,7 +217,7 @@ def http_json(path: str, timeout: float = 5.0) -> dict:
 
 
 def active_jobs() -> list:
-    """正在生成/排队的任务。有的话就不重启，免得打断出图。"""
+    """Reports tasks currently generating or queued so restarts are skipped and image generation is not interrupted."""
     try:
         return [j for j in http_json("/api/jobs").get("jobs", [])
                 if j.get("status") in ("running", "queued")]
@@ -248,7 +226,7 @@ def active_jobs() -> list:
 
 
 def running_server() -> dict:
-    """老版本后端没有 server 字段 —— 那就当成「旧代码」处理。"""
+    """Treat old backends without a server field as legacy code."""
     try:
         info = http_json("/api/status", timeout=8).get("server") or {}
         return info if isinstance(info, dict) else {}
@@ -257,7 +235,7 @@ def running_server() -> dict:
 
 
 def newest_code_mtime() -> float:
-    """本目录里最新的 .py 修改时间（启动器自己不算：它不参与服务端逻辑）。"""
+    """Return the newest .py modification time in this directory, excluding the launcher itself which is not part of server logic."""
     newest = 0.0
     for path in HERE.glob("*.py"):
         if path.name == Path(__file__).name:
@@ -294,10 +272,10 @@ def owned_listener(info: dict) -> str:
 
 
 def stop_old(port: int, pid: str, wait_seconds: float = 20.0) -> bool:
-    """等待本安装的服务释放端口。"""
+    """Wait for the service of this installation to release its port."""
     if pid not in listening_pids(port):
         return not port_open(port)
-    log(f"关掉旧客户端 pid={pid}")
+    log(f"Shutting down old client pid={pid}")
     subprocess.run(["taskkill", "/PID", pid, "/F"], capture_output=True, check=False,
                    creationflags=CREATE_NO_WINDOW)
     deadline = time.time() + wait_seconds
@@ -308,13 +286,13 @@ def stop_old(port: int, pid: str, wait_seconds: float = 20.0) -> bool:
     return not port_open(port)
 
 
-# ------------------------------------------------------------------ 解释器
+# Interpreter.
 
 _interpreter_cache: Path | None = None
 
 
 def pick_interpreter() -> Path | None:
-    """第一个既能跑、又能 import PIL 的解释器。"""
+    """Returns the first interpreter that can run and import PIL."""
     global _interpreter_cache
     if _interpreter_cache is not None:
         return _interpreter_cache
@@ -326,33 +304,28 @@ def pick_interpreter() -> Path | None:
                                    capture_output=True, timeout=60,
                                    creationflags=CREATE_NO_WINDOW)
         except (OSError, subprocess.TimeoutExpired) as exc:
-            log(f"{candidate.name} 探测失败：{exc}")
+            log(f"{candidate.name} probe failed: {exc}")
             continue
         if probe.returncode == 0:
             _interpreter_cache = candidate
             return candidate
-        log(f"{candidate} 能跑但缺 Pillow，跳过")
+        log(f"{candidate} runs but lacks Pillow; skipping")
     return None
 
 
-# ------------------------------------------------------------------ 界面窗口
+# UI windows.
 
 _window_icon_handles: tuple[int, int] | None = None
 
 
 def app_window_icon_handles() -> tuple[int, int] | None:
-    """加载任务栏用的大/小图标。
-
-    `--app` 打开的窗口属于 Edge/Chrome，任务栏默认取浏览器自己的图标
-    或浏览器缓存里的 favicon。仅替换网页 favicon 不能让已缓存的任务栏
-    立即刷新，所以启动器还需要把图标直接设到窗口上。
-    """
+    """Load large and small taskbar icons; for - -app windows owned by Edge or Chrome, set the icon directly on the window because cached taskbar icons do not refresh immediately from favicon changes alone."""
     global _window_icon_handles
     if _window_icon_handles is not None:
         return _window_icon_handles
     icon_path = HERE / "assets" / "tray.ico"
     if not icon_path.is_file():
-        log(f"任务栏图标不存在：{icon_path}")
+        log(f"Taskbar icon does not exist: {icon_path}")
         return None
     user32 = ctypes.windll.user32
     IMAGE_ICON, LR_LOADFROMFILE = 1, 0x00000010
@@ -370,17 +343,17 @@ def app_window_icon_handles() -> tuple[int, int] | None:
         small_icon = int(load(None, str(icon_path), IMAGE_ICON, small, small,
                               LR_LOADFROMFILE) or 0)
     except Exception as exc:                       # noqa: BLE001
-        log(f"加载任务栏图标失败：{exc}")
+        log(f"Failed to load taskbar icon: {exc}")
         return None
     if not big_icon or not small_icon:
-        log("加载任务栏图标失败：LoadImageW 返回空")
+        log("Failed to load taskbar icon: LoadImageW returned empty")
         return None
     _window_icon_handles = (big_icon, small_icon)
     return _window_icon_handles
 
 
 def apply_window_icon(hwnd: int) -> bool:
-    """把新图标设到 Edge/Chrome 的应用窗口，刷新任务栏与 Alt+Tab 图标。"""
+    """Set the new icon on Edge or Chrome app windows and refresh taskbar and Alt+Tab icons."""
     handles = app_window_icon_handles()
     if handles is None:
         return False
@@ -395,13 +368,13 @@ def apply_window_icon(hwnd: int) -> bool:
         send(hwnd, WM_SETICON, ICON_BIG, handles[0])
         send(hwnd, WM_SETICON, ICON_SMALL, handles[1])
     except Exception as exc:                       # noqa: BLE001
-        log(f"设置任务栏图标失败：{exc}")
+        log(f"Failed to set taskbar icon: {exc}")
         return False
     return True
 
 
 def find_app_windows() -> list[int]:
-    """只查找当前客户端端口对应的窗口。"""
+    """Find only the window corresponding to the current client port."""
     user32 = ctypes.windll.user32
     found: list[int] = []
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -420,12 +393,12 @@ def find_app_windows() -> list[int]:
     try:
         user32.EnumWindows(enum_proc(callback), 0)
     except Exception as exc:                       # noqa: BLE001
-        log(f"枚举窗口失败：{exc}")
+        log(f"Failed to enumerate windows: {exc}")
     return found
 
 
 def focus_existing_window() -> bool:
-    """把已经开着的界面窗口拉到最前面，成功返回 True。"""
+    """Brings an existing UI window to the foreground and returns True on success."""
     user32 = ctypes.windll.user32
     windows = find_app_windows()
     if not windows:
@@ -439,16 +412,16 @@ def focus_existing_window() -> bool:
         user32.BringWindowToTop(hwnd)
         front = user32.SetForegroundWindow(hwnd)
         if not front:
-            user32.FlashWindow(hwnd, True)         # 前台权限被抢时不硬来，闪任务栏
+            user32.FlashWindow(hwnd, True)         # When foreground permission is taken, do not force it and flash the taskbar instead.
     except Exception as exc:                       # noqa: BLE001
-        log(f"激活窗口失败：{exc}")
+        log(f"Failed to activate window: {exc}")
         return False
-    log(f"界面窗口已存在（hwnd={hwnd}，前台={bool(front)}），不再新开")
+    log(f"UI window already exists (hwnd={hwnd}, foreground={bool(front)}), not opening another")
     return True
 
 
 def work_area() -> tuple[int, int, int, int] | None:
-    """屏幕可用区域（去掉任务栏），拿不到就返回 None。"""
+    """Return the usable screen area excluding the taskbar, or None if unavailable."""
     rect = wintypes.RECT()
     SPI_GETWORKAREA = 0x0030
     try:
@@ -462,17 +435,12 @@ def work_area() -> tuple[int, int, int, int] | None:
 
 
 def target_window_box() -> tuple[int, int, int, int] | None:
-    """界面窗口的目标位置与大小：**刚好放得下 UI**，居中，不铺满屏幕。
-
-    UI 需要的最小宽度：主区 270(左栏) + 330(右栏) + 中间 ≥ 520，加上内边距 ≈ 1180；
-    高度：顶栏 + 主体 + 提示词区 ≈ 860。用户要求「刚好能把 UI 展示完全，别太大」
-    （2026-09-29）。
-    """
+    """Target position and size for the UI window, centered and fitted to the full UI at roughly 1180 by 860 minimum dimensions instead of filling the screen."""
     area = work_area()
     if area is None:
         return None
     left, top, right, bottom = area
-    width = min(1200, max(900, right - left - 80))      # 默认 1200，小屏再缩
+    width = min(1200, max(900, right - left - 80))      # Default 1200 and shrink further on small screens.
     height = min(880, max(700, bottom - top - 80))
     x = left + max(0, (right - left - width) // 2)
     y = top + max(0, (bottom - top - height) // 2)
@@ -480,12 +448,7 @@ def target_window_box() -> tuple[int, int, int, int] | None:
 
 
 def fit_window(hwnd: int, box: tuple[int, int, int, int]) -> None:
-    """窗口明显偏小时才摆到目标尺寸。
-
-    只在比目标小 15% 以上时动手 —— 用户自己调过的尺寸不去顶回去
-    （2026-09-28 用户反馈：窗口开出来太小；之前一版是开完就 MoveWindow，
-    看起来像被拽了一把，所以这里加了「只在偏小时动一次」的闸）。
-    """
+    """Resize the window to the target size only when it is significantly too small, at least 15 percent smaller, so user-adjusted sizes are not overridden."""
     x, y, width, height = box
     rect = wintypes.RECT()
     user32 = ctypes.windll.user32
@@ -497,11 +460,11 @@ def fit_window(hwnd: int, box: tuple[int, int, int, int]) -> None:
         return
     SWP_NOZORDER, SWP_NOACTIVATE = 0x0004, 0x0010
     user32.SetWindowPos(hwnd, 0, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE)
-    log(f"界面窗口偏小（{current_w}×{current_h}）→ 拉到 {width}×{height}")
+    log(f"UI window is too small ({current_w}×{current_h}) -> resizing to {width}×{height}")
 
 
 def watch_window(box: tuple[int, int, int, int], seconds: float = 8.0) -> None:
-    """后台守护：开窗初期页面加载完成时若窗口被浏览器缩回旧尺寸，拉回目标尺寸后退出。"""
+    """Background guard that restores the target window size and exits once the initial page load is complete if the browser shrinks the window to an old size."""
     deadline = time.time() + seconds if seconds > 0 else None
     idle = 0
     while deadline is None or time.time() < deadline:
@@ -517,7 +480,7 @@ def watch_window(box: tuple[int, int, int, int], seconds: float = 8.0) -> None:
 
 
 def app_window_profile_dir(browser: Path) -> Path | None:
-    """为独立应用窗口准备可写的专用配置目录，避免系统默认浏览器配置损坏或锁死安装目录。"""
+    """Prepare a writable dedicated config directory for standalone app windows to avoid corrupting the default browser profile or locking the install directory."""
     leaf = f"{browser.stem.lower()}-{CLIENT_PORT}"
     candidates = [
         LOCALAPPDATA / "SD-Studio" / "AppWindow" / leaf,
@@ -531,13 +494,13 @@ def app_window_profile_dir(browser: Path) -> Path | None:
             probe.unlink(missing_ok=True)
             return folder
         except OSError as exc:
-            log(f"浏览器专用目录不可写（{folder}）：{exc}")
+            log(f"Browser-specific directory is not writable ({folder}）：{exc}")
     return None
 
 
 def wait_for_app_window(proc: subprocess.Popen, box: tuple[int, int, int, int] | None,
                         timeout: float = 8.0) -> bool:
-    """等待独立应用窗口出现并完成图标与尺寸设置；若进程提前退出且无窗口则立即返回失败以便回退。"""
+    """Wait for the standalone app window and finish icon and size setup, returning failure immediately for fallback if the process exits early without a window."""
     deadline = time.time() + timeout
     exited_at: float | None = None
     while time.time() < deadline:
@@ -586,7 +549,7 @@ def open_window(url: str, resize: bool = True) -> str:
                 close_fds=True,
             )
         except OSError as exc:
-            log(f"启动浏览器失败（{browser.name}）：{exc}")
+            log(f"Failed to start browser ({browser.name}）：{exc}")
             continue
         if wait_for_app_window(proc, box, timeout=8.0):
             if box:
@@ -601,9 +564,9 @@ def open_window(url: str, resize: bool = True) -> str:
                         close_fds=True,
                     )
                 except Exception as exc:                # noqa: BLE001
-                    log(f"起窗口守护失败：{exc}")
+                    log(f"Failed to start window guardian: {exc}")
             return f"独立窗口（{browser.stem}）"
-        log(f"{browser.name} 未能在超时内打开独立窗口（exit={proc.poll()}），尝试下一个浏览器")
+        log(f"{browser.name} failed to open standalone window within timeout (exit={proc.poll()}), trying next browser")
     try:
         os.startfile(url)
         return "系统默认浏览器标签页"
@@ -614,12 +577,7 @@ def open_window(url: str, resize: bool = True) -> str:
 
 
 def ensure_tray() -> None:
-    """顺手把托盘拉起来 —— 已经在跑的那一次会自己退出（tray.ps1 里有单实例锁）。
-
-    为什么放在这里：以前是两个入口，用户得知道「开客户端点这个、要托盘点那个」。
-    现在双击任何一个入口都走到这个文件，托盘由它保证，「一个入口」才真的成立。
-    托盘是独立的后台进程，客户端重启不会把它带下去，这点和以前一样。
-    """
+    """Launch the tray alongside startup since it has a single-instance lock and exits if already running, making any entry point start both the client and tray as one independent background process."""
     script = HERE / "tools" / "tray.ps1"
     if not script.is_file():
         return
@@ -627,21 +585,19 @@ def ensure_tray() -> None:
         subprocess.Popen(
             ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
              "-WindowStyle", "Hidden", "-File", str(script)],
-            # 只能用 CREATE_NO_WINDOW，**不能**再加 DETACHED_PROCESS：
-            # PowerShell 是控制台程序，拿掉控制台它会启动后立刻退出（实测退出码 0、
-            # 脚本一行都不执行、也不报错，很难查）。pythonw 那种 GUI 程序才适合 DETACHED。
+            # Use only CREATE_NO_WINDOW and never add DETACHED_PROCESS; PowerShell is a console program and exits immediately without running the script or reporting an error when detached, a measured exit code 0 failure, so DETACHED suits GUI programs like pythonw only.
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=0x08000000,
             close_fds=True,
         )
-        log("已确保托盘在跑")
+        log("Tray confirmed running")
     except OSError as exc:
-        log(f"拉起托盘失败（不影响客户端）：{exc}")
+        log(f"Failed to launch tray (does not affect client): {exc}")
 
 
-# ------------------------------------------------------------------ 主流程
+# Main flow.
 
 def start_client(python: Path) -> bool:
     logs = LOG.parent
@@ -650,10 +606,10 @@ def start_client(python: Path) -> bool:
         subprocess.Popen([str(python), str(HERE / "run.py"), "--no-browser"],
                          cwd=str(HERE), stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                          creationflags=CREATE_NO_WINDOW, close_fds=True)
-    log(f"已启动服务：{python.name} run.py --no-browser")
-    for _ in range(80):                            # 最多等 40 秒
+    log(f"Service started: {python.name} run.py --no-browser")
+    for _ in range(80):                            # Wait up to 40 seconds.
         if port_open(CLIENT_PORT) and owned_listener(running_server()):
-            log(f"端口 {CLIENT_PORT} 已就绪")
+            log(f"Port {CLIENT_PORT} is ready")
             return True
         time.sleep(0.5)
     return False
@@ -679,25 +635,21 @@ def main() -> int:
         return 0
 
     if args.tray:
-        # 开机自启走这条：pythonw（本身没有控制台）→ ensure_tray() 用 CREATE_NO_WINDOW
-        # 起 powershell —— 全程没有任何控制台窗口。
-        # 别改成「快捷方式直接跑 powershell.exe -WindowStyle Hidden -File tray.ps1」：
-        # Windows 11 拿 Windows Terminal 当默认终端时那个隐藏参数不管用，开机会弹黑窗口
-        # （2026-09-28 用户报的就是这个）。
-        log(f"--- 仅托盘启动 pid={os.getpid()}")
+        # Autostart uses pythonw without a console and ensure_tray starts PowerShell with CREATE_NO_WINDOW so no console window appears; do not change it to a shortcut running powershell.exe with -WindowStyle Hidden -File tray.ps1 because Windows 11 with Windows Terminal ignores the hidden flag and shows a console at boot, as reported on 2026-09-28.
+        log(f"--- Tray-only startup pid={os.getpid()}")
         ensure_tray()
         return 0
 
     url = f"http://127.0.0.1:{CLIENT_PORT}"
-    log(f"--- 启动器启动 dry_run={args.dry_run} no_window={args.no_window} "
+    log(f"--- Launcher starting dry_run={args.dry_run} no_window={args.no_window} "
         f"restart={args.restart} pid={os.getpid()}")
     python = pick_interpreter()
     if python is None:
-        log("找不到能用的解释器：全都没装 Pillow 或不存在")
+        log("No usable interpreter found: none have Pillow installed or they do not exist")
         tried = "\n".join(f"  · {item}" for item in interpreter_candidates()[:4])
         message_box(launcher_text("no_python", tried=tried, log=LOG))
         return 2
-    log(f"解释器：{python}")
+    log(f"Interpreter: {python}")
 
     running = port_open(CLIENT_PORT)
     need_restart = False
@@ -707,7 +659,7 @@ def main() -> int:
         info = running_server()
         owned_pid = owned_listener(info)
         if not owned_pid:
-            log(f"端口 {CLIENT_PORT} 由其他程序或另一套出图台占用")
+            log(f"Port {CLIENT_PORT} is in use by another program or another image generation console")
             if not args.no_window:
                 message_box(launcher_text("port_in_use", port=CLIENT_PORT, log=LOG))
             return 5
@@ -731,35 +683,35 @@ def main() -> int:
     else:
         reason = "端口没人监听"
 
-    log(f"判断：{'重启' if need_restart else '沿用'} —— {reason}")
+    log(f"Decision: {'Restart' if need_restart else 'Reuse'} —— {reason}")
 
     if args.dry_run:
         if not args.no_window:
-            log(f"[dry-run] 之后会开界面：{url}（已有窗口就只拉到前面）")
+            log(f"[dry-run] will open UI afterward: {url}(if a window already exists, just bring it to the front)")
         return 0
 
     if need_restart:
         if not stop_old(CLIENT_PORT, owned_pid):
-            log("旧进程没关掉（端口还占着），改成只开界面")
+            log("Old process was not closed (port still occupied); opening UI only instead")
             if not args.no_window and owned_listener(running_server()):
                 if not focus_existing_window():
-                    log("开界面：" + open_window(url, resize=not args.keep_size))
+                    log("Opening UI: " + open_window(url, resize=not args.keep_size))
             return 4
 
     if not port_open(CLIENT_PORT):
         if not start_client(python):
-            log("启动超时：端口一直没起来")
+            log("Startup timed out: port never came up")
             message_box(launcher_text("startup_failed", log=LOG,
                                       err_log=HERE / "data" / "logs" / "client.err.log"))
             return 3
 
     if args.no_window:
-        log("按要求不开界面")
+        log("Not opening UI as requested")
         return 0
 
     ensure_tray()
     if args.new_window or not focus_existing_window():
-        log("开界面：" + open_window(url, resize=not args.keep_size))
+        log("Opening UI: " + open_window(url, resize=not args.keep_size))
     return 0
 
 
@@ -769,6 +721,6 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception:                              # noqa: BLE001
-        log("启动器异常：\n" + traceback.format_exc())
+        log("Launcher exception: \n" + traceback.format_exc())
         message_box(launcher_text("launcher_error", log=LOG))
         raise SystemExit(9) from None

@@ -1,4 +1,4 @@
-"""构建出图台自己控制的 ComfyUI API 工作流。"""
+"""Builds ComfyUI API workflows controlled by the image studio itself."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ class Workflow:
 
 
 def is_anima_model(name: str) -> bool:
-    """Anima 系列使用独立的 UNET / 文本编码器 / VAE，不能按普通 SDXL 底模加载。"""
+    """Anima models use a separate UNET, text encoder, and VAE and cannot be loaded as ordinary SDXL base models."""
     return PurePosixPath(str(name).replace("\\", "/")).name.casefold().startswith("anima-")
 
 
@@ -104,7 +104,7 @@ def is_moss_model(name: str) -> bool:
 
 
 def workflow_capabilities(family: str, declared_label: str = "") -> dict:
-    """把 Civitai 底模类别映射到出图台当前可执行的工作流。"""
+    """Map Civitai base model categories to workflows currently executable by the generation console."""
     key = str(family or "").casefold()
     capability = WORKFLOW_CAPABILITIES.get(key)
     if capability:
@@ -266,7 +266,7 @@ def _diffuse(
             raise ValueError("高清修复需要正步数和大于 0、不超过 1 的重绘幅度")
         latent_method = LATENT_RESIZERS.get(hires.model)
         if latent_method:
-            # LatentUpscale 用 8 倍换算尺寸，MOSS 的 Flux2 latent 按 16 倍计算。
+            # LatentUpscale converts size by 8x while MOSS Flux2 latent uses 16x.
             scale = alignment // 8
             encoded = workflow.add("LatentUpscale", samples=[sampled, 0], upscale_method=latent_method,
                                    width=hires.width // scale, height=hires.height // scale, crop="disabled")
@@ -324,7 +324,7 @@ def text_generate(
     temperature: float = 0.65, top_k: int = 50, top_p: float = 0.9,
     repetition_penalty: float = 1.08, thinking: bool = False,
 ) -> tuple[dict, str]:
-    """调用 ComfyUI 内置 TextGenerateV2（复用 MOSS 的 Qwen3.5-9B 视觉语言编码器）生成文本。"""
+    """Generate text with ComfyUI built-in TextGenerateV2 reusing the MOSS Qwen3.5-9B vision-language encoder."""
     if not text_encoder:
         raise ValueError("缺少 Qwen3.5 文本编码器")
     workflow = Workflow()

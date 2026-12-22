@@ -55,16 +55,14 @@ import java.util.regex.Pattern;
 
 import javax.net.ssl.SSLSocketFactory;
 
-/**
- * 手机客户端：APK 自带界面，私有目录保存原图，电脑负责联网操作与生成。
- */
+/* Mobile client: the APK bundles the UI and stores originals in its private directory, while the computer handles network access and generation. */
 public class MainActivity extends Activity {
 
-    /** 壳自己的整数版本号，跟电脑上 /app/latest.json 里的 version 比大小。 */
-    static final int SHELL_VERSION = 271;
-    static final String CLIENT_BUILD = "1.8.177";
-    /** 用户看到的版本名；打包脚本会同步写进 APK manifest。 */
-    static final String SHELL_VERSION_NAME = "1.0.3";
+    /* Shell integer version number compared with version in desktop /app/latest.json. */
+    static final int SHELL_VERSION = 272;
+    static final String CLIENT_BUILD = "1.8.178";
+    /* User-visible version name also synced into the APK manifest by the build script. */
+    static final String SHELL_VERSION_NAME = "1.0.4";
     static final int WORKSPACE_BACKGROUND = 0xff151515;
     private volatile String uiLocale;
     private volatile String uiLanguagePreference = "system";
@@ -85,11 +83,11 @@ public class MainActivity extends Activity {
     private SSLSocketFactory apiFactory;
     private volatile OfflineClient offline;
     private LocalViewer viewer;
-    /** 当前配对框里的地址输入框 —— 自动搜索找到电脑后直接填进去。 */
+    /* Address field in the current pairing box, filled directly when automatic search finds the computer. */
     private EditText pairHostField;
-    /** 网页里 <input type="file">（选参考图）的请求，选完要把结果交回给它。 */
+    /* Handles file input requests for reference images and returns the selection result to the page. */
     private ValueCallback<Uri[]> fileChooser;
-    /** startActivityForResult 的请求码，挑一个不跟别人撞的。 */
+    /* startActivityForResult request code chosen not to collide with others. */
     private static final int REQUEST_FILE = 0x5101;
 
     @Override
@@ -114,7 +112,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         applyWorkspaceBarColors();
-        // 直接展示本地首页，不再插入独立开屏展示页。
+        // Shows the local home page directly without an extra standalone splash page.
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 boolean visible = insets.isVisible(WindowInsets.Type.ime());
@@ -129,7 +127,7 @@ public class MainActivity extends Activity {
 
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);      // app.js 用了 localStorage，不开会丢设置
+        settings.setDomStorageEnabled(true);      // app.js uses localStorage, so disabling it loses settings.
         settings.setDatabaseEnabled(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
@@ -139,8 +137,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
-        // 整页缩放故意关掉：那样连底部 tab、文字一起放大，很难用。
-        // 大图的缩放由网页自己实现（双指捏合 / 双击），只放大图片本身。
+        // Page zoom is disabled on purpose; pinch and double-tap zoom only the image in the web layer, not tabs and text.
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         CookieManager.getInstance().setAcceptCookie(true);
@@ -149,11 +146,11 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chooser());
         web.setDownloadListener(new Downloads());
-        // 长按图片 = 存相册（比网页里的「保存」好用，iPhone 那套在这儿不适用）
+        // Long press an image to save it to the album, which works better than the web save action and does not apply to the iPhone flow.
         web.setOnLongClickListener(view -> longPressImage());
 
         if (store.paired()) loadCertificates();
-        loadPage(); // 未配对也能进入本地出图台。
+        loadPage(); // The local generation studio remains accessible even when unpaired.
     }
 
     private boolean systemNightMode() {
@@ -197,7 +194,7 @@ public class MainActivity extends Activity {
     }
 
     static void configureScrolling(WebView view) {
-        // 页面与列表自己滚动；壳层不再画空页面滑块或边缘拉伸反馈。
+        // Pages and lists scroll themselves, and the shell no longer draws an empty-page scrollbar or edge-stretch feedback.
         view.setVerticalScrollBarEnabled(false);
         view.setHorizontalScrollBarEnabled(false);
         view.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -207,7 +204,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.SDKeyboard&&window.SDKeyboard.setNativeVisible(" + imeVisible + ");", null);
     }
 
-    // ---------------------------------------------------------------- 证书与页面
+    // Certificates and pages
 
     private boolean loadCertificates() {
         try {
@@ -250,7 +247,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 配对
+    // Pairing.
 
     private void pair(String reason) {
         float density = getResources().getDisplayMetrics().density;
@@ -309,7 +306,7 @@ public class MainActivity extends Activity {
                 toast(ui("地址和配对码都要填", "アドレスとコードを入力してください", "Enter the address and code"));
                 return;
             }
-            store.rememberTarget(address, number);      // 失败也留着，下次不用重敲
+            store.rememberTarget(address, number);      // Keep failed entries so they need not be retyped next time.
             dialog.dismiss();
             toast(ui("正在配对…", "ペアリング中…", "Pairing…"));
             operations.execute("pair", () -> {
@@ -334,7 +331,7 @@ public class MainActivity extends Activity {
                     boolean unreachable = isUnreachableError(error);
                     String message = describe(error, address, number);
                     postResult(() -> pair(message));
-                    // 连不上多半是地址变了：干脆替用户扫一遍网段，搜到就填进框里
+                    // Connection failures are usually due to a changed address, so scan the subnet for the user and fill the field when found.
                     if (unreachable) autoScanForPair();
                 }
             });
@@ -349,7 +346,7 @@ public class MainActivity extends Activity {
                 || raw.contains("timed out");
     }
 
-    /** 把网络异常翻成人话 —— 这一层最常见的坑就是「手机根本不在同一个 Wi-Fi 上」。 */
+    /* Translates network errors into plain language, especially the common case where the phone is not on the same Wi-Fi. */
     private String describe(Exception error, String host, int port) {
         String raw = error.getMessage() == null ? error.toString() : error.getMessage();
         if (isUnreachableError(error)) {
@@ -383,7 +380,7 @@ public class MainActivity extends Activity {
                 "The previous attempt failed. Please try again.\n\n") + raw;
     }
 
-    // ---------------------------------------------------------------- 看图与存图
+    // Viewing and saving images.
 
     boolean usesDarkUi() { return darkUi; }
 
@@ -468,7 +465,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 壳自己更新
+    // Shell self-update
 
     private void checkUpdate() {
         if (apiFactory == null) {
@@ -486,8 +483,7 @@ public class MainActivity extends Activity {
                 }
                 int version = info.optInt("version", 0);
                 if (version <= 0) {
-                    // 电脑那边的 latest.json 读不出来时，至少按 sd-shell-<n>.apk 的文件名比。
-                    // 版本号缺失绝不能当成「已经是最新的」——那样新壳永远发不下来。
+                    // When desktop latest.json is unreadable, at least compare by sd-shell-<n>.apk filename; a missing version must never be treated as up to date or new shells would never ship.
                     version = versionFromApkName(info.optString("file", ""));
                 }
                 if (version <= 0) {
@@ -498,7 +494,7 @@ public class MainActivity extends Activity {
                     toast(ui("已是最新版 ", "最新バージョンです ", "Up to date · ") + SHELL_VERSION_NAME);
                     return;
                 }
-                final int latest = version;            // lambda 里要用，得是 effectively final
+                final int latest = version;            // Must be effectively final for use in the lambda.
                 String displayVersion = info.optString("versionName", "").trim();
                 String path = info.optString("url", "");
                 if (path.isEmpty()) {
@@ -534,15 +530,14 @@ public class MainActivity extends Activity {
             Intent result = new Intent(this, InstallReceiver.class);
             result.setAction(InstallReceiver.ACTION);
             result.putExtra(InstallReceiver.EXTRA_TARGET_VERSION, archive.getLongVersionCode());
-            // FLAG_MUTABLE 是 Android 12 才有的概念，10/11 上传进去会出问题
+            // FLAG_MUTABLE only exists from Android 12 onward, and passing it on Android 10 or 11 causes problems.
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 31) {
                 flags |= PendingIntent.FLAG_MUTABLE;
             }
             PendingIntent pending = PendingIntent.getBroadcast(this, session, result,
                     flags);
-            // API 34 起 PackageInstaller.commit(int,…) 已经从 SDK 里拿掉了，
-            // 改成在 session 上 commit（功能一样）。
+            // Since API 34 removed PackageInstaller.commit(int, ...) from the SDK, commit on the session instead with the same behavior.
             try (PackageInstaller.Session target = installer.openSession(session)) {
                 OutputStream out = target.openWrite("base.apk", 0, apk.length());
                 try (FileInputStream in = new FileInputStream(apk)) {
@@ -562,14 +557,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 菜单
+    // Menu.
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         return false;
     }
 
-    /** 启动电脑当前配置的生成后端。 */
+    /* Starts the generation backend currently configured on the computer. */
     private void startBackend() {
         if (apiFactory == null) {
             pair(null);
@@ -591,7 +586,7 @@ public class MainActivity extends Activity {
                     toast(ui("无法启动 " + backend, backend + " を起動できません", "Could not start " + backend));
                 }
             } catch (java.net.SocketTimeoutException waiting) {
-                // 旧版服务端可能仍在等待后端就绪。
+                // Older server may still be waiting for the backend to become ready.
                 toast(ui("已发起启动，请查看后端状态", "起動を要求しました。バックエンドの状態を確認してください", "Startup requested. Check the backend status"));
             } catch (Exception error) {
                 String message = error.getMessage() == null ? error.toString() : error.getMessage();
@@ -600,12 +595,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /**
-     * 让电脑把 A1111 的后端重启一遍（先停旧的，再拉起来，等它加载完约 1 分钟）。
-     *
-     * 电脑端把重启放进后台线程做，这个请求会立刻返回 —— 所以这里不等结果，
-     * 后面靠页面上的状态行（/api/status 的 restart 字段）看到「后端已就绪」。
-     */
+    /* Restart the A1111 backend on the computer in a background thread and return immediately; track readiness via the restart field of /api/status. */
     private void restartBackend() {
         if (apiFactory == null) {
             pair(null);
@@ -620,7 +610,7 @@ public class MainActivity extends Activity {
                         ? ui("后端已经在重启中", "バックエンドは再起動中です", "Backend is already restarting")
                         : ui("已发起重启，约 1 分钟后可用", "再起動を開始しました。約 1 分で利用できます", "Restart requested. Allow about one minute"));
             } catch (java.net.SocketTimeoutException waiting) {
-                // 网络慢时也别报错：服务端那边的重启已经跑起来了
+                // Do not report an error on a slow network because the server-side restart is already running.
                 toast(ui("已发起重启，约 1 分钟后可用", "再起動を開始しました。約 1 分で利用できます", "Restart requested. Allow about one minute"));
             } catch (Exception error) {
                 String message = error.getMessage() == null ? error.toString() : error.getMessage();
@@ -629,13 +619,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /**
-     * 在手机当前 Wi-Fi 网段里找 SD 出图台。
-     *
-     * 实际扫描逻辑在 Discovery：优先 ConnectivityManager 的 Wi-Fi 网络，回退时
-     * 排除 tun/tap/ppp/loopback/virtual 等虚拟网卡；TCP 端口开着不算数，必须通过
-     * /api/version 的出图台 JSON 校验。这里只负责把结果交给界面。
-     */
+    /* Finds SD generation studios on the phone current Wi-Fi subnet; Discovery prefers ConnectivityManager Wi-Fi, falls back to naming exclusions for tun/tap/ppp/loopback/virtual adapters, and requires /api/version studio JSON validation before handing results to the UI. */
     private void searchInto(EditText host) {
         toast(ui("正在搜索 Wi-Fi 网段…", "Wi-Fi ネットワークを検索中…", "Scanning the Wi-Fi network…"));
         operations.execute("scan", () -> {
@@ -654,7 +638,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** 换网络后用这个：搜到就直接切过去（证书不用重配）。 */
+    /* Use this after changing networks to jump directly when discovery succeeds without reconfiguring certificates. */
     private void searchAndUse() {
         if (!store.paired()) {
             pair(null);
@@ -680,7 +664,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** 配对失败后自动搜一次网段，把找到的地址填回配对框 —— 用户只需要再输配对码。 */
+    /* After pairing fails, scans the subnet once automatically and fills the found address back into the pairing box so the user only needs to enter the pairing code again. */
     private void autoScanForPair() {
         operations.execute("scan-auto", () -> {
             Discovery.Result result = Discovery.scan(this, store.port(), store.host());
@@ -697,10 +681,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /**
-     * 搜索失败时不再只弹一句「没找到」：把 Wi-Fi 网段、候选数量、TCP/HTTP 结果
-     * 都摊开，用户能直接看出是「没 Wi-Fi」还是「端口/防火墙/证书探测失败」。
-     */
+    /* Search failure shows the Wi-Fi subnet, candidate count, and TCP/HTTP results so users can tell no Wi-Fi from port, firewall, or certificate probe failure. */
     private void showScanFailure(Discovery.Result result) {
         if (isFinishing()) {
             return;
@@ -710,12 +691,7 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /**
-     * 只改电脑地址，不动证书。
-     *
-     * 电脑换了网络（家里 Wi-Fi ↔ 手机热点）地址就变，但配对用的证书跟地址无关，
-     * 所以这种情况没必要重新扫配对码 —— 改个地址接着用。
-     */
+    /* Change only the computer address without touching certificates, since paired certificates are address-independent across Wi-Fi and hotspot switches. */
     private String localizedVpnHint(String host) {
         String hint = Discovery.vpnHint(host);
         return hint == null ? null : ui(hint,
@@ -814,7 +790,7 @@ public class MainActivity extends Activity {
                 searchAndUse();
                 return true;
             case 1:
-                // 原生菜单刷新与页面设置保持一致，等草稿清理完成后再重载。
+                // Keep native menu refresh aligned with page settings and reload after draft cleanup completes.
                 web.evaluateJavascript("typeof resetGenerationDefaults === 'function'", value -> {
                     if ("true".equals(value)) {
                         web.evaluateJavascript("resetGenerationDefaults().then(() => location.reload()).catch(e => { if (typeof toast === 'function') toast(String(e), 'err'); })", null);
@@ -852,7 +828,7 @@ public class MainActivity extends Activity {
     }
 
     private void cancelPairing() {
-        // 取消配对返回本地界面。
+        // Canceling pairing returns to the local UI.
     }
 
     @Override
@@ -861,7 +837,7 @@ public class MainActivity extends Activity {
         if (backPending) return;
         backPending = true;
         final int generation = backGeneration;
-        // 切屏恢复时先让 WebView 恢复事件和布局，再消费这一次返回。
+        // On screen restore, let WebView restore events and layout before consuming this back action.
         web.postDelayed(() -> dispatchWebBack(generation, 0),
                 Math.max(0, resumeBackAfter - android.os.SystemClock.uptimeMillis()));
     }
@@ -889,7 +865,7 @@ public class MainActivity extends Activity {
                 value -> {
                     if (generation != backGeneration || isFinishing() || isDestroyed()) return;
                     if (!"true".equals(value) && !"false".equals(value)) {
-                        // 未就绪/脚本异常不是首页返回；保留请求等待可用，禁止误退到后台。
+                        // Not-ready or script error responses are not returned as the home page; keep the request pending until available and never mistakenly fall back to the background.
                         if (attempt < 20) web.postDelayed(() -> dispatchWebBack(generation, attempt + 1), 100);
                         else backPending = false;
                         return;
@@ -901,7 +877,7 @@ public class MainActivity extends Activity {
                     if (web.canGoBack()) {
                         web.goBack();
                     } else {
-                        // 首页返回遵循 Android 的保留任务行为，避免丢失编辑状态。
+                        // Home back follows Android task-preservation behavior to avoid losing edit state.
                         moveTaskToBack(true);
                     }
                 });
@@ -916,22 +892,14 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    // ---------------------------------------------------------------- WebView 回调
+    // WebView callbacks.
 
-    /**
-     * 网页里 <input type="file"> 的回调。
-     *
-     * WebView 默认的 WebChromeClient 对选文件请求什么都不做 —— 不接管它，手机上点
-     * 「选参考图…」会毫无反应（桌面浏览器能弹相册，那是浏览器自己的本事）。
-     * 这里把请求转成系统的选图界面，选完在 onActivityResult 里交回给网页。
-     */
+    /* Callback for the web HTML input type file; the default WebChromeClient ignores file chooser requests, so handle them, open the system picker, and return the result in onActivityResult, otherwise tapping choose reference image does nothing in the mobile WebView. */
     private final class Chooser extends WebChromeClient {
 
         @Override
         public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
-            // WebView 默认不接 JS 的 confirm()，直接当成「取消」返回 —— 网页里删图、
-            // 立即更新、重启后端这些地方都要问一句，不接这个回调，手机上那些确认
-            // 就等于永远点了「取消」（之前手机上点「删除」没反应就是这个原因）。
+            // WebView does not handle JS confirm() by default and returns cancel, so hooks must be handled or delete, update, and restart confirmations always cancel.
             ShellDialog.show(MainActivity.this,
                     ui("确认", "確認", "Confirm"), message,
                     ui("确定", "OK", "OK"), result::confirm,
@@ -944,11 +912,11 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                          FileChooserParams params) {
             if (fileChooser != null) {
-                fileChooser.onReceiveValue(null);      // 上一次没收尾的先放掉，别让回调悬着
+                fileChooser.onReceiveValue(null);      // Release any unfinished previous request so callbacks do not remain pending.
             }
             fileChooser = callback;
             try {
-                // createIntent() 会照着网页 accept="image/*" 给出相册/文件选择器
+                // createIntent() provides the gallery or file picker based on the web page accept attribute image/*.
                 startActivityForResult(params.createIntent(), REQUEST_FILE);
                 return true;
             } catch (Exception error) {
@@ -968,7 +936,7 @@ public class MainActivity extends Activity {
         Uri[] picked = null;
         if (resultCode == RESULT_OK && data != null) {
             ClipData clip = data.getClipData();
-            if (clip != null) {                        // 有的相册把结果塞在 ClipData 里
+            if (clip != null) {                        // Some galleries return results in ClipData.
                 picked = new Uri[clip.getItemCount()];
                 for (int i = 0; i < clip.getItemCount(); i++) {
                     picked[i] = clip.getItemAt(i).getUri();
@@ -978,7 +946,7 @@ public class MainActivity extends Activity {
             }
         }
         if (fileChooser != null) {
-            fileChooser.onReceiveValue(picked);        // 取消时给 null，网页那边当没选处理
+            fileChooser.onReceiveValue(picked);        // Return null on cancel so the web side treats it as no selection.
             fileChooser = null;
         }
     }
@@ -1014,7 +982,7 @@ public class MainActivity extends Activity {
             return null;
         }
         @Override public void onReceivedClientCertRequest(WebView view, ClientCertRequest request) {
-            request.cancel(); // 配对证书仅在原生网关中使用。
+            request.cancel(); // The pairing certificate is used only by the native gateway.
         }
 
         @Override
@@ -1033,13 +1001,13 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            // 网页可以读 window.SDShellVersion 判断自己要不要提示「壳太旧」
+            // The page can read window.SDShellVersion to decide whether to warn about an outdated shell.
             view.evaluateJavascript("window.SDShellVersion = " + SHELL_VERSION + ";", null);
             if (Build.VERSION.SDK_INT >= 30) syncKeyboardVisibility();
         }
     }
 
-    /** 给网页用的一点点原生信息，够版本协商就行。 */
+    /* A small set of native information for the web page, enough for version negotiation. */
     private String ui(String zh, String ja, String en) {
         String language = uiLocale;
         if (language == null) {
@@ -1189,7 +1157,7 @@ public class MainActivity extends Activity {
                     if(isDestroyed()||offline!=client)return;
                     viewer=new LocalViewer(MainActivity.this,client.gallery,ids,id,new LocalViewer.Actions(){
                         public void details(int selected,java.util.List<Integer> sequenceIds){
-                            // 原生看图器仍盖在上方时先把底层页面与系统栏切到纯黑，再让网页画好详情后收起看图器。
+                            // While the native viewer is still on top, switch the underlying page and system bars to pure black first, then let the web page draw the detail view before dismissing the viewer.
                             setViewerDetails(true);
                             String script="(function(){"
                                     +"if(typeof openNativeDetails!=='function')return;"
@@ -1230,7 +1198,7 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        /** 网页详情层已画好并提交合成帧：这时才收起原生看图器，避免中间闪出图库或未绘制帧。 */
+        /* Hide the native viewer only after the web detail layer has drawn and committed a composited frame, avoiding flashes of gallery or unpainted frames. */
         @JavascriptInterface public void detailsShown() {
             postResult(()->{
                 if(isDestroyed()||viewer==null||!viewer.isWaitingForDetails())return;
@@ -1265,7 +1233,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- 小工具
+    // Utility helpers.
 
     private void showLocalStorage() {
         OfflineClient client=offline;if(client==null)return;
@@ -1294,7 +1262,7 @@ public class MainActivity extends Activity {
                 },ui("返回", "戻る", "Back")).show();
     }
 
-    /** 从 sd-shell-11.apk 这种文件名里抠出版本号（电脑端清单读不出来时的兜底）。 */
+    /* Extract the version number from filenames like sd-shell-11.apk as a fallback when the PC manifest cannot be read. */
     private static int versionFromApkName(String name) {
         if (name == null) {
             return 0;

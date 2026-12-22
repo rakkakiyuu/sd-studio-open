@@ -1,14 +1,4 @@
-"""每次生成请求的不可变快照、旧 LoRA 清理与可审计摘要。
-
-这个模块只做纯数据变换，不读设置、不联网、不碰 Pillow。它解决三件事：
-
-1. 任务参数在入队时完整深拷贝，之后前端/调用方再改嵌套 dict 不会污染排队任务。
-2. 提示词里历史遗留的 ``<lora:...>`` 标签一律先摘掉，当前启用的 LoRA 只由
-   ``a1111.build_txt2img/img2img`` 按本次参数重新追加。这样 A-B-A 请求里
-   B（无 LoRA）不可能继承 A 的标签，A 再次提交也不会叠加两份。
-3. 任务审计只记录哈希、长度、LoRA 名/权重和返回 infotext 的匹配结果，不把
-   完整用户提示词写进普通日志。
-"""
+"""Immutable per-request snapshot, stale LoRA cleanup, and auditable summary via pure data transformations without settings, network, or Pillow, deep-copying task parameters at enqueue time, stripping legacy lora tags and re-adding only enabled LoRAs from current parameters, and logging only hashes, lengths, LoRA names and weights, and infotext match results rather than full user prompts."""
 from __future__ import annotations
 
 import copy
@@ -30,7 +20,7 @@ _REDACT_KEYS = {
 
 
 def direct_finish(mode: str | None, prompt: str, negative: str) -> tuple[str, str, str]:
-    """只在明确选择写实或插画时，为文生图补少量风格词。"""
+    """Add a few style words to txt2img only when realistic or illustration is explicitly selected."""
 
     def has(text: str, term: str) -> bool:
         pattern = re.escape(term).replace(r"\ ", r"[\s_]+")
@@ -67,7 +57,7 @@ def direct_finish(mode: str | None, prompt: str, negative: str) -> tuple[str, st
 
 
 def _tidy_comma_gaps(text: str) -> str:
-    """只收拾被删标签留下的空逗号段，保留换行与词内文字。"""
+    """Removes only empty comma segments left by deleted tags while preserving line breaks and text inside words."""
     text = str(text or "")
     text = re.sub(r",[ \t]*,+", ",", text)
     text = re.sub(r"(?m)^[ \t]*,[ \t]*$", "", text)
@@ -77,12 +67,12 @@ def _tidy_comma_gaps(text: str) -> str:
 
 
 def strip_lora_tokens(prompt: Any) -> str:
-    """移除提示词里所有 LoRA 标签（只用于显式迁移，不在出图链路调用）。"""
+    """Remove all LoRA tags from a prompt for explicit migration only, never during generation."""
     return _tidy_comma_gaps(_LORA_TAG_RE.sub("", str(prompt or "")))
 
 
 def prompt_lora_tags(prompt: Any) -> list[dict]:
-    """按出现顺序解析提示词里的 LoRA 标签，保留手工写下的未知标签。"""
+    """Parse LoRA tags in prompt order while preserving manually written unknown tags."""
     result = []
     for token in _LORA_TAG_RE.findall(str(prompt or "")):
         parts = token.split(":")
@@ -106,7 +96,7 @@ def prompt_lora_tags(prompt: Any) -> list[dict]:
 
 
 def effective_lora_weights(item: dict) -> tuple[float, float]:
-    """独立值是绝对权重；未指定的一半跟随总权重，保留旧任务语义。"""
+    """Treat independent values as absolute weights while unspecified halves follow the total weight to preserve legacy task semantics."""
     base = float(item.get("weight", 1.0))
     te = base if item.get("te_weight") is None else float(item["te_weight"])
     unet = base if item.get("unet_weight") is None else float(item["unet_weight"])
@@ -116,11 +106,7 @@ def effective_lora_weights(item: dict) -> tuple[float, float]:
 
 
 def strip_managed_lora_tokens(prompt: Any, loras: Any = None) -> str:
-    """只移除本次结构化 LoRA 列表里同名标签，手工 LoRA 标签原样保留。
-
-    结构化 loras 是界面本次明确勾选的来源，标签会由 compose_prompt 重新追加；
-    其它标签无法判断是不是用户手写，不能静默删除。
-    """
+    """Removes only tags with the same name in this structured LoRA list, preserving manual LoRA tags because compose_prompt re-appends structured ones and other tags cannot be safely deleted."""
     managed = {str(item.get("name") or "").casefold()
                for item in (loras or []) if isinstance(item, dict) and item.get("name")}
 
@@ -132,11 +118,7 @@ def strip_managed_lora_tokens(prompt: Any, loras: Any = None) -> str:
 
 
 def compose_prompt(prompt: Any, loras: Any = None) -> str:
-    """移除本次受管 LoRA 的旧标签，再按结构化列表各追加一次。
-
-    ``<lora:manual:0.7>`` 这种不在本次 loras 列表里的手工标签会保留；
-    结构化列表中的重复项逐份追加，历史提示词里的旧受管标签先移除。
-    """
+    """Remove old tags for managed LoRAs in this request then append each structured list entry once, preserving manual tags outside the list and appending duplicates individually."""
     text = strip_managed_lora_tokens(prompt, loras)
     for item in loras or []:
         if not isinstance(item, dict) or not item.get("name"):
@@ -150,7 +132,7 @@ def compose_prompt(prompt: Any, loras: Any = None) -> str:
 
 
 def deep_copy(value: Any) -> Any:
-    """完整深拷贝；任务参数只允许 JSON 值，copy.deepcopy 足够。"""
+    """Full deep copy, sufficient because task parameters only allow JSON values."""
     return copy.deepcopy(value)
 
 
@@ -168,7 +150,7 @@ def digest_text(text: Any) -> str:
 
 
 def _redacted(value: Any) -> Any:
-    """审计用副本：二进制/base64 字段只留占位，不参与内存与日志扩散。"""
+    """Produce an audit copy that replaces binary and base64 fields with placeholders to limit memory and log spread."""
     if isinstance(value, dict):
         out = {}
         for key, item in value.items():
@@ -205,11 +187,7 @@ def normalized_loras(loras: Any) -> list[dict]:
 
 def request_audit(kind: str, payload: dict, *, request_id: str = "",
                   loras: Any = None) -> dict:
-    """构造不包含完整提示词的请求摘要。
-
-    ``manual_loras`` 是最终 prompt 里不属于本次结构化列表的标签，用来证明
-    手工 LoRA 没有被静默删掉；普通日志仍然只有哈希、长度和名称。
-    """
+    """Builds a request summary without full prompts, using manual_loras for tags in the final prompt outside the structured list to prove manual LoRA tags were not silently removed while normal logs keep only hashes, lengths, and names."""
     prompt = str(payload.get("prompt") or "")
     negative = str(payload.get("negative_prompt") or "")
     alwayson = payload.get("alwayson_scripts") or {}
@@ -254,7 +232,7 @@ def request_audit(kind: str, payload: dict, *, request_id: str = "",
 
 
 def _split_infotext(text: str) -> tuple[str, str, str]:
-    """返回 (prompt, negative, 参数行)。与 A1111 PNG Info 的格式一致。"""
+    """Return prompt, negative prompt, and parameter lines matching the A1111 PNG Info format."""
     lines = text.split("\n")
     param_idx = None
     for i in range(len(lines) - 1, -1, -1):
@@ -288,7 +266,7 @@ def _model_matches(expected: str, returned: str) -> bool:
         return False
     def key(value: str) -> str:
         text = value.replace("\\", "/").rsplit("/", 1)[-1].strip().casefold()
-        text = re.sub(r"\s*\[[0-9a-f]+\]\s*$", "", text)   # A1111 有时追加短哈希
+        text = re.sub(r"\s*\[[0-9a-f]+\]\s*$", "", text)   # A1111 sometimes appends a short hash.
         for suffix in (".safetensors", ".ckpt", ".pth", ".pt", ".bin"):
             if text.endswith(suffix):
                 text = text[:-len(suffix)]
@@ -300,7 +278,7 @@ def _model_matches(expected: str, returned: str) -> bool:
 
 
 def _manual_loras_preserved(expected: list[dict], prompt: str) -> bool:
-    """手工标签必须仍在返回 prompt 里，且名称/权重原样（允许顺序变化）。"""
+    """Manually written tags must remain in the returned prompt with unchanged names and weights, though order may change."""
     got = prompt_lora_tags(prompt)
     for item in expected or []:
         name = str(item.get("name") or "")
@@ -313,7 +291,7 @@ def _manual_loras_preserved(expected: list[dict], prompt: str) -> bool:
 
 def _lora_matches(expected: list[dict], prompt: str,
                   manual: list[dict] | None = None) -> bool:
-    """返回的标签必须与「受管 + 手工」两类期望完全一致，不接受凭空多/少。"""
+    """Require returned labels to exactly match the managed plus manual expectations, rejecting extra or missing entries."""
     got = prompt_lora_tags(prompt)
     want = normalized_loras(expected) + normalized_loras(manual or [])
     if len(got) != len(want):
@@ -329,11 +307,7 @@ def _lora_matches(expected: list[dict], prompt: str,
 
 def with_response(audit: dict, response: dict | None, *,
                   expected_model: str = "", expected_loras: Any = None) -> dict:
-    """把 A1111 返回的 infotext 与请求摘要对照；只保留哈希和布尔结果。
-
-    ``response["info"]`` 在 v1.10.1 里是 JSON 字符串；有的后端会直接给 dict。
-    取不到 infotext 时明确写 ``available: false``，不伪造“匹配成功”。
-    """
+    """Compares A1111 infotext with the request summary and keeps only hashes and booleans, handling response info as either a JSON string or dict and explicitly reporting available=false when infotext is missing instead of faking a match."""
     out = dict(audit)
     info = (response or {}).get("info")
     if isinstance(info, str):

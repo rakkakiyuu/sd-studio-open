@@ -9,13 +9,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 
-/** 配对资料与最后一次本地图库命名空间。图库文件和草稿不随解除配对删除。 */
+/* Pairing data and the last local gallery namespace; gallery files and drafts are not deleted when pairing is removed. */
 final class Store {
 
-    /**
-     * PKCS12 的口令。文件本身就在 app 私有目录里，这口令只是格式要求，
-     * 不是安全边界 —— 真正的边界是「私钥不出手机」。
-     */
+    /* PKCS12 password is a format requirement because the file is already in app-private storage; the real boundary is that the private key never leaves the phone. */
     static final char[] PASS = "sd-studio".toCharArray();
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -29,7 +26,7 @@ final class Store {
         local = context.getSharedPreferences("sd_local", Context.MODE_PRIVATE);
         dir = new File(context.getFilesDir(), "pair");
         if (!dir.isDirectory()) {
-            // 建不出来后面写文件会抛错，那里再报给用户看
+            // If creation fails, later file writes throw and report the error to the user there.
             dir.mkdirs();
         }
     }
@@ -98,7 +95,7 @@ final class Store {
                 .apply();
     }
 
-    /** 只记地址和端口。配对失败时也存 —— 下次打开不用重新敲一遍。 */
+    /* Only the address and port are stored, even after pairing fails, so the next launch does not require typing them again. */
     void rememberTarget(String host, int port) {
         prefs.edit().putString("host", host).putInt("port", port).apply();
     }
