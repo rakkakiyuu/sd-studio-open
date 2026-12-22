@@ -243,10 +243,11 @@ API_VERSION / SHELL_MIN_VERSION 不在这里 —— 那两个在 paths.py，含�
 # 1.8.174：正式版，统一负面词策略，修复在线市场、下载、图库并发与安卓翻页。
 # 1.8.175: Fix concurrent gallery work, metadata migration, mobile sync and feedback.
 # 1.8.176: Keep tag actions stable and reuse library search indexes.
-CLIENT_VERSION = "1.8.176"
+# 1.8.177: Optimize gallery and model browsing, download history and Android paging.
+CLIENT_VERSION = "1.8.177"
 
 # 对外展示的公开版本：只给人看，不参与升级比较（升级只看 CLIENT_VERSION）。
-PUBLIC_VERSION = "1.0.2"
+PUBLIC_VERSION = "1.0.3"
 
 # 发布通道：stable = 正式版。
 RELEASE_CHANNEL = "stable"

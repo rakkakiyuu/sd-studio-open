@@ -2030,15 +2030,20 @@ def _download_snapshot(item):
     return row
 
 
+def _recent_downloads_locked(limit: int) -> list[dict]:
+    # Keep insertion order for ties and sanitize only the rows being returned.
+    newest = sorted(_downloads.values(),
+                    key=lambda row: row.get("created_at") or row.get("finished_at") or 0,
+                    reverse=True)
+    return [_download_snapshot(item) for item in newest[:limit]]
+
+
 def _persisted_download_rows_locked() -> list[dict]:
-    rows = []
-    for item in _downloads.values():
-        row = _download_snapshot(item)
+    rows = _recent_downloads_locked(_DOWNLOAD_MAX_ROWS)
+    for row in rows:
         row["cancel"] = False
         row["speed_mb"] = 0 if row.get("status") != "running" else row.get("speed_mb", 0)
-        rows.append(row)
-    rows.sort(key=lambda x: x.get("created_at") or x.get("finished_at") or 0, reverse=True)
-    return rows[:_DOWNLOAD_MAX_ROWS]
+    return rows
 
 
 def _persist_downloads_locked() -> None:
@@ -3207,9 +3212,8 @@ def _handle_online_download(body: dict) -> dict:
 
 def _handle_download_list() -> dict:
     with _downloads_lock:
-        items = [_download_snapshot(item) for item in _downloads.values()]
-    items.sort(key=lambda x: x.get("created_at") or x.get("finished_at") or 0, reverse=True)
-    for item in items[:20]:
+        items = _recent_downloads_locked(20)
+    for item in items:
         meta = _download_request_meta(item)
         item["version_id"] = item.get("version_id") or meta.get("versionId")
         item["source_host"] = item.get("source_host") or meta.get("source_host") or "civitai.com"
@@ -3227,7 +3231,7 @@ def _handle_download_list() -> dict:
                 item["output_status"] = "available" if size > 0 and (not expected or size == expected) else "changed"
         except OSError:
             item["output_status"] = "unavailable"
-    return {"ok": True, "downloads": items[:20]}
+    return {"ok": True, "downloads": items}
 
 
 def _handle_download_cancel(body: dict) -> dict:

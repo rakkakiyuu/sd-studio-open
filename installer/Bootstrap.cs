@@ -1,6 +1,6 @@
 // Compact Windows-native installer. Engine is streamed; downloads start only after consent.
 using Microsoft.Win32;using System;using System.Collections.Generic;using System.ComponentModel;using System.Diagnostics;using System.Drawing;using System.Drawing.Drawing2D;using System.IO;using System.Linq;using System.Net;using System.Reflection;using System.Runtime.InteropServices;using System.Security.Cryptography;using System.Text;using System.Threading;using System.Threading.Tasks;using System.Web.Script.Serialization;using System.Windows.Forms;
-[assembly:AssemblyTitle("SD Studio Setup")][assembly:AssemblyProduct("SD Studio")][assembly:AssemblyVersion("1.0.2.0")][assembly:AssemblyFileVersion("1.0.2.0")]
+[assembly:AssemblyTitle("SD Studio Setup")][assembly:AssemblyProduct("SD Studio")][assembly:AssemblyVersion("1.0.3.0")][assembly:AssemblyFileVersion("1.0.3.0")]
 namespace SDStudioSetup {
 sealed class DataModule {public string id{get;set;}public Dictionary<string,string> titles{get;set;}public string[] paths{get;set;}}
 sealed class ModuleCatalog {public DataModule[] modules{get;set;}}
@@ -318,16 +318,10 @@ static string DetectExistingInstallation(){
     }catch{}
     try{
         foreach(var shortcut in new[]{"SD Studio.lnk","SD Studio 1.0 Beta.lnk"}){
-        var lnk=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),shortcut);
-        if(File.Exists(lnk)){
-            var type=Type.GetTypeFromProgID("WScript.Shell");
-            if(type!=null){
-                object sh=Activator.CreateInstance(type),link=type.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,sh,new object[]{lnk});
-                var wd=Convert.ToString(link.GetType().InvokeMember("WorkingDirectory",BindingFlags.GetProperty,null,link,null));
-                if(!String.IsNullOrWhiteSpace(wd))candidates.Add(wd);
-                Marshal.FinalReleaseComObject(link);Marshal.FinalReleaseComObject(sh);
-            }
-        }
+            var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), shortcut);
+            if (!File.Exists(lnk)) continue;
+            var wd = StudioShortcut.WorkingDirectory(lnk);
+            if (!String.IsNullOrWhiteSpace(wd)) candidates.Add(wd);
         }
     }catch{}
     candidates.Add(@"D:\SD Studio");
@@ -524,7 +518,7 @@ void OpenInstalledApplication(){
   if(p==null)throw new IOException(T("launchFailed"));
  }
 }
-async void FinishInstallation(){busy=true;next.Enabled=false;if(open!=null&&open.Checked){error.ForeColor=InfoGreen;error.Text=T("openingApp");}try{bool makeShortcut=shortcut!=null&&shortcut.Checked,launch=open!=null&&open.Checked;await Task.Run(()=>{if(makeShortcut)RunPython("shortcut",null);if(launch){OpenInstalledApplication();Log("OPEN_UI_REQUESTED");}});busy=false;closeAllowed=true;Close();}catch(Exception e){busy=false;next.Enabled=true;error.ForeColor=Color.Firebrick;error.Text=e.Message;Log("FINISH_ERROR "+e.Message);KeepFailureLogs();}}
+async void FinishInstallation(){busy=true;next.Enabled=false;if(open!=null&&open.Checked){error.ForeColor=InfoGreen;error.Text=T("openingApp");}try{bool makeShortcut=shortcut!=null&&shortcut.Checked,launch=open!=null&&open.Checked;await Task.Run(()=>{if(makeShortcut)StudioShortcut.Create(target,Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));if(launch){OpenInstalledApplication();Log("OPEN_UI_REQUESTED");}});busy=false;closeAllowed=true;Close();}catch(Exception e){busy=false;next.Enabled=true;error.ForeColor=Color.Firebrick;error.Text=e.Message;Log("FINISH_ERROR "+e.Message);KeepFailureLogs();}}
 List<Process> OwnedRuntimeProcesses(){var result=new List<Process>();foreach(var name in new[]{"python","pythonw"})foreach(var process in Process.GetProcessesByName(name)){try{var path=process.MainModule.FileName;if(InstallationActivity.IsOwnedImage(target,path))result.Add(process);else process.Dispose();}catch{process.Dispose();}}return result;}
 void StopInstalledClient(){
  var owned=OwnedRuntimeProcesses();Log("STOP_PREFLIGHT_OWNED="+String.Join(",",owned.Select(p=>p.Id)));if(owned.Count==0)return;
@@ -653,7 +647,7 @@ void RequestClose(){
         Word("directory","Select destination location","选择安装位置","インストール先の指定");
         Word("directorySub","Where should SD Studio be installed?","你想将 SD Studio 安装在哪里？","SD Studio のインストール先を指定してください。");
         Word("path","Click Install to continue, or Browse to choose a different folder.","选择 SD Studio 的安装位置，然后点击安装。需要更换文件夹时，请点击“浏览”。","インストール先を確認してください。変更するには「参照」をクリックします。");
-        Word("setupTitle","Setup - SD Studio 1.0.2","安装 - SD Studio 1.0.2","セットアップ - SD Studio 1.0.2");
+        Word("setupTitle","Setup - SD Studio 1.0.3","安装 - SD Studio 1.0.3","セットアップ - SD Studio 1.0.3");
         Word("notice","Release notice and third-party licenses","许可与发布声明","公開に関する説明と第三者ライセンス");
         Word("noticeSub","Please read the following information before continuing.","继续前请阅读以下说明。","続ける前に以下の説明をお読みください。");
         Word("readNotice","I have read this notice","我已阅读此声明","この説明を読みました");Word("notReadNotice","I have not read this notice","我尚未阅读此声明","まだ読んでいません");
@@ -1036,7 +1030,7 @@ void RequestClose(){
         if(comfyuiRuntime.extra_pip_packages!=null&&comfyuiRuntime.extra_pip_packages.Length>0){
             Report("phase_comfyui_deps",String.Join(", ",comfyuiRuntime.extra_pip_packages),-1);
             var py=Path.Combine(target,comfyuiRuntime.python_relative.Replace('/',Path.DirectorySeparatorChar));
-            var pipArgs="-m pip install --no-warn-script-location --disable-pip-version-check "+String.Join(" ",comfyuiRuntime.extra_pip_packages);
+            var pipArgs="-X utf8 -m pip install --no-warn-script-location --disable-pip-version-check "+String.Join(" ",comfyuiRuntime.extra_pip_packages);
             int pipCode=Run(py,pipArgs,null,false);
             Log("COMFYUI_PIP_EXIT="+pipCode);
         }
@@ -1098,14 +1092,10 @@ void RequestClose(){
         var code=Run(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell","v1.0","powershell.exe"),command,null);if(code!=0)throw new IOException(T("cleanupExit")+code+(language=="ja"?"）":""));
     }
     void RemoveOwnedShortcut(){
-        object shell=null,link=null;
-        try{
-            var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"SD Studio.lnk");if(!File.Exists(path))return;
-            var type=Type.GetTypeFromProgID("WScript.Shell");if(type==null)return;shell=Activator.CreateInstance(type);link=type.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{path});
-            var linkType=link.GetType();var destination=Convert.ToString(linkType.InvokeMember("TargetPath",BindingFlags.GetProperty,null,link,null));var arguments=Convert.ToString(linkType.InvokeMember("Arguments",BindingFlags.GetProperty,null,link,null));
-            var owned=new[]{Path.Combine(target,@"comfyui\ComfyUI_windows_portable\python_embeded","pythonw.exe"),Path.Combine(target,"runtime","pythonw.exe")};
-            if(owned.Contains(Path.GetFullPath(destination),StringComparer.OrdinalIgnoreCase)&&arguments.IndexOf(Path.Combine(target,"portable.py"),StringComparison.OrdinalIgnoreCase)>=0)File.Delete(path);
-        }catch(Exception e){Log("SHORTCUT_NOTE "+e.GetType().Name);}finally{if(link!=null)System.Runtime.InteropServices.Marshal.FinalReleaseComObject(link);if(shell!=null)System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);}
+        try {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "SD Studio.lnk");
+            StudioShortcut.Update(target, path, true);
+        } catch(Exception e) { Log("SHORTCUT_NOTE " + e.GetType().Name); }
     }
     void KeepFailureLogs(){
         if(workspace==null||logPath==null||!logPath.StartsWith(workspace+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return;

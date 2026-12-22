@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8">
+<div id="modelsPage"></div><div id="modelMarketGrid"></div><span id="modelMarketHint"></span>
+<button id="btnModelMarketSearch"></button><input id="modelMarketQuery">
+<select id="modelMarketBase"></select><select id="modelMarketSource"></select>
+<select id="model"><option>A</option><option>B</option></select>
+<div id="installedModelList"></div><div id="installedModelHint"></div>
+<script>
+let reads = 0, changes = 0, opened;
+const onlineCatalogAvailable = () => false;
+window.SDModelPicker = {open: name => opened = name};
+const checkpoints = Array.from({length:500}, (_,i) => ({
+  get name() { reads++; return i < 3 ? 'ABC'[i] : 'Model'+i; },
+  supported: i !== 2
+}));
+checkpoints.push({name:'C',supported:true});
+const S = {resources:{checkpoints}};
+model.addEventListener('change', () => changes++);
+</script>
+<script src="../client/web/model_market.js"></script>
+<script>
+addEventListener('load', () => {
+  const buttons = installedModelList.querySelectorAll('button');
+  if (buttons.length !== 501 || !buttons[500].classList.contains('unsupported')) throw Error('first match');
+  buttons[2].click();
+  if (opened !== 'C' || changes) throw Error('unsupported');
+  buttons[1].click();
+  if (changes !== 1 || model.value !== 'B') throw Error('switch');
+  const selected = installedModelList.querySelectorAll('.on');
+  if (selected.length !== 1 || selected[0].dataset.installedModel !== 'B') throw Error('active model');
+  document.title = (reads < checkpoints.length * 10 ? 'PASS' : 'FAIL') + ' reads=' + reads;
+});
+</script>

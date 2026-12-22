@@ -1,4 +1,6 @@
-SD Studio 1.0.2 - Important notes
+SD Studio 1.0.3 - Important notes
+
+Extract the ZIP before running Setup. For an upgrade, select your existing installation folder. On Android, install the APK over the existing app to retain pairing and offline data.
 
 In the prompt library, choose Combine next to a clothing tag, select modifiers, then insert the combination. The draft stays separate from the text box until insertion. Scroll long previews to read the full tag.
 

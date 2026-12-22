@@ -45,10 +45,12 @@
     if (!box) return;
     const checkpoints = S.resources?.checkpoints || [];
     const current = activeModel();
-    const unavailable = checkpoints.filter(model => model.supported === false).length;
-    $("installedModelHint").textContent = checkpoints.length
-      ? `${checkpoints.length} ${ui("个可用底模")}`
-      : ui("没有找到本机底模");
+    const byName = new Map();
+    let unavailable = 0;
+    for (const model of checkpoints) {
+      if (!byName.has(model.name)) byName.set(model.name, model);
+      if (model.supported === false) unavailable++;
+    }
     $("installedModelHint").textContent = checkpoints.length
       ? uiText("{count} 个本机底模{unavailable}", {
         count: checkpoints.length,
@@ -67,17 +69,14 @@
       </button>`;
     }).join("") : `<p class="hint">${ui("先在设置里配置底模目录，或从下方 Civitai 下载。")}</p>`;
     box.querySelectorAll("[data-installed-model]").forEach((button) => {
-      const model = checkpoints.find(item => item.name === button.dataset.installedModel);
+      const model = byName.get(button.dataset.installedModel);
       if (model?.supported === false) {
         button.classList.add("unsupported");
         button.setAttribute("aria-disabled", "true");
         const state = button.querySelector(".installed-model-state");
         if (state) state.textContent = ui("当前工作流不支持");
       }
-    });
-    box.querySelectorAll("[data-installed-model]").forEach((button) => {
       button.addEventListener("click", () => {
-        const model = checkpoints.find(item => item.name === button.dataset.installedModel);
         if (model?.supported === false) {
           window.SDModelPicker?.open?.(button.dataset.installedModel);
           return;
@@ -86,7 +85,6 @@
         if (!select) return;
         select.value = button.dataset.installedModel;
         select.dispatchEvent(new Event("change", {bubbles: true}));
-        renderInstalled();
         toastSafe(`${ui("已切换到")} ${button.dataset.installedModel}`, "ok");
       });
     });

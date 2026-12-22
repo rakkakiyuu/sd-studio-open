@@ -21,6 +21,27 @@ import jobs
 
 
 class BusinessTests(unittest.TestCase):
+    def test_download_history_limits_and_redaction(self):
+        tasks = {i: {"id": i, "created_at": i // 2, "finished_at": 1, "status": "failed",
+                     "cancel": True, "speed_mb": 4, "_internal": True,
+                     "request": {"url": "private", "meta": {"versionId": i}},
+                     "error": "example?token=fixture"} for i in range(75)}
+        expected = sorted(tasks, key=lambda i: i // 2 or 1, reverse=True)
+        with patch.object(server, "_downloads", tasks), patch.object(
+                server, "_download_snapshot", wraps=server._download_snapshot) as snapshot:
+            shown = server._handle_download_list()["downloads"]
+            with server._downloads_lock:
+                saved = server._persisted_download_rows_locked()
+            self.assertEqual([r["id"] for r in shown], expected[:20])
+            self.assertEqual([r["id"] for r in saved], expected[:30])
+            for row in shown + saved:
+                self.assertNotIn("_internal", row)
+                self.assertNotIn("url", row["request"])
+                self.assertEqual(row["error"], "example?token=***")
+            self.assertTrue(all(not r["cancel"] and not r["speed_mb"] for r in saved))
+            self.assertTrue(all(r["cancel"] and r["speed_mb"] == 4 for r in tasks.values()))
+            self.assertEqual(snapshot.call_count, 50)
+
     def test_import_excludes_scan_and_returns_snapshots(self):
         entered, release, finished = threading.Event(), threading.Event(), threading.Event()
         gallery = Mock()

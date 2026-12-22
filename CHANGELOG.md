@@ -5,6 +5,15 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.3 (2026-12-22)
+
+- Fix desktop shortcuts for Windows installation paths containing characters outside the system code page.
+- Reduce repeated work when switching models and displaying download history.
+- Use indexed lookups for grouped gallery pages while preserving filters and member order.
+- Improve Android gallery navigation and thumbnail cache checks for long image sequences.
+- Prevent dependency installation failures on mixed-language Windows paths and preserve version file checksums.
+- Desktop build 1.8.177, Android version code 271.
+
 ## 1.0.2 (2026-12-22)
 
 - Keep the compound tag preview and its controls separate on desktop and mobile.

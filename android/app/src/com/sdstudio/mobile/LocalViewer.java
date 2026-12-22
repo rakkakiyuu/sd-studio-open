@@ -246,11 +246,14 @@ final class LocalViewer extends Dialog {
                     final Slot loaded=slot;
                     post(()->{
                         if(loaded==null)return;
-                        int position=ids.indexOf(id);
-                        if(dead||version!=generation||position<0||Math.abs(position-index)>1){loaded.bitmap.recycle();return;}
-                        cache.put(id,loaded);
-                        for(Integer cached:new java.util.ArrayList<>(cache.snapshot().keySet()))
-                            if(Math.abs(ids.indexOf(cached)-index)>1)cache.remove(cached);
+                        if (dead || version != generation || !ViewerSequence.nearby(ids, index, id)) {
+                            loaded.bitmap.recycle();
+                            return;
+                        }
+                        cache.put(id, loaded);
+                        for (Integer cached : cache.snapshot().keySet()) {
+                            if (!ViewerSequence.nearby(ids, index, cached)) cache.remove(cached);
+                        }
                         invalidate();
                     });
                 });

@@ -1,5 +1,5 @@
 SD Studio User Agreement and Disclaimer
-Release: 1.0.2 | Terms revision: 2026-12-07
+Release: 1.0.3 | Terms revision: 2026-12-07
 
 Read these terms before installation. Selecting “I agree” and continuing accepts the terms applicable to this integration's installer and delivery. If you disagree, exit. These terms do not reduce rights granted by third-party open-source licenses.
 

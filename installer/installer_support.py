@@ -133,7 +133,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                 if offset == item['size']:
                     complete = True
                     break
-                headers = {'User-Agent': 'SD-Studio-Setup/1.0.2', 'Accept-Encoding': 'identity'}
+                headers = {'User-Agent': 'SD-Studio-Setup/1.0.3', 'Accept-Encoding': 'identity'}
                 end = min(offset + chunk, item['size']) if chunk else item['size']
                 if chunk:
                     headers['Range'] = f'bytes={offset}-{end - 1}'
@@ -320,8 +320,8 @@ def configure(root, language):
     apk=json.loads((root/'client/dist/android/latest.json').read_text(encoding='utf-8-sig'))
     identity={'product':version.PRODUCT_ID,'public_version':version.PUBLIC_VERSION,'build_version':version.CLIENT_VERSION,
               'channel':version.RELEASE_CHANNEL,'api':version.API_VERSION,'android_version_code':int(apk['version'])}
-    (root / 'release-identity.json').write_text(json.dumps(identity, indent=2), encoding='utf-8')
-    (root / 'installed-build.txt').write_text(identity['build_version'], encoding='ascii')
+    (root / 'release-identity.json').write_bytes((json.dumps(identity, indent=2) + '\n').encode('utf-8'))
+    (root / 'installed-build.txt').write_text(identity['build_version'] + '\n', encoding='ascii')
     emit('configured', language=language)
 
 def install(root, selection, cache=None, cancel_file=None, embedded_runtime=False):

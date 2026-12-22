@@ -304,6 +304,34 @@ def get_image(image_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def _grouped_page(conn, groups):
+    # Use the existing group and primary-key indexes, preserving page order.
+    by_key = {row[0]: [] for row in groups}
+    queries, params = [], []
+    for prefix, column in (("g:", "group_id"), ("i:", "id")):
+        values = [key[2:] for key in by_key if key.startswith(prefix)]
+        if not values:
+            continue
+        marks = ",".join("?" for _ in values)
+        condition = "group_size > 1 AND " if prefix == "g:" else ""
+        queries.append(f"SELECT '{prefix}' || {column} AS page_key, * FROM images "
+                       f"WHERE {condition}{column} IN ({marks})")
+        params.extend(values)
+    if queries:
+        sql = " UNION ALL ".join(queries) + " ORDER BY group_index, id"
+        for row in conn.execute(sql, params):
+            member = dict(row)
+            by_key[member.pop("page_key")].append(member)
+
+    items = []
+    for key, members in by_key.items():
+        item = dict(members[0])
+        if key.startswith("g:"):
+            item["members"] = members
+        items.append(item)
+    return items
+
+
 def list_images(*, query: str = "", favorite: bool = False, model: str = "",
                 source: str = "", limit: int = 60, offset: int = 0,
                 grouped: bool = False) -> dict:
@@ -332,23 +360,7 @@ def list_images(*, query: str = "", favorite: bool = False, model: str = "",
             groups = conn.execute(
                 f"SELECT {key} AS group_key FROM images {clause} GROUP BY group_key "
                 "ORDER BY MAX(id) DESC LIMIT ? OFFSET ?", [*params, max(1, min(100, limit)), max(0, offset)]).fetchall()
-            # 一次取回整页，保留筛选命中的分组顺序和组内的未命中成员。
-            by_key = {row[0]: [] for row in groups}
-            if by_key:
-                marks = ",".join("?" for _ in by_key)
-                for row in conn.execute(
-                    f"SELECT {key} AS page_key, * FROM images WHERE {key} IN ({marks}) "
-                    "ORDER BY group_index, id", tuple(by_key)
-                ):
-                    member = dict(row)
-                    by_key[member.pop("page_key")].append(member)
-            items = []
-            for group_key, members in by_key.items():
-                item = dict(members[0])
-                if group_key.startswith("g:"):
-                    item["members"] = members
-                items.append(item)
-            return {"total": total, "items": items}
+            return {"total": total, "items": _grouped_page(conn, groups)}
         total = conn.execute(f"SELECT COUNT(*) FROM images {clause}", params).fetchone()[0]
         rows = conn.execute(
             f"SELECT id, path, prompt, negative, model, seed, steps, cfg, width, height, "

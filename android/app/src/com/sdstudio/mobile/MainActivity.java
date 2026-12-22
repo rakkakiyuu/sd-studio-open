@@ -61,10 +61,10 @@ import javax.net.ssl.SSLSocketFactory;
 public class MainActivity extends Activity {
 
     /** 壳自己的整数版本号，跟电脑上 /app/latest.json 里的 version 比大小。 */
-    static final int SHELL_VERSION = 270;
-    static final String CLIENT_BUILD = "1.8.176";
+    static final int SHELL_VERSION = 271;
+    static final String CLIENT_BUILD = "1.8.177";
     /** 用户看到的版本名；打包脚本会同步写进 APK manifest。 */
-    static final String SHELL_VERSION_NAME = "1.0.2";
+    static final String SHELL_VERSION_NAME = "1.0.3";
     static final int WORKSPACE_BACKGROUND = 0xff151515;
     private volatile String uiLocale;
     private volatile String uiLanguagePreference = "system";
@@ -1182,11 +1182,9 @@ public class MainActivity extends Activity {
             OfflineClient client=offline;
             if(client==null||client.gallery.original(id)==null)return false;
             try {
-                JSONArray raw=new JSONArray(sequence);java.util.List<Integer> ids=new java.util.ArrayList<>();
-                for(int i=0;i<Math.min(raw.length(),2000);i++) {
-                    int member=raw.getInt(i);if(member>0&&!ids.contains(member)&&client.gallery.original(member)!=null)ids.add(member);
-                }
-                if(!ids.contains(id))ids.add(id);
+                JSONArray raw = new JSONArray(sequence);
+                java.util.List<Integer> ids = ViewerSequence.collect(id, raw.length(), raw::getInt,
+                        member -> client.gallery.original(member) != null);
                 postResult(()->{
                     if(isDestroyed()||offline!=client)return;
                     viewer=new LocalViewer(MainActivity.this,client.gallery,ids,id,new LocalViewer.Actions(){

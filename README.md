@@ -6,8 +6,10 @@
 
 ## Download and support
 
-Download [SD-Studio-1.0.2.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.2/SD-Studio-1.0.2.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
+Download [SD-Studio-1.0.3.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.3/SD-Studio-1.0.3.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
 The GitHub-generated source archives do not contain the installer or APK.
+
+Version 1.0.3 improves model selection, grouped gallery browsing and download history. Windows shortcuts now support mixed-language paths. Extract the ZIP before running Setup. For an Android upgrade, install the APK over the existing app to keep pairing and offline data.
 
 - Windows: run Setup to install or update the existing installation. Setup downloads the portable backend and any models you select. Back up your personal data before upgrading. The installer does not have an Authenticode signature.
 - Android: install the signed companion APK, then pair it with your own Windows host on a trusted network. The phone does not run the diffusion model.
@@ -66,7 +68,7 @@ sd-studio/
    wscript.exe "Launch SD Studio.vbs"
    ```
 
-## Build 1.0.2
+## Build 1.0.3
 
 Build Android first with JDK 17, Android SDK and a private signing keystore (use your own for development).
 Set SD_STUDIO_SIGNING_PASS in the build environment. The Windows online installer
@@ -75,7 +77,7 @@ uses .NET Framework C# and 7-Zip 26.02 (7z.exe and 7z.dll). ComfyUI downloads at
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.2-Setup.exe" --zip-out "<output>/SD-Studio-1.0.2.zip"
+python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.3-Setup.exe" --zip-out "<output>/SD-Studio-1.0.3.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition

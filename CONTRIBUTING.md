@@ -8,9 +8,15 @@ Use English for public documentation, issue titles and new code comments. Keep e
 
 ```powershell
 python -B tests/test_business.py
+python -B tests/test_gallery_page.py
 python -B installer/pack/test_release.py
+& ./tests/test_shortcut.ps1 -Work $env:TEMP
+$classes = New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+javac --release 8 -d $classes.FullName android/app/src/com/sdstudio/mobile/ViewerSequence.java tests/ViewerSequenceTest.java
+java -cp $classes.FullName com.sdstudio.mobile.ViewerSequenceTest
 # Requires Chrome and a writable scratch folder for the isolated test profiles.
 python -B tests/test_library_ui.py --work $env:TEMP
+# Open tests/model_market.html offline in Chrome. The tab title must start with PASS.
 Get-ChildItem client/web/*.js | ForEach-Object { node --check $_.FullName }
 ```
 
