@@ -10,7 +10,7 @@ function indexedCategory(category) {
       en: item.en,
       jp: item.jp_display || item.jp,
       cat: category.zh,
-      search: `${item.en} ${item.jp} ${item.jp_display || ""} ${(item.aliases || []).join(" ")} ${category.zh} ${category.jp}`.toLowerCase()
+      search: `${item.en} ${item.jp} ${item.jp_display || ""} ${(item.aliases || []).join(" ")} ${category.zh} ${category.jp} ${category.section || ''}`.toLowerCase()
     })));
   }
   return categoryRows.get(category);
@@ -107,8 +107,17 @@ function renderLibraryNavigation(cats, sel) {
 
   const blocks = [];
   const page = LIB_PAGES[S.libPage] || LIB_PAGES[0];
-  page.categories.map((name) => byName.get(name)).filter(Boolean)
-    .forEach((c) => blocks.push(chip(c.zh, c.zh, c.items.length)));
+  // Sections are visual only. The original category and item order determines prompt order.
+  let section;
+  for (const key of page.categories) {
+    const category = byName.get(key);
+    if (!category) continue;
+    if (category.section && section !== category.section) {
+      section = category.section;
+      blocks.push(`<div class="lib-group lib-section">${escapeHtml(section)}</div>`);
+    }
+    blocks.push(chip(key, key, category.items.length));
+  }
   if (S.libPage === LIB_PAGES.length - 1) {
     const others = cats.filter((c) => !known.has(c.zh));
     if (others.length) {

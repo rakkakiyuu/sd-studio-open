@@ -1318,6 +1318,10 @@ html.mobile .lib-side {
 html.mobile .lib-quick { flex-direction: row; gap: 6px; }
 html.mobile .lib-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.mobile .lib-quick button { flex: 1 1 0; min-height: 36px; }
+html.mobile .lib-cats .lib-section {
+  flex: none; align-self: center; border: 0; padding: 0; margin: 0 2px;
+  white-space: nowrap; letter-spacing: normal;
+}
 html.mobile .lib-cats {
   flex-direction: row; flex-wrap: nowrap;
   gap: 6px; overflow-x: auto; overflow-y: hidden;

@@ -1106,6 +1106,18 @@ LoRA 触发词 → 自定义词条 → 词库词；手写的词不动|LoRA → �
 背景|背景|Background
 室内背景|室内背景|Indoor
 室外背景|屋外背景|Outdoor
+主体与轮廓|人物と体格|Subject and build
+身体部位|身体の部位|Anatomy
+面容与发型|顔と髪|Face and hair
+服装搭配|服の組み合わせ|Outfit layers
+贴身衣物|肌着と水着|Underlayers and swimwear
+配件与剪裁|小物と仕立て|Accessories and tailoring
+姿态与互动|しぐさと交流|Pose and interaction
+亲密场景|親密な場面|Intimate scenes
+特殊情境|特殊な状況|Special situations
+镜头语言|カメラワーク|Camera work
+画面表现|画面の演出|Visual treatment
+环境与叙事|情景と舞台|Setting and story
 基础主体|基本の被写体|Subjects
 体型|体型|Body type
 身体特征|身体的特徴|Body features

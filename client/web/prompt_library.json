@@ -1,5 +1,5 @@
 {
-  "source": "rebuild 2026-09-29",
+  "source": "Independent Japanese localization from English tags. See Licenses/ASSETS.md.",
   "generated_at": "2026-09-29",
   "categories": [
     {
@@ -12,7 +12,7 @@
         },
         {
           "en": "standing missionary",
-          "jp": "対面立位"
+          "jp": "立ち正常位"
         },
         {
           "en": "mating press",
@@ -32,7 +32,7 @@
         },
         {
           "en": "squatting cowgirl position",
-          "jp": "ちんぐり騎乗位",
+          "jp": "しゃがみ騎乗位",
           "aliases": [
             "ちんぐり騎乗位",
             "しゃがみ騎乗位"
@@ -40,7 +40,7 @@
         },
         {
           "en": "reverse squatting cowgirl position",
-          "jp": "背面ちんぐり騎乗位",
+          "jp": "逆しゃがみ騎乗位",
           "aliases": [
             "背面ちんぐり騎乗位",
             "背面しゃがみ騎乗位"
@@ -62,23 +62,23 @@
         },
         {
           "en": "doggystyle",
-          "jp": "バック"
+          "jp": "四つん這いの後背位"
         },
         {
           "en": "standing doggystyle",
-          "jp": "立ちバック"
+          "jp": "立ち後背位"
         },
         {
           "en": "sex from behind",
-          "jp": "後背位"
+          "jp": "後ろから挿入"
         },
         {
           "en": "prone bone",
-          "jp": "寝バック"
+          "jp": "うつ伏せ後背位"
         },
         {
           "en": "spooning",
-          "jp": "横バック",
+          "jp": "スプーン体位",
           "aliases": [
             "横バック",
             "横バック（添い寝体位）"
@@ -86,7 +86,7 @@
         },
         {
           "en": "standing sex",
-          "jp": "立位",
+          "jp": "立ちエッチ",
           "aliases": [
             "立ちバック",
             "立ちセックス",
@@ -95,14 +95,14 @@
         },
         {
           "en": "suspended congress",
-          "jp": "駅弁",
+          "jp": "駅弁体位",
           "aliases": [
             "carry fuck"
           ]
         },
         {
           "en": "reverse suspended congress",
-          "jp": "逆駅弁"
+          "jp": "逆駅弁体位"
         },
         {
           "en": "full nelson",
@@ -124,11 +124,11 @@
         },
         {
           "en": "leg lock",
-          "jp": "だいしゅきホールド"
+          "jp": "レッグロック"
         },
         {
           "en": "sitting on face",
-          "jp": "顔面騎乗位",
+          "jp": "顔面騎乗",
           "aliases": [
             "face sitting cowgirl"
           ]
@@ -148,16 +148,17 @@
         },
         {
           "en": "through wall",
-          "jp": "壁尻",
+          "jp": "壁越し",
           "aliases": [
             "壁尻",
             "壁尻（壁穴）"
           ]
         }
-      ]
+      ],
+      "section": "亲密场景"
     },
     {
-      "jp": "姿势",
+      "jp": "姿勢と手振り",
       "zh": "姿势",
       "items": [
         {
@@ -166,11 +167,11 @@
         },
         {
           "en": "standing on one leg",
-          "jp": "片足立ち"
+          "jp": "片脚立ち"
         },
         {
           "en": "standing split",
-          "jp": "I字バランス"
+          "jp": "立ち開脚"
         },
         {
           "en": "pigeon-toed",
@@ -182,14 +183,14 @@
         },
         {
           "en": "sitting on chair",
-          "jp": "椅子に座る",
+          "jp": "椅子に座り",
           "aliases": [
             "坐在椅子上"
           ]
         },
         {
           "en": "standing on chair",
-          "jp": "椅子の上に立つ",
+          "jp": "椅子に立ち",
           "aliases": [
             "站在椅子上"
           ]
@@ -203,7 +204,7 @@
         },
         {
           "en": "wariza",
-          "jp": "女の子座り",
+          "jp": "割座",
           "aliases": [
             "割座",
             "アヒル座り",
@@ -260,7 +261,7 @@
         },
         {
           "en": "face down",
-          "jp": "顔伏せ",
+          "jp": "顔を伏せて",
           "aliases": [
             "下向き",
             "顔を伏せる（うつ伏せ）"
@@ -268,7 +269,7 @@
         },
         {
           "en": "on side",
-          "jp": "横向きに寝る"
+          "jp": "横向き"
         },
         {
           "en": "straddling",
@@ -316,7 +317,7 @@
         },
         {
           "en": "against wall",
-          "jp": "壁に体をつける",
+          "jp": "壁際",
           "aliases": [
             "wall lean",
             "壁に寄りかかる"
@@ -324,15 +325,15 @@
         },
         {
           "en": "hands on wall",
-          "jp": "壁に手をつく"
+          "jp": "壁に手"
         },
         {
           "en": "against railing",
-          "jp": "手すりにもたれる"
+          "jp": "手すりにもたれ"
         },
         {
           "en": "against fourth wall",
-          "jp": "画面に密着",
+          "jp": "画面の手前に接触",
           "aliases": [
             "第四の壁に押しつける",
             "隔屏贴压",
@@ -345,11 +346,11 @@
         },
         {
           "en": "walking",
-          "jp": "歩く"
+          "jp": "歩き"
         },
         {
           "en": "running",
-          "jp": "走る"
+          "jp": "走り"
         },
         {
           "en": "jumping",
@@ -357,7 +358,7 @@
         },
         {
           "en": "floating",
-          "jp": "空中浮遊",
+          "jp": "浮遊",
           "aliases": [
             "空中漂浮",
             "悬浮",
@@ -370,26 +371,26 @@
         },
         {
           "en": "leaning back",
-          "jp": "後ろに反る"
+          "jp": "後傾"
         },
         {
           "en": "bent over",
-          "jp": "前屈み"
+          "jp": "前かがみ"
         },
         {
           "en": "arched back",
-          "jp": "腰を反らす"
+          "jp": "背中を反らし"
         },
         {
           "en": "twisted torso",
-          "jp": "上半身ひねり",
+          "jp": "上体ひねり",
           "aliases": [
             "torso twist"
           ]
         },
         {
           "en": "stretching",
-          "jp": "背伸び"
+          "jp": "ストレッチ"
         },
         {
           "en": "head tilt",
@@ -397,7 +398,7 @@
         },
         {
           "en": "top-down bottom-up",
-          "jp": "尻突き上げ",
+          "jp": "上下逆姿勢",
           "aliases": [
             "lying on stomach ass up",
             "うつ伏せ尻上げ",
@@ -407,15 +408,15 @@
         },
         {
           "en": "legs together",
-          "jp": "脚を閉じる"
+          "jp": "脚を揃えて"
         },
         {
           "en": "legs apart",
-          "jp": "足を少し開く"
+          "jp": "脚を開いて"
         },
         {
           "en": "spread legs",
-          "jp": "開脚",
+          "jp": "脚を広げて",
           "aliases": [
             "split legs",
             "股割り"
@@ -430,7 +431,7 @@
         },
         {
           "en": "crossed legs",
-          "jp": "足を組む",
+          "jp": "脚を組んで",
           "aliases": [
             "crossed legs tease",
             "脚組み"
@@ -438,7 +439,7 @@
         },
         {
           "en": "leg up",
-          "jp": "片足上げ",
+          "jp": "片脚上げ",
           "aliases": [
             "片足上げ",
             "片脚上げ"
@@ -451,19 +452,19 @@
         },
         {
           "en": "leg lift",
-          "jp": "脚を持ち上げる"
+          "jp": "脚上げ"
         },
         {
           "en": "legs over head",
-          "jp": "脚を頭上に"
+          "jp": "脚を頭の上に"
         },
         {
           "en": "knee up",
-          "jp": "片膝立て"
+          "jp": "片膝上げ"
         },
         {
           "en": "knees up",
-          "jp": "膝立て",
+          "jp": "両膝上げ",
           "aliases": [
             "bent knee pose",
             "膝曲げ"
@@ -471,26 +472,26 @@
         },
         {
           "en": "knees together feet apart",
-          "jp": "内股立ち"
+          "jp": "膝を揃え足を開いて"
         },
         {
           "en": "folded",
-          "jp": "体を二つ折りにした姿勢",
+          "jp": "折り畳み",
           "aliases": [
             "折り畳み姿勢"
           ]
         },
         {
           "en": "outstretched leg",
-          "jp": "片脚を伸ばす"
+          "jp": "伸ばした脚"
         },
         {
           "en": "outstretched legs",
-          "jp": "両脚を伸ばす"
+          "jp": "伸ばした両脚"
         },
         {
           "en": "hanging legs",
-          "jp": "両脚を垂らして宙に浮く",
+          "jp": "垂らした脚",
           "aliases": [
             "悬腿",
             "双脚离地悬腿"
@@ -498,7 +499,7 @@
         },
         {
           "en": "foot dangle",
-          "jp": "座って足をぶら下げる",
+          "jp": "足をぶらぶら",
           "aliases": [
             "dangling feet",
             "dangling legs",
@@ -507,41 +508,41 @@
         },
         {
           "en": "hugging own legs",
-          "jp": "膝抱え",
+          "jp": "自分の脚を抱えて",
           "aliases": [
             "体育座り"
           ]
         },
         {
           "en": "holding own legs",
-          "jp": "自分の脚を手で持つ"
+          "jp": "自分の脚を持って"
         },
         {
           "en": "spread ass",
-          "jp": "尻肉を広げる",
+          "jp": "尻を広げて",
           "aliases": [
             "分开臀部"
           ]
         },
         {
           "en": "arm at side",
-          "jp": "片腕を下ろす"
+          "jp": "腕を下ろして"
         },
         {
           "en": "arms at sides",
-          "jp": "両腕を下ろす"
+          "jp": "両腕を下ろして"
         },
         {
           "en": "crossed arms",
-          "jp": "腕組み"
+          "jp": "腕を組んで"
         },
         {
           "en": "arm up",
-          "jp": "片腕上げ"
+          "jp": "腕を上げて"
         },
         {
           "en": "arms up",
-          "jp": "両腕上げ",
+          "jp": "両腕を上げて",
           "aliases": [
             "overhead arms",
             "腕を頭上に",
@@ -550,43 +551,43 @@
         },
         {
           "en": "hand up",
-          "jp": "片手上げ"
+          "jp": "手を上げて"
         },
         {
           "en": "hands up",
-          "jp": "両手上げ"
+          "jp": "両手を上げて"
         },
         {
           "en": "spread arms",
-          "jp": "腕を広げる"
+          "jp": "腕を広げて"
         },
         {
           "en": "outstretched arm",
-          "jp": "片腕を伸ばす"
+          "jp": "伸ばした腕"
         },
         {
           "en": "outstretched arms",
-          "jp": "両腕を伸ばす"
+          "jp": "伸ばした両腕"
         },
         {
           "en": "reaching",
-          "jp": "手を伸ばす"
+          "jp": "手を伸ばして"
         },
         {
           "en": "arm behind back",
-          "jp": "片腕を背中に回す"
+          "jp": "腕を後ろに回して"
         },
         {
           "en": "arms behind back",
-          "jp": "後ろ手"
+          "jp": "両腕を後ろに回して"
         },
         {
           "en": "arm behind head",
-          "jp": "片腕を頭の後ろに回す"
+          "jp": "腕を頭の後ろに"
         },
         {
           "en": "arms behind head",
-          "jp": "両腕を頭の後ろに回す",
+          "jp": "両腕を頭の後ろに",
           "aliases": [
             "ホールドアップ先輩",
             "頭の後ろに腕を回す"
@@ -594,116 +595,116 @@
         },
         {
           "en": "arm support",
-          "jp": "腕で体を支える"
+          "jp": "腕で体を支えて"
         },
         {
           "en": "hand in pocket",
-          "jp": "片手をポケットに"
+          "jp": "ポケットに手"
         },
         {
           "en": "hands in pockets",
-          "jp": "両手をポケットに"
+          "jp": "両ポケットに手"
         },
         {
           "en": "hand on own hip",
-          "jp": "片手を腰に当てる"
+          "jp": "腰に手"
         },
         {
           "en": "hands on own hips",
-          "jp": "両手を腰に当てる"
+          "jp": "両腰に手"
         },
         {
           "en": "hand on own chest",
-          "jp": "片手を自分の胸に当てる",
+          "jp": "胸に手",
           "aliases": [
             "自分の胸に片手"
           ]
         },
         {
           "en": "covering breasts",
-          "jp": "手ブラ"
+          "jp": "胸を隠して"
         },
         {
           "en": "breast lift",
-          "jp": "胸を持ち上げる"
+          "jp": "胸を持ち上げて"
         },
         {
           "en": "grabbing own breast",
-          "jp": "自分の胸をつかむ",
+          "jp": "自分の胸を掴んで",
           "aliases": [
             "自分の胸を掴む"
           ]
         },
         {
           "en": "hand on own face",
-          "jp": "片手を自分の顔に当てる"
+          "jp": "顔に手"
         },
         {
           "en": "hand on own cheek",
-          "jp": "片手を自分の頬に当てる",
+          "jp": "頬に手",
           "aliases": [
             "自分の頬に片手"
           ]
         },
         {
           "en": "hands on own cheeks",
-          "jp": "両手を頬に当てる"
+          "jp": "両頬に手"
         },
         {
           "en": "hand on own chin",
-          "jp": "顎に手を当てる"
+          "jp": "顎に手"
         },
         {
           "en": "head rest",
-          "jp": "頬杖"
+          "jp": "頭を預けて"
         },
         {
           "en": "hand on own head",
-          "jp": "頭に手を置く"
+          "jp": "頭に手"
         },
         {
           "en": "holding own hair",
-          "jp": "自分の髪を持つ"
+          "jp": "自分の髪を掴んで"
         },
         {
           "en": "adjusting hair",
-          "jp": "髪を整える"
+          "jp": "髪を整えて"
         },
         {
           "en": "tying hair",
-          "jp": "髪を結ぶ"
+          "jp": "髪を結んで"
         },
         {
           "en": "hand between own legs",
-          "jp": "股間に手"
+          "jp": "脚の間に手"
         },
         {
           "en": "open hand",
-          "jp": "開いた手"
+          "jp": "手を開いて"
         },
         {
           "en": "clenched hand",
-          "jp": "握り拳"
+          "jp": "拳を握って"
         },
         {
           "en": "clenched hands",
-          "jp": "両手の握り拳"
+          "jp": "両手を握って"
         },
         {
           "en": "own hands together",
-          "jp": "自分の手を合わせる"
+          "jp": "両手を合わせて"
         },
         {
           "en": "interlocked fingers",
-          "jp": "恋人繋ぎ"
+          "jp": "指を絡めて"
         },
         {
           "en": "holding",
-          "jp": "物を持つ"
+          "jp": "持っている"
         },
         {
           "en": "v",
-          "jp": "ピースサイン",
+          "jp": "Vサイン",
           "aliases": [
             "peace sign",
             "v sign",
@@ -714,7 +715,7 @@
         },
         {
           "en": "double v",
-          "jp": "ダブルピース",
+          "jp": "両手でVサイン",
           "aliases": [
             "double peace",
             "双手比耶"
@@ -722,14 +723,14 @@
         },
         {
           "en": "v over eye",
-          "jp": "目元ピース",
+          "jp": "目の上でVサイン",
           "aliases": [
             "眼前比耶"
           ]
         },
         {
           "en": "heart hands",
-          "jp": "手でハート",
+          "jp": "ハートポーズ",
           "aliases": [
             "比心"
           ]
@@ -740,7 +741,7 @@
         },
         {
           "en": "waving",
-          "jp": "手を振る"
+          "jp": "手を振って"
         },
         {
           "en": "pointing",
@@ -748,7 +749,7 @@
         },
         {
           "en": "index finger raised",
-          "jp": "人差し指を立てる"
+          "jp": "人差し指を立てて"
         },
         {
           "en": "finger gun",
@@ -760,28 +761,29 @@
         },
         {
           "en": "shushing",
-          "jp": "しーっ"
+          "jp": "シーッのポーズ"
         },
         {
           "en": "mouth hold",
-          "jp": "口で挟む"
+          "jp": "口に咥えて"
         },
         {
           "en": "in mouth",
-          "jp": "口に咥える",
+          "jp": "口の中",
           "aliases": [
             "口内"
           ]
         }
-      ]
+      ],
+      "section": "姿态与互动"
     },
     {
-      "jp": "亲密行为",
+      "jp": "親密な行為",
       "zh": "亲密行为",
       "items": [
         {
           "en": "imminent kiss",
-          "jp": "キス寸前"
+          "jp": "キス直前"
         },
         {
           "en": "kiss",
@@ -801,7 +803,7 @@
         },
         {
           "en": "kissing neck",
-          "jp": "首筋キス"
+          "jp": "首にキス"
         },
         {
           "en": "kissing hand",
@@ -809,7 +811,7 @@
         },
         {
           "en": "licking",
-          "jp": "舐める",
+          "jp": "舐めて",
           "aliases": [
             "ぺろぺろ"
           ]
@@ -835,7 +837,7 @@
         },
         {
           "en": "licking testicle",
-          "jp": "玉舐め"
+          "jp": "睾丸舐め"
         },
         {
           "en": "finger sucking",
@@ -847,7 +849,7 @@
         },
         {
           "en": "teasing",
-          "jp": "からかう"
+          "jp": "焦らし"
         },
         {
           "en": "tickling",
@@ -855,7 +857,7 @@
         },
         {
           "en": "oiled",
-          "jp": "オイル・ローション",
+          "jp": "オイルまみれ",
           "aliases": [
             "lotion play",
             "ローション"
@@ -863,7 +865,7 @@
         },
         {
           "en": "nipple stimulation",
-          "jp": "乳首刺激"
+          "jp": "乳首責め"
         },
         {
           "en": "nipple tweak",
@@ -874,7 +876,7 @@
         },
         {
           "en": "nipple torture",
-          "jp": "乳首責め"
+          "jp": "乳首拷問"
         },
         {
           "en": "masturbation",
@@ -882,11 +884,11 @@
         },
         {
           "en": "fingering",
-          "jp": "指マン"
+          "jp": "手マン"
         },
         {
           "en": "clitoral stimulation",
-          "jp": "クリトリス刺激"
+          "jp": "クリトリス責め"
         },
         {
           "en": "prostate milking",
@@ -897,7 +899,7 @@
         },
         {
           "en": "fellatio",
-          "jp": "フェラ"
+          "jp": "フェラチオ"
         },
         {
           "en": "deepthroat",
@@ -916,7 +918,7 @@
         },
         {
           "en": "anilingus",
-          "jp": "アナル舐め",
+          "jp": "アニリングス",
           "aliases": [
             "anal rimming"
           ]
@@ -938,7 +940,7 @@
         },
         {
           "en": "thigh sex",
-          "jp": "素股"
+          "jp": "腿コキ"
         },
         {
           "en": "buttjob",
@@ -958,7 +960,7 @@
         },
         {
           "en": "vaginal",
-          "jp": "膣挿入",
+          "jp": "膣内",
           "aliases": [
             "膣性交"
           ]
@@ -972,7 +974,7 @@
         },
         {
           "en": "stomach bulge",
-          "jp": "腹ボコ"
+          "jp": "腹部の膨らみ"
         },
         {
           "en": "anal",
@@ -980,7 +982,7 @@
         },
         {
           "en": "pegging",
-          "jp": "逆アナル",
+          "jp": "ペギング",
           "aliases": [
             "逆肛交",
             "GB",
@@ -997,10 +999,11 @@
             "尿道プラグ"
           ]
         }
-      ]
+      ],
+      "section": "亲密场景"
     },
     {
-      "jp": "多人",
+      "jp": "複数人の行為",
       "zh": "多人",
       "items": [
         {
@@ -1009,7 +1012,7 @@
         },
         {
           "en": "ffm threesome",
-          "jp": "女2・男1の3P",
+          "jp": "女2男1の3P",
           "aliases": [
             "3P",
             "女性2人・男性1人",
@@ -1018,18 +1021,18 @@
         },
         {
           "en": "mmf threesome",
-          "jp": "男2・女1の3P",
+          "jp": "男2女1の3P",
           "aliases": [
             "男2女1"
           ]
         },
         {
           "en": "fff threesome",
-          "jp": "女性3人の3P"
+          "jp": "女3人の3P"
         },
         {
           "en": "mmm threesome",
-          "jp": "男性3人の3P"
+          "jp": "男3人の3P"
         },
         {
           "en": "foursome",
@@ -1037,7 +1040,7 @@
         },
         {
           "en": "group sex",
-          "jp": "グループセックス"
+          "jp": "集団セックス"
         },
         {
           "en": "gangbang",
@@ -1057,7 +1060,7 @@
         },
         {
           "en": "spitroast",
-          "jp": "串刺し",
+          "jp": "スピットロースト",
           "aliases": [
             "串刺し",
             "前後同時挿入（串刺し）"
@@ -1065,7 +1068,7 @@
         },
         {
           "en": "double penetration",
-          "jp": "二穴同時挿入",
+          "jp": "ダブル挿入",
           "aliases": [
             "二穴",
             "二穴責め"
@@ -1073,7 +1076,7 @@
         },
         {
           "en": "double vaginal",
-          "jp": "膣に2本同時挿入",
+          "jp": "膣ダブル挿入",
           "aliases": [
             "double penetration pussy",
             "二穴",
@@ -1082,7 +1085,7 @@
         },
         {
           "en": "double anal",
-          "jp": "アナルに2本同時挿入",
+          "jp": "アナルダブル挿入",
           "aliases": [
             "二穴アナル",
             "アナルに2本挿入"
@@ -1090,19 +1093,20 @@
         },
         {
           "en": "triple penetration",
-          "jp": "三穴同時挿入",
+          "jp": "トリプル挿入",
           "aliases": [
             "三穴"
           ]
         },
         {
           "en": "double handjob",
-          "jp": "同時に二人に手コキ"
+          "jp": "両手コキ"
         }
-      ]
+      ],
+      "section": "亲密场景"
     },
     {
-      "jp": "胸部・乳首",
+      "jp": "胸と乳首",
       "zh": "胸部・乳首",
       "items": [
         {
@@ -1111,7 +1115,7 @@
         },
         {
           "en": "flat chest",
-          "jp": "無乳",
+          "jp": "貧乳",
           "aliases": [
             "flat chest body",
             "貧乳",
@@ -1121,7 +1125,7 @@
         },
         {
           "en": "small breasts",
-          "jp": "ちっぱい",
+          "jp": "小乳",
           "aliases": [
             "貧乳",
             "tiny breasts",
@@ -1130,7 +1134,7 @@
         },
         {
           "en": "medium breasts",
-          "jp": "中くらいの胸"
+          "jp": "中乳"
         },
         {
           "en": "large breasts",
@@ -1151,15 +1155,15 @@
         },
         {
           "en": "gigantic breasts",
-          "jp": "超巨乳"
+          "jp": "超乳"
         },
         {
           "en": "breast expansion",
-          "jp": "膨乳"
+          "jp": "胸の膨張"
         },
         {
           "en": "perky breasts",
-          "jp": "張り胸"
+          "jp": "張りのある胸"
         },
         {
           "en": "sagging breasts",
@@ -1171,14 +1175,14 @@
         },
         {
           "en": "breasts apart",
-          "jp": "離れた胸",
+          "jp": "胸を離して",
           "aliases": [
             "胸を離す"
           ]
         },
         {
           "en": "breasts squeezed together",
-          "jp": "寄せ乳",
+          "jp": "胸を寄せて",
           "aliases": [
             "breast squeeze",
             "胸を揉む"
@@ -1186,7 +1190,7 @@
         },
         {
           "en": "breast press",
-          "jp": "胸を押し付ける"
+          "jp": "胸押し付け"
         },
         {
           "en": "cleavage",
@@ -1202,11 +1206,11 @@
         },
         {
           "en": "sweaty breasts",
-          "jp": "汗をかいた胸"
+          "jp": "汗だくの胸"
         },
         {
           "en": "veiny breasts",
-          "jp": "血管"
+          "jp": "血管の浮いた胸"
         },
         {
           "en": "nipples",
@@ -1218,7 +1222,7 @@
         },
         {
           "en": "puffy nipples",
-          "jp": "ぷっくり乳輪",
+          "jp": "ぷっくり乳首",
           "aliases": [
             "ぷっくり乳首",
             "ぷっくり乳輪・乳首"
@@ -1230,11 +1234,11 @@
         },
         {
           "en": "pink nipples",
-          "jp": "ピンク乳首"
+          "jp": "ピンクの乳首"
         },
         {
           "en": "dark nipples",
-          "jp": "黒乳首"
+          "jp": "色黒の乳首"
         },
         {
           "en": "areolae",
@@ -1245,15 +1249,15 @@
         },
         {
           "en": "large areolae",
-          "jp": "大乳輪"
+          "jp": "大きな乳輪"
         },
         {
           "en": "nipple slip",
-          "jp": "乳首チラ"
+          "jp": "乳首見え"
         },
         {
           "en": "covered nipples",
-          "jp": "胸ポチ",
+          "jp": "乳首を隠して",
           "aliases": [
             "乳首を隠す"
           ]
@@ -1262,15 +1266,16 @@
           "en": "nipple piercing",
           "jp": "乳首ピアス"
         }
-      ]
+      ],
+      "section": "身体部位"
     },
     {
-      "jp": "阴部",
+      "jp": "性器",
       "zh": "阴部",
       "items": [
         {
           "en": "pussy",
-          "jp": "まんこ"
+          "jp": "女性器"
         },
         {
           "en": "labia",
@@ -1297,25 +1302,25 @@
         },
         {
           "en": "cameltoe",
-          "jp": "マンスジ",
+          "jp": "食い込み",
           "aliases": [
             "キャメルトゥ"
           ]
         },
         {
           "en": "spread pussy",
-          "jp": "くぱぁ"
+          "jp": "女性器を広げて"
         },
         {
           "en": "gaping pussy",
-          "jp": "ぱっくり開いたまんこ",
+          "jp": "開いた女性器",
           "aliases": [
             "開いたまんこ"
           ]
         },
         {
           "en": "gaping",
-          "jp": "ぱっくり開いた状態",
+          "jp": "大きく開いて",
           "aliases": [
             "ぱっくり"
           ]
@@ -1334,15 +1339,15 @@
         },
         {
           "en": "anus",
-          "jp": "アナル"
+          "jp": "肛門"
         },
         {
           "en": "spread anus",
-          "jp": "アナルくぱぁ"
+          "jp": "アナルを広げて"
         },
         {
           "en": "gaping anus",
-          "jp": "ぱっくり開いたアナル",
+          "jp": "開いたアナル",
           "aliases": [
             "開いたアナル"
           ]
@@ -1367,7 +1372,7 @@
         },
         {
           "en": "huge penis",
-          "jp": "巨根",
+          "jp": "巨大ペニス",
           "aliases": [
             "極上の竿",
             "巨大なペニス"
@@ -1382,12 +1387,13 @@
         },
         {
           "en": "testicles",
-          "jp": "玉"
+          "jp": "睾丸"
         }
-      ]
+      ],
+      "section": "身体部位"
     },
     {
-      "jp": "体型",
+      "jp": "体格",
       "zh": "体型",
       "items": [
         {
@@ -1416,7 +1422,7 @@
         },
         {
           "en": "mature female",
-          "jp": "大人の女性",
+          "jp": "熟女",
           "aliases": [
             "ママン",
             "成熟した女性"
@@ -1424,7 +1430,7 @@
         },
         {
           "en": "wide hips",
-          "jp": "安産型",
+          "jp": "幅広の腰",
           "aliases": [
             "安産型",
             "広いヒップ（安産型）"
@@ -1432,22 +1438,22 @@
         },
         {
           "en": "narrow waist",
-          "jp": "細いウエスト",
+          "jp": "細い腰",
           "aliases": [
             "細い腰"
           ]
         },
         {
           "en": "huge ass",
-          "jp": "巨尻"
+          "jp": "巨大な尻"
         },
         {
           "en": "thick thighs",
-          "jp": "むっちりした太もも"
+          "jp": "太い太もも"
         },
         {
           "en": "thigh gap",
-          "jp": "太ももの隙間"
+          "jp": "太もも隙間"
         },
         {
           "en": "long legs",
@@ -1480,7 +1486,7 @@
         },
         {
           "en": "belly",
-          "jp": "ふっくらしたお腹",
+          "jp": "おなか",
           "aliases": [
             "イカ腹",
             "腹部"
@@ -1490,19 +1496,20 @@
           "en": "pregnant",
           "jp": "妊娠"
         }
-      ]
+      ],
+      "section": "主体与轮廓"
     },
     {
-      "jp": "耳・羽・角",
+      "jp": "耳と翼と角",
       "zh": "耳・羽・角",
       "items": [
         {
           "en": "animal ears",
-          "jp": "けもみみ"
+          "jp": "獣耳"
         },
         {
           "en": "animal ear fluff",
-          "jp": "耳毛もふもふ"
+          "jp": "獣耳のふわふわ"
         },
         {
           "en": "fake animal ears",
@@ -1526,43 +1533,43 @@
         },
         {
           "en": "rabbit ears",
-          "jp": "うさ耳"
+          "jp": "兎耳"
         },
         {
           "en": "horse ears",
-          "jp": "ウマ耳"
+          "jp": "馬耳"
         },
         {
           "en": "tail",
-          "jp": "しっぽ"
+          "jp": "尻尾"
         },
         {
           "en": "multiple tails",
-          "jp": "複数のしっぽ"
+          "jp": "複数の尻尾"
         },
         {
           "en": "cat tail",
-          "jp": "猫のしっぽ"
+          "jp": "猫尻尾"
         },
         {
           "en": "fox tail",
-          "jp": "狐のしっぽ"
+          "jp": "狐尻尾"
         },
         {
           "en": "wolf tail",
-          "jp": "狼のしっぽ"
+          "jp": "狼尻尾"
         },
         {
           "en": "rabbit tail",
-          "jp": "うさぎのしっぽ"
+          "jp": "兎尻尾"
         },
         {
           "en": "horse tail",
-          "jp": "馬のしっぽ"
+          "jp": "馬尻尾"
         },
         {
           "en": "demon tail",
-          "jp": "悪魔のしっぽ"
+          "jp": "悪魔の尻尾"
         },
         {
           "en": "wings",
@@ -1570,19 +1577,19 @@
         },
         {
           "en": "angel wings",
-          "jp": "天使の羽"
+          "jp": "天使の翼"
         },
         {
           "en": "feathered wings",
-          "jp": "鳥の翼"
+          "jp": "羽の翼"
         },
         {
           "en": "demon wings",
-          "jp": "悪魔の羽"
+          "jp": "悪魔の翼"
         },
         {
           "en": "bat wings",
-          "jp": "コウモリの羽"
+          "jp": "コウモリの翼"
         },
         {
           "en": "halo",
@@ -1600,10 +1607,11 @@
           "en": "dragon horns",
           "jp": "竜の角"
         }
-      ]
+      ],
+      "section": "面容与发型"
     },
     {
-      "jp": "表情",
+      "jp": "表情と感情",
       "zh": "表情",
       "items": [
         {
@@ -1612,11 +1620,11 @@
         },
         {
           "en": "seductive smile",
-          "jp": "蠱惑的な笑顔"
+          "jp": "誘惑的な笑み"
         },
         {
           "en": "blush stickers",
-          "jp": "丸チーク",
+          "jp": "赤面シール",
           "aliases": [
             "シール風チーク",
             "楕円チーク（アニメ風）"
@@ -1624,25 +1632,25 @@
         },
         {
           "en": "nose blush",
-          "jp": "鼻の赤み"
+          "jp": "鼻赤"
         },
         {
           "en": "happy tears",
-          "jp": "嬉し泣き",
+          "jp": "嬉し涙",
           "aliases": [
             "crying tears of joy"
           ]
         },
         {
           "en": "teardrop",
-          "jp": "涙のしずく",
+          "jp": "一粒の涙",
           "aliases": [
             "tear drop"
           ]
         },
         {
           "en": "one eye closed",
-          "jp": "ウインク",
+          "jp": "片目を閉じて",
           "aliases": [
             "wink",
             "winking",
@@ -1654,7 +1662,7 @@
         },
         {
           "en": "raised eyebrow",
-          "jp": "片眉を上げる",
+          "jp": "眉を上げて",
           "aliases": [
             "眉を上げる"
           ]
@@ -1672,7 +1680,7 @@
         },
         {
           "en": "fang",
-          "jp": "八重歯",
+          "jp": "牙",
           "aliases": [
             "八重歯",
             "八重歯・牙"
@@ -1680,29 +1688,29 @@
         },
         {
           "en": "wavy mouth",
-          "jp": "波形の口"
+          "jp": "波打つ口"
         },
         {
           "en": "biting own finger",
-          "jp": "指を噛む",
+          "jp": "自分の指を噛んで",
           "aliases": [
             "biting finger"
           ]
         },
         {
           "en": "covering own mouth",
-          "jp": "自分の口を手で覆う"
+          "jp": "口を隠して"
         },
         {
           "en": "dazed",
-          "jp": "ぼんやりした表情",
+          "jp": "ぼうぜんとした顔",
           "aliases": [
             "虚ろ目"
           ]
         },
         {
           "en": "exhausted",
-          "jp": "疲れ切った表情",
+          "jp": "疲れ切って",
           "aliases": [
             "疲れる"
           ]
@@ -1713,14 +1721,14 @@
         },
         {
           "en": "begging",
-          "jp": "懇願する表情",
+          "jp": "懇願",
           "aliases": [
             "お願い"
           ]
         },
         {
           "en": "rolling eyes",
-          "jp": "白目むき",
+          "jp": "白目",
           "aliases": [
             "白目",
             "白目をむく"
@@ -1744,10 +1752,11 @@
             "快楽堕ち"
           ]
         }
-      ]
+      ],
+      "section": "面容与发型"
     },
     {
-      "jp": "体液",
+      "jp": "体液と分泌物",
       "zh": "体液",
       "items": [
         {
@@ -1768,11 +1777,11 @@
         },
         {
           "en": "cumdrip",
-          "jp": "垂れる精液"
+          "jp": "精液垂れ"
         },
         {
           "en": "cum string",
-          "jp": "糸を引く精液"
+          "jp": "精液の糸"
         },
         {
           "en": "cum bubble",
@@ -1780,7 +1789,7 @@
         },
         {
           "en": "cum puddle",
-          "jp": "精液の溜まり"
+          "jp": "精液の水たまり"
         },
         {
           "en": "precum",
@@ -1788,7 +1797,7 @@
         },
         {
           "en": "precum string",
-          "jp": "糸を引く我慢汁"
+          "jp": "我慢汁の糸"
         },
         {
           "en": "facial",
@@ -1799,15 +1808,15 @@
         },
         {
           "en": "cum on face",
-          "jp": "顔に精液"
+          "jp": "顔面精液"
         },
         {
           "en": "cum on hair",
-          "jp": "髪射"
+          "jp": "髪に精液"
         },
         {
           "en": "cum on tongue",
-          "jp": "舌の上の精液"
+          "jp": "舌に精液"
         },
         {
           "en": "cum in mouth",
@@ -1815,7 +1824,7 @@
         },
         {
           "en": "cum on breasts",
-          "jp": "胸射",
+          "jp": "胸に精液",
           "aliases": [
             "cum covered breasts",
             "精液胸"
@@ -1827,18 +1836,18 @@
         },
         {
           "en": "cum on stomach",
-          "jp": "腹部に精液"
+          "jp": "腹に精液"
         },
         {
           "en": "cum on hands",
-          "jp": "手に付いた精液",
+          "jp": "手に精液",
           "aliases": [
             "掌受け"
           ]
         },
         {
           "en": "cum on ass",
-          "jp": "尻射"
+          "jp": "尻に精液"
         },
         {
           "en": "cum on legs",
@@ -1853,7 +1862,7 @@
         },
         {
           "en": "cum on clothes",
-          "jp": "精液染み服",
+          "jp": "服に精液",
           "aliases": [
             "cum stained clothes"
           ]
@@ -1864,22 +1873,22 @@
         },
         {
           "en": "internal cumshot",
-          "jp": "膣内射精断面"
+          "jp": "膣内射精"
         },
         {
           "en": "cum in pussy",
-          "jp": "中出し"
+          "jp": "膣内に精液"
         },
         {
           "en": "cum in ass",
-          "jp": "アナル中出し",
+          "jp": "アナルに精液",
           "aliases": [
             "anal creampie"
           ]
         },
         {
           "en": "cum overflow",
-          "jp": "溢れ出す精液",
+          "jp": "精液溢れ",
           "aliases": [
             "溢れる中出し"
           ]
@@ -1894,7 +1903,7 @@
         },
         {
           "en": "pussy juice trail",
-          "jp": "愛液の糸"
+          "jp": "愛液の跡"
         },
         {
           "en": "pussy juice stain",
@@ -1907,7 +1916,7 @@
         },
         {
           "en": "pussy juice puddle",
-          "jp": "愛液溜まり"
+          "jp": "愛液の水たまり"
         },
         {
           "en": "female ejaculation",
@@ -1915,7 +1924,7 @@
         },
         {
           "en": "lactation",
-          "jp": "母乳",
+          "jp": "授乳",
           "aliases": [
             "lactating breasts",
             "母乳が出る胸",
@@ -1925,7 +1934,7 @@
         },
         {
           "en": "projectile lactation",
-          "jp": "母乳噴射",
+          "jp": "噴乳",
           "aliases": [
             "breast milk spray",
             "spraying milk",
@@ -1946,7 +1955,7 @@
         },
         {
           "en": "drooling",
-          "jp": "よだれを垂らす",
+          "jp": "涎",
           "aliases": [
             "よだれ"
           ]
@@ -1957,7 +1966,7 @@
         },
         {
           "en": "pee",
-          "jp": "尿",
+          "jp": "放尿",
           "aliases": [
             "light pee",
             "放尿"
@@ -1965,7 +1974,7 @@
         },
         {
           "en": "golden shower",
-          "jp": "ゴールデンシャワー"
+          "jp": "小便掛け"
         },
         {
           "en": "blood",
@@ -1975,10 +1984,11 @@
           "en": "nosebleed",
           "jp": "鼻血"
         }
-      ]
+      ],
+      "section": "特殊情境"
     },
     {
-      "jp": "SM",
+      "jp": "緊縛とSM",
       "zh": "SM",
       "items": [
         {
@@ -1987,34 +1997,34 @@
         },
         {
           "en": "bondage",
-          "jp": "ボンデージ"
-        },
-        {
-          "en": "shibari",
           "jp": "緊縛"
         },
         {
+          "en": "shibari",
+          "jp": "縄縛り"
+        },
+        {
           "en": "bound",
-          "jp": "縛られた状態",
+          "jp": "拘束",
           "aliases": [
             "縛られた"
           ]
         },
         {
           "en": "restrained",
-          "jp": "拘束"
+          "jp": "拘束されて"
         },
         {
           "en": "bound wrists",
-          "jp": "手首拘束"
+          "jp": "手首を縛られて"
         },
         {
           "en": "bound arms",
-          "jp": "腕拘束"
+          "jp": "腕を縛られて"
         },
         {
           "en": "bound legs",
-          "jp": "脚拘束"
+          "jp": "脚を縛られて"
         },
         {
           "en": "breast bondage",
@@ -2029,14 +2039,14 @@
         },
         {
           "en": "suspension",
-          "jp": "吊り緊縛",
+          "jp": "吊り拘束",
           "aliases": [
             "吊り"
           ]
         },
         {
           "en": "gagged",
-          "jp": "口枷をされた状態",
+          "jp": "猿轡",
           "aliases": [
             "口枷あり"
           ]
@@ -2055,7 +2065,7 @@
         },
         {
           "en": "femdom",
-          "jp": "女性支配",
+          "jp": "女性優位",
           "aliases": [
             "女攻め",
             "女性主导(强硬)",
@@ -2065,7 +2075,7 @@
         },
         {
           "en": "lolidom",
-          "jp": "ロリ支配",
+          "jp": "ロリ女王様",
           "aliases": [
             "ロリが支配",
             "ロリ支配（ロリドム）"
@@ -2081,7 +2091,7 @@
         },
         {
           "en": "spanking",
-          "jp": "尻叩き"
+          "jp": "スパンキング"
         },
         {
           "en": "strangling",
@@ -2103,21 +2113,22 @@
         },
         {
           "en": "electrostimulation",
-          "jp": "電気刺激"
+          "jp": "電気責め"
         },
         {
           "en": "enema",
           "jp": "浣腸"
         }
-      ]
+      ],
+      "section": "特殊情境"
     },
     {
-      "jp": "情趣用品",
+      "jp": "成人向け用品",
       "zh": "情趣用品",
       "items": [
         {
           "en": "rope",
-          "jp": "縄"
+          "jp": "ロープ"
         },
         {
           "en": "chain",
@@ -2137,7 +2148,7 @@
         },
         {
           "en": "harness",
-          "jp": "ボディハーネス"
+          "jp": "ハーネス"
         },
         {
           "en": "blindfold",
@@ -2171,7 +2182,7 @@
         },
         {
           "en": "pillory",
-          "jp": "首枷"
+          "jp": "晒し台"
         },
         {
           "en": "stocks",
@@ -2194,11 +2205,11 @@
         },
         {
           "en": "sex toy",
-          "jp": "大人のおもちゃ"
+          "jp": "性玩具"
         },
         {
           "en": "vibrator",
-          "jp": "バイブレーター"
+          "jp": "バイブ"
         },
         {
           "en": "egg vibrator",
@@ -2209,14 +2220,14 @@
         },
         {
           "en": "rabbit vibrator",
-          "jp": "ラビット型バイブ",
+          "jp": "ラビットバイブ",
           "aliases": [
             "バイブ"
           ]
         },
         {
           "en": "remote control vibrator",
-          "jp": "リモコンローター",
+          "jp": "リモコンバイブ",
           "aliases": [
             "remote vibrator",
             "ローター"
@@ -2228,7 +2239,7 @@
         },
         {
           "en": "hitachi magic wand",
-          "jp": "電マ"
+          "jp": "マジックワンド"
         },
         {
           "en": "dildo",
@@ -2236,7 +2247,7 @@
         },
         {
           "en": "double dildo",
-          "jp": "両頭ディルド",
+          "jp": "ダブルディルド",
           "aliases": [
             "double ended",
             "ディルド",
@@ -2249,11 +2260,11 @@
         },
         {
           "en": "horse dildo",
-          "jp": "馬型ディルド"
+          "jp": "馬ディルド"
         },
         {
           "en": "strap-on",
-          "jp": "ペニバン",
+          "jp": "ストラップオン",
           "aliases": [
             "ストラップオン"
           ]
@@ -2283,7 +2294,7 @@
         },
         {
           "en": "anal tail",
-          "jp": "アナル尻尾",
+          "jp": "アナルテール",
           "aliases": [
             "tail plug",
             "アナルプラグ"
@@ -2295,7 +2306,7 @@
         },
         {
           "en": "speculum",
-          "jp": "膣鏡",
+          "jp": "開膣器",
           "aliases": [
             "拡張器",
             "膣鏡（クスコ）"
@@ -2319,7 +2330,7 @@
         },
         {
           "en": "cane",
-          "jp": "杖",
+          "jp": "ケイン",
           "aliases": [
             "ケイン",
             "杖・ケイン"
@@ -2345,10 +2356,11 @@
           "en": "condom",
           "jp": "コンドーム"
         }
-      ]
+      ],
+      "section": "特殊情境"
     },
     {
-      "jp": "情境",
+      "jp": "場面設定",
       "zh": "情境",
       "items": [
         {
@@ -2357,7 +2369,7 @@
         },
         {
           "en": "assertive female",
-          "jp": "女性主導",
+          "jp": "強気な女性",
           "aliases": [
             "女性主动(温和)",
             "美女が野獣",
@@ -2367,7 +2379,7 @@
         },
         {
           "en": "female pervert",
-          "jp": "痴女"
+          "jp": "変態女性"
         },
         {
           "en": "implied sex",
@@ -2379,18 +2391,18 @@
         },
         {
           "en": "after sex",
-          "jp": "事後"
+          "jp": "行為後"
         },
         {
           "en": "after vaginal",
-          "jp": "中出し事後",
+          "jp": "膣内性交後",
           "aliases": [
             "事後（膣内）"
           ]
         },
         {
           "en": "afterglow",
-          "jp": "事後の余韻",
+          "jp": "余韻",
           "aliases": [
             "高潮余后"
           ]
@@ -2413,7 +2425,7 @@
         },
         {
           "en": "mind control",
-          "jp": "洗脳"
+          "jp": "精神操作"
         },
         {
           "en": "aphrodisiac",
@@ -2433,15 +2445,15 @@
         },
         {
           "en": "clone",
-          "jp": "分身"
+          "jp": "クローン"
         },
         {
           "en": "virtual reality",
-          "jp": "VR"
+          "jp": "バーチャルリアリティ"
         },
         {
           "en": "dreaming",
-          "jp": "夢を見ている",
+          "jp": "夢の中",
           "aliases": [
             "夢"
           ]
@@ -2452,11 +2464,11 @@
         },
         {
           "en": "voyeurism",
-          "jp": "覗き"
+          "jp": "のぞき見"
         },
         {
           "en": "exhibitionism",
-          "jp": "露出プレイ",
+          "jp": "露出",
           "aliases": [
             "露出オナナニー",
             "露出趣味"
@@ -2480,7 +2492,7 @@
         },
         {
           "en": "sleep molestation",
-          "jp": "睡眠姦",
+          "jp": "寝込み痴漢",
           "aliases": [
             "somnophilia",
             "睡眠中の痴漢",
@@ -2502,7 +2514,7 @@
         },
         {
           "en": "biting neck",
-          "jp": "首噛み",
+          "jp": "首を噛んで",
           "aliases": [
             "vampire bite",
             "吸血鬼の噛みつき"
@@ -2510,19 +2522,19 @@
         },
         {
           "en": "eating",
-          "jp": "食事中"
+          "jp": "食事"
         },
         {
           "en": "drinking",
-          "jp": "飲んでいる"
+          "jp": "飲み"
         },
         {
           "en": "cooking",
-          "jp": "料理中"
+          "jp": "料理"
         },
         {
           "en": "showering",
-          "jp": "シャワーを浴びる"
+          "jp": "シャワー"
         },
         {
           "en": "kendo",
@@ -2534,7 +2546,7 @@
         },
         {
           "en": "student",
-          "jp": "学生"
+          "jp": "生徒"
         },
         {
           "en": "doctor",
@@ -2542,7 +2554,7 @@
         },
         {
           "en": "nurse",
-          "jp": "ナース"
+          "jp": "看護師"
         },
         {
           "en": "patient",
@@ -2554,7 +2566,7 @@
         },
         {
           "en": "priest",
-          "jp": "神父",
+          "jp": "司祭",
           "aliases": [
             "プリースト",
             "神父・聖職者"
@@ -2580,7 +2592,8 @@
           "en": "wedding",
           "jp": "結婚式"
         }
-      ]
+      ],
+      "section": "环境与叙事"
     }
   ],
   "normalization": {
@@ -2589,5 +2602,6 @@
     "current_tags_sha256": "611455261590eb797441e60171b0b3d2eced99a27028187eccc5f17202086360",
     "aliases_sha256": "db7c70c6079785865dda534213d01473a308b3c6a53faf49bd7304e36aecbd92"
   },
-  "atomized_at": "2026-10-26"
+  "atomized_at": "2026-10-26",
+  "localized_at": "2026-12-23"
 }

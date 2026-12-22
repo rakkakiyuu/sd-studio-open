@@ -71,6 +71,23 @@ CHECKS = r"""
   }[lang];
   await loadLibraryData();
   S.libraryTarget = 'prompt';
+  // Exercise the real prompt sorter with the entire catalog in reverse.
+  const terms = S.library.categories.flatMap(c => c.items.map(item => item.en));
+  const sample = {value: ['(handwritten:1.2)', ...terms.reverse()].join(', ')};
+  sortPromptTerms(sample);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sample.value));
+  const hex = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,'0')).join('');
+  check(hex === '9a92a0aabe047588daead42b9056dd736824c561891fa1a4f11010ac92c25a15', 'prompt ordering or tags changed');
+  check(S.libDuplicateStats.duplicate_groups === 0, 'duplicate display labels');
+  const headings = [];
+  LIB_PAGES.forEach((page, i) => {
+    S.libPage = i;
+    renderLibraryNavigation(S.library.categories, '');
+    const ids = Array.from($('libCats').querySelectorAll('[data-cat]'), el => el.dataset.cat);
+    check(JSON.stringify(ids) === JSON.stringify(page.categories), 'category keys or order');
+    headings.push(...Array.from($('libCats').querySelectorAll('.lib-section'), el => el.textContent));
+  });
+  check(headings.length === 12 && new Set(headings).size === 12, 'section coverage');
   S.libPage = 1;
   S.libSel[1] = '';
   S.libQuery = 'hoodie';
