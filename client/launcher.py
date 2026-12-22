@@ -565,15 +565,15 @@ def open_window(url: str, resize: bool = True) -> str:
                     )
                 except Exception as exc:                # noqa: BLE001
                     log(f"Failed to start window guardian: {exc}")
-            return f"独立窗口（{browser.stem}）"
+            return f"standalone window ({browser.stem})"
         log(f"{browser.name} failed to open standalone window within timeout (exit={proc.poll()}), trying next browser")
     try:
         os.startfile(url)
-        return "系统默认浏览器标签页"
+        return "system default browser tab"
     except OSError:
         import webbrowser
         webbrowser.open(url)
-        return "默认浏览器标签页"
+        return "default browser tab"
 
 
 def ensure_tray() -> None:
@@ -616,17 +616,17 @@ def start_client(python: Path) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="SD Studio · 无窗口启动器")
-    parser.add_argument("--dry-run", action="store_true", help="只报告打算做什么")
-    parser.add_argument("--no-window", action="store_true", help="不开界面，只保证服务在跑")
-    parser.add_argument("--new-window", action="store_true", help="直接打开本安装的界面")
-    parser.add_argument("--restart", action="store_true", help="强制重启（没任务在跑才生效）")
+    parser = argparse.ArgumentParser(description="SD Studio · background launcher")
+    parser.add_argument("--dry-run", action="store_true", help="Report planned actions only")
+    parser.add_argument("--no-window", action="store_true", help="Ensure the service is running without opening a window")
+    parser.add_argument("--new-window", action="store_true", help="Open this installation in a new window")
+    parser.add_argument("--restart", action="store_true", help="Force a restart when no jobs are active")
     parser.add_argument("--tray", action="store_true",
-                        help="只拉起托盘就退出（开机自启用：不碰客户端、不开窗口）")
+                        help="Start only the tray at login")
     parser.add_argument("--keep-size", action="store_true",
-                        help="不动界面窗口尺寸（保持浏览器记住的大小）")
+                        help="Keep the browser window size")
     parser.add_argument("--watch-window", nargs=4, type=int, metavar=("X", "Y", "W", "H"),
-                        help="内部用：后台守护窗口尺寸")
+                        help="Internal window size monitor")
     args = parser.parse_args()
 
     if args.watch_window:
@@ -667,21 +667,21 @@ def main() -> int:
         started = info.get("started_at")
         newest = newest_code_mtime()
         if jobs:
-            reason = f"有 {len(jobs)} 个任务在跑，不动它"
+            reason = f"{len(jobs)} active jobs, keeping the service running"
         elif args.restart:
             need_restart = True
-            reason = "强制重启"
+            reason = "restart requested"
         elif not started:
             need_restart = True
-            reason = "跑的是没有 server 信息的旧版本"
+            reason = "legacy service without server metadata"
         elif newest > started + 2:
             need_restart = True
-            reason = (f"代码比进程新（{time.strftime('%H:%M:%S', time.localtime(newest))} > "
-                      f"{time.strftime('%H:%M:%S', time.localtime(started))}）")
+            reason = (f"code is newer than the running service ({time.strftime('%H:%M:%S', time.localtime(newest))} > "
+                      f"{time.strftime('%H:%M:%S', time.localtime(started))})")
         else:
-            reason = "已经是最新的"
+            reason = "already current"
     else:
-        reason = "端口没人监听"
+        reason = "no listener on the port"
 
     log(f"Decision: {'Restart' if need_restart else 'Reuse'} —— {reason}")
 
