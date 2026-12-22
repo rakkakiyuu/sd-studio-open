@@ -77,8 +77,8 @@ publishes a release. A mismatch is a stop condition, not a reason to relax a che
 
 ## Before requesting Windows signing
 
-Confirm MFA and maintainer access, upstream license compatibility (especially
-the unRAR restriction), provenance of tag data and visual assets, and sufficient
+Confirm MFA and maintainer access, upstream license compatibility (including
+the public-domain SDK binary), provenance of tag data and visual assets, and sufficient
 independent adoption. Agree with the provider on how to handle the signed
 Android input and nested executables. Configure product name and version rules,
 test actual Authenticode validation and installation, and require manual approval.

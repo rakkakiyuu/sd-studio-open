@@ -39,12 +39,11 @@ namespace SDStudioCore
             {
                 Directory.CreateDirectory(targetDir);
                 Directory.CreateDirectory(tempTools);
-                ExtractResource("7z.exe", Path.Combine(tempTools, "7z.exe"));
-                ExtractResource("7z.dll", Path.Combine(tempTools, "7z.dll"));
+                ExtractResource("7zr.exe", Path.Combine(tempTools, "7zr.exe"));
 
                 var psi = new ProcessStartInfo
                 {
-                    FileName = Path.Combine(tempTools, "7z.exe"),
+                    FileName = Path.Combine(tempTools, "7zr.exe"),
                     Arguments = string.Format("x -y \"-o{0}\" \"{1}\"", targetDir, self),
                     UseShellExecute = false,
                     RedirectStandardOutput = true,

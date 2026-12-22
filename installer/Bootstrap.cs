@@ -1045,9 +1045,8 @@ void RequestClose(){
         }
         Report("phase_comfyui_extract",comfyuiRuntime.name,-1);
         var toolsDir=Path.Combine(workspace,"tools");
-        var sevenZip=Path.Combine(toolsDir,"7z.exe");
-        ExtractEmbeddedBinary("7z.exe",sevenZip);
-        ExtractEmbeddedBinary("7z.dll",Path.Combine(toolsDir,"7z.dll"));
+        var sevenZip=Path.Combine(toolsDir,"7zr.exe");
+        ExtractEmbeddedBinary("7zr.exe",sevenZip);
         var extractOut=Path.Combine(target,comfyuiRuntime.extract_subdir.Replace('/',Path.DirectorySeparatorChar));
         Directory.CreateDirectory(extractOut);
         int exCode=Run(sevenZip,"x -y \"-o"+extractOut.TrimEnd('\\')+"\" "+Quote(archive),null,false);

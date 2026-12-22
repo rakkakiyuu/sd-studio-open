@@ -65,8 +65,7 @@ def verify_zip(folder, apk):
     setup = versioned + "-Setup.exe"
     android = f"SD-Studio-Android-{VERSION}.apk"
     guides = {"README.txt", "README.zh-CN.txt", "README.ja-JP.txt"}
-    legal = {"Licenses/" + n for n in ("7-Zip-License.txt", "7-Zip-Source.txt",
-                                       "LGPL-2.1.txt", "THIRD-PARTY.md")}
+    legal = {"Licenses/" + n for n in ("LZMA-SDK.txt", "tagdb-MIT.txt", "ASSETS.md", "assets.sha256", "THIRD-PARTY.md")}
     with zipfile.ZipFile(archive) as z:
         require(sorted(z.namelist()) == sorted(guides | legal | {setup, android}), "ZIP layout")
         require(z.read(android) == apk.read_bytes(), "APK mismatch")
@@ -80,10 +79,22 @@ def verify_zip(folder, apk):
     require(all(package[k] == v for k, v in IDENTITY.items()), "Setup identity")
     core = data[package["core_offset"]:offset]
     require(sha(core) == package["core_sha256"] and len(core) == package["core_length"], "core")
+    decoder = (folder / "tools/bin/x64/7zr.exe").read_bytes()
+    for part in (data[:package["core_offset"]], core):
+        require(part.count(decoder) == 1, "Unexpected SDK binary count")
+        for legacy in ("7z.exe", "7z.dll"):
+            for enc in ("ascii", "utf-16le"):
+                require(legacy.encode(enc) not in part, "Legacy 7-Zip resource")
     print(archive.name, sha(archive.read_bytes()))
 
 
 if __name__ == "__main__":
+    for line in (ROOT / "Licenses/assets.sha256").read_text("utf8").splitlines():
+        expected, name = line.split("  ", 1)
+        asset = (ROOT / name).read_bytes()
+        if name.endswith((".json", ".xml", ".txt")):
+            asset = asset.replace(b"\r\n", b"\n")
+        require(sha(asset) == expected, "Review asset provenance for " + name)
     models = catalog()
     if len(sys.argv) == 3:
         verify_apk(Path(sys.argv[1]), Path(sys.argv[2]))

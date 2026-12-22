@@ -6,11 +6,11 @@ upstream grant for redistribution, commercial use and attribution restrictions.
 
 ## Supplied binaries
 
-- Setup and the extraction core carry unmodified x64 7-Zip 26.02 executables
-  (7z.exe, 7z.dll). See 7-Zip-License.txt, LGPL-2.1.txt and 7-Zip-Source.txt.
-  The DLL includes BSD components and code subject to the unRAR restriction.
-  Do not use it to develop a RAR-compatible archiver. The project invokes
-  7-Zip as a separate process. The upstream binaries are excluded from project signing.
+- Setup and the extraction core each use the same unmodified public-domain
+  LZMA SDK 26.02 x64 7zr.exe. See LZMA-SDK.txt. Exclude it from project signing.
+  The full 7-Zip tool on the build host only unpacks the SDK. The repository
+  retains earlier 7-Zip notices for historical packages.
+- See ASSETS.md and tagdb-MIT.txt for artwork and vocabulary provenance.
 - The Android app uses the platform SDK without third-party runtime libraries.
   The desktop client ships source scripts, static pages, icons and tag data.
   The build tools, JDK, Windows system libraries and Android SDK are build or

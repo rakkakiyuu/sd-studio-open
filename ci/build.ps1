@@ -67,17 +67,13 @@ $manifest.size = (Get-Item $selected).Length
 $manifest | ConvertTo-Json | Set-Content client/dist/android/latest.json -Encoding utf8NoBOM
 
 if (!$SevenZipArchive) {
-    $SevenZipArchive = "$Work/7z.exe"
-    Invoke-WebRequest 'https://github.com/ip7z/7zip/releases/download/26.02/7z2602-x64.exe' -OutFile $SevenZipArchive
+    $SevenZipArchive = "$Work/lzma2602.7z"
+    Invoke-WebRequest 'https://github.com/ip7z/7zip/releases/download/26.02/lzma2602.7z' -OutFile $SevenZipArchive
 }
-Assert-Hash $SevenZipArchive '6745fa76dc2ea031596d8678f6f6b99c3c1b435b4164a63485adbbc7b8d82ef0'
-& (Get-Command 7z.exe -ErrorAction Stop).Source x $SevenZipArchive "-o$Work/tools" 7z.exe 7z.dll License.txt
-Assert-Hash "$Work/tools/7z.exe" '83967f1b02b43c4efeda302795722c809e0e81b8307de73558d10484d5676a7d'
-Assert-Hash "$Work/tools/7z.dll" '69fd4df057985c40e510e2fac182881c7f85e90aa13ec703f763a8fdb2ce61f8'
-$notice = (Get-Content "$Work/tools/License.txt" -Raw).Trim().Replace("`r", "")
-if ($notice -cne (Get-Content Licenses/7-Zip-License.txt -Raw).Trim().Replace("`r", "")) { throw '7-Zip notice changed' }
+Assert-Hash $SevenZipArchive '2878c85f5f43a4a4e0952b1fd4e5fe097c1c143997a8047c7e1e788892aa9357'
+& (Get-Command 7z.exe -ErrorAction Stop).Source x $SevenZipArchive "-o$Work/tools" 'bin/x64/7zr.exe'
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "$Work/tools/7z.exe" --work "$Work/pack" --out "$Work/$stem-Setup.exe" --zip-out "$Work/$stem.zip"
+python installer/pack/build_setup.py --sevenzip "$Work/tools/bin/x64/7zr.exe" --work "$Work/pack" --out "$Work/$stem-Setup.exe" --zip-out "$Work/$stem.zip"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/test_footer.ps1 -Setup "$Work/$stem-Setup.exe" -Work $Work
 python ci/verify.py $Work
 if ($SignedApk) {

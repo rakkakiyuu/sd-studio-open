@@ -6,7 +6,7 @@ the official pinned ComfyUI Windows Portable archive online during install),
 and writes Setup.exe with the SDSTUD01 footer and SHA-256 checksum file.
 
 Usage:
-  python installer/pack/build_setup.py --out "<output>/SD-Studio-1.0.3-Setup.exe"
+  python installer/pack/build_setup.py --sevenzip <sdk>/bin/x64/7zr.exe --out "<output>/SD-Studio-1.0.3-Setup.exe"
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "client"))
 import release_files
 import client_version
 
-ZIP_LICENSES = ("7-Zip-License.txt", "7-Zip-Source.txt", "LGPL-2.1.txt", "THIRD-PARTY.md")
+ZIP_LICENSES = ("LZMA-SDK.txt", "tagdb-MIT.txt", "ASSETS.md", "assets.sha256", "THIRD-PARTY.md")
 
 LICENSE_FILES = (
     *ZIP_LICENSES,
@@ -100,7 +100,7 @@ def copy_file(src: Path, dst: Path) -> None:
     shutil.copy2(src, dst)
 
 
-def compile_wizard(sevenzip_dir: Path, output: Path) -> None:
+def compile_wizard(sevenzip: Path, output: Path) -> None:
     framework = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
     csc = framework / "csc.exe"
     if not csc.is_file():
@@ -112,8 +112,7 @@ def compile_wizard(sevenzip_dir: Path, output: Path) -> None:
         "DataModules": INSTALLER_DIR / "data-modules.json",
         "RuntimeAssets": INSTALLER_DIR / "runtime-assets.json",
         "ComfyUIRuntime": INSTALLER_DIR / "comfyui-runtime.json",
-        "7z.exe": sevenzip_dir / "7z.exe",
-        "7z.dll": sevenzip_dir / "7z.dll",
+        "7zr.exe": sevenzip,
         **{f"Notice.{lang}": INSTALLER_DIR / f"Release-Notice.{lang}.txt" for lang in ("en", "zh", "ja")},
     }
     r = subprocess.run(
@@ -142,7 +141,7 @@ def compile_wizard(sevenzip_dir: Path, output: Path) -> None:
         raise SystemExit(f"Wizard csc.exe failed with code {r.returncode}")
 
 
-def compile_core_stub(sevenzip_dir: Path, out_stub: Path) -> None:
+def compile_core_stub(sevenzip: Path, out_stub: Path) -> None:
     framework = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
     csc = framework / "csc.exe"
     version_file = out_stub.parent / "Version.cs"
@@ -161,8 +160,7 @@ def compile_core_stub(sevenzip_dir: Path, out_stub: Path) -> None:
             "/optimize+",
             f"/out:{out_stub}",
             "/r:System.Web.Extensions.dll",
-            f"/resource:{sevenzip_dir / '7z.exe'},7z.exe",
-            f"/resource:{sevenzip_dir / '7z.dll'},7z.dll",
+            f"/resource:{sevenzip},7zr.exe",
             str(PACK_DIR / "CoreStub.cs"),
             str(version_file),
         ],
@@ -252,7 +250,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build SD Studio online-ComfyUI Setup.exe")
     parser.add_argument("--out", required=True, help="Output Setup.exe path")
     parser.add_argument("--zip-out", default="", help="Optional release ZIP path (bundles Setup.exe + APK + READMEs)")
-    parser.add_argument("--sevenzip", default=r"D:\7-Zip\7z.exe", help="Path to 7z.exe")
+    parser.add_argument("--sevenzip", required=True, help="Path to LZMA SDK 26.02 bin/x64/7zr.exe")
     parser.add_argument("--work", default=str(REPO_ROOT / ".mx-work" / "setup-build"), help="Temporary build directory")
     parser.add_argument("--mx", default="5", help="7z compression level (1-9)")
     args = parser.parse_args()
@@ -266,7 +264,10 @@ def main() -> int:
     stage = work / "stage"
 
     if not sevenzip.is_file():
-        raise SystemExit(f"Missing 7z.exe: {sevenzip}")
+        raise SystemExit(f"Missing 7zr.exe: {sevenzip}")
+
+    if sha256_file(sevenzip) != "89645457d40b0e6731014a61ee6ebedd22c01a92fc38618480d385461c4347bb":
+        raise SystemExit("Expected official LZMA SDK 26.02 x64 7zr.exe")
 
     stage.mkdir(parents=True, exist_ok=True)
     out_setup.parent.mkdir(parents=True, exist_ok=True)
@@ -297,7 +298,7 @@ def main() -> int:
     }
 
     wizard = work / "Wizard.exe"
-    compile_wizard(sevenzip.parent, wizard)
+    compile_wizard(sevenzip, wizard)
 
     uninstall_exe = work / "Uninstall.exe"
     write_package(uninstall_exe, wizard, None, metadata)
@@ -306,7 +307,7 @@ def main() -> int:
     print(f"STAGED: {len(entries)} files, {sum(e['size'] for e in entries)} bytes (no bundled ComfyUI)", flush=True)
 
     core_stub = work / "CoreStub.exe"
-    compile_core_stub(sevenzip.parent, core_stub)
+    compile_core_stub(sevenzip, core_stub)
 
     payload_7z = work / "payload.7z"
     r7 = subprocess.run(
@@ -326,6 +327,15 @@ def main() -> int:
         with payload_7z.open("rb") as src:
             shutil.copyfileobj(src, dst, length=8 << 20)
 
+    # Test the newly compiled extractor with its appended archive before shipping it.
+    check_dir = work / "安装 test"
+    subprocess.run([str(core_exe), f"/DIR={check_dir}"], check=True, timeout=120)
+    for source in stage.rglob("*"):
+        if source.is_file() and sha256_file(source) != sha256_file(check_dir / source.relative_to(stage)):
+            raise SystemExit(f"Extraction mismatch: {source.relative_to(stage)}")
+    if not (check_dir / "installer/unins000.exe").is_file():
+        raise SystemExit("Missing uninstall stub after core extraction")
+    print("PASS embedded extraction and file hashes")
     out_sha = write_package(out_setup, wizard, core_exe, metadata)
     out_setup.with_suffix(".exe.sha256.txt").write_text(f"{out_sha}  {out_setup.name}\n", encoding="utf-8")
     if args.zip_out:

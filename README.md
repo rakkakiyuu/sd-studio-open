@@ -83,12 +83,12 @@ sd-studio/
 
 Build Android first with JDK 17, Android SDK and a private signing keystore (use your own for development).
 Set SD_STUDIO_SIGNING_PASS in the build environment. The Windows online installer
-uses .NET Framework C# and 7-Zip 26.02 (7z.exe and 7z.dll). ComfyUI downloads at install time.
+uses .NET Framework C# and [LZMA SDK 26.02](https://github.com/ip7z/7zip/releases/download/26.02/lzma2602.7z) (bin/x64/7zr.exe). ComfyUI downloads at install time.
 
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<path-to-7z.exe>" --work "<scratch>" --out "<output>/SD-Studio-1.0.3-Setup.exe" --zip-out "<output>/SD-Studio-1.0.3.zip"
+python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.3-Setup.exe" --zip-out "<output>/SD-Studio-1.0.3.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition
@@ -97,4 +97,4 @@ is historical and is not used by the release build.
 ## License
 
 This project is licensed under the **GNU General Public License v3.0 only (GPL-3.0-only)** — see [LICENSE](LICENSE) for details.
-Third-party components and model weights retain their own terms. See [Licenses/](Licenses/), including the [7-Zip license](Licenses/7-Zip-License.txt) and [source](Licenses/7-Zip-Source.txt).
+Third-party components and model weights retain their own terms. See [Licenses/](Licenses/), including the [SDK notice](Licenses/LZMA-SDK.txt) and [asset sources](Licenses/ASSETS.md).

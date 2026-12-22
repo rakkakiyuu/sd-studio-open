@@ -1,0 +1,9 @@
+LZMA SDK 26.02 by Igor Pavlov
+Public domain. See DOC/lzma-sdk.txt in the upstream source archive.
+https://www.7-zip.org/sdk.html
+https://github.com/ip7z/7zip/releases/download/26.02/lzma2602.7z
+Archive SHA-256 2878c85f5f43a4a4e0952b1fd4e5fe097c1c143997a8047c7e1e788892aa9357
+Unmodified bin/x64/7zr.exe SHA-256 89645457d40b0e6731014a61ee6ebedd22c01a92fc38618480d385461c4347bb
+
+The installer uses the standalone reduced console tool for 7z archives.
+It carries neither the full 7z.dll nor the RAR decoder.
