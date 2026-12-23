@@ -8,17 +8,17 @@
 
 ## Download and support
 
-Version 1.0.4 adds a **Favorites only** filter to both reference image pickers and guards against rapid repeat submissions. See the [changelog](CHANGELOG.md) for library and interface updates.
+Version 1.0.5 restores the 1.0.3 Japanese labels, navigation and search on both clients. It retains the **Favorites only** filter to both reference image pickers and the protection against rapid repeat submissions. See the [changelog](CHANGELOG.md) for library and interface updates.
 
 [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md) · [Third-party materials](Licenses/THIRD-PARTY.md) · [Release procedure](RELEASING.md)
 
 Windows Setup is unsigned. Download only from the official release page.
 The Android companion is signed. CI artifacts are for maintainers only.
 
-Download [SD-Studio-1.0.4.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.4/SD-Studio-1.0.4.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
+Download [SD-Studio-1.0.5.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.5/SD-Studio-1.0.5.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
 The GitHub-generated source archives do not contain the installer or APK.
 
-Version 1.0.4 groups 1,550 tags into 12 navigation sections and improves Japanese labels and mobile readability. Existing English prompts and tag ordering are preserved. Setup restores optional detailer and upscaler downloads and uses the reduced LZMA SDK extractor. Extract the ZIP before running Setup. For an Android upgrade, install the APK over the existing app to keep pairing and offline data.
+Setup restores optional detailer and upscaler downloads and uses the reduced LZMA SDK extractor. Extract the ZIP before running Setup. For an Android upgrade, install the APK over the existing app to keep pairing and offline data.
 
 - Windows: run Setup to install or update the existing installation. Setup downloads the portable backend and any models you select. Back up your personal data before upgrading. The installer does not have an Authenticode signature.
 - Android: install the signed companion APK, then pair it with your own Windows host on a trusted network. The phone does not run the diffusion model.
@@ -86,7 +86,7 @@ uses .NET Framework C# and [LZMA SDK 26.02](https://github.com/ip7z/7zip/release
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.4-Setup.exe" --zip-out "<output>/SD-Studio-1.0.4.zip"
+python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.5-Setup.exe" --zip-out "<output>/SD-Studio-1.0.5.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition

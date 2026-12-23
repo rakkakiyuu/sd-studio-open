@@ -1106,18 +1106,6 @@ LoRA 触发词 → 自定义词条 → 词库词；手写的词不动|LoRA → �
 背景|背景|Background
 室内背景|室内背景|Indoor
 室外背景|屋外背景|Outdoor
-主体与轮廓|人物と体格|Subject and build
-身体部位|身体の部位|Anatomy
-面容与发型|顔と髪|Face and hair
-服装搭配|服の組み合わせ|Outfit layers
-贴身衣物|肌着と水着|Underlayers and swimwear
-配件与剪裁|小物と仕立て|Accessories and tailoring
-姿态与互动|しぐさと交流|Pose and interaction
-亲密场景|親密な場面|Intimate scenes
-特殊情境|特殊な状況|Special situations
-镜头语言|カメラワーク|Camera work
-画面表现|画面の演出|Visual treatment
-环境与叙事|情景と舞台|Setting and story
 基础主体|基本の被写体|Subjects
 体型|体型|Body type
 身体特征|身体的特徴|Body features
@@ -1472,6 +1460,14 @@ SD Studio · 手机配对|SD Studio · スマホペアリング|SD Studio · Pai
           ? `${count} 件${match[2] ? "（検索結果）" : ""}`
           : `${count} tag${count === 1 ? "" : "s"}${match[2] ? " (search results)" : ""}`;
       }
+      match = key.match(/^已采用社区标签 (\d+) 条；仍有 (\d+) 组同名待核实$/);
+      if (match) value = current === "ja"
+        ? `コミュニティタグ ${match[1]} 件を採用済み。同名タグ ${match[2]} 組を確認待ち`
+        : `${match[1]} community tags applied; ${match[2]} same-name groups still need review`;
+      match = key.match(/^已采用社区标签 (\d+) 条$/);
+      if (match) value = current === "ja"
+        ? `コミュニティタグ ${match[1]} 件を採用済み`
+        : `${match[1]} community tags applied`;
       match = key.match(/^本次：(.+)$/);
       if (match) {
         const draft = match[1].replace("（请选择修饰语）", () => " (" + translate("请选择修饰语") + ")");

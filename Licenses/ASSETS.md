@@ -17,13 +17,8 @@ Retain those records or replace the artwork before certifying rights.
 
 ## Vocabulary
 
-- The December 23 localization pass used 1,550 English tags alone as the
-  translation input for three independent batches of AI-assisted Japanese
-  drafts. Review included alignment, terminology and collision checks.
-  Short conventional labels can match earlier wording. The 12 navigation
-  sections are new editorial groupings. Category keys, membership, sequence,
-  English strings and aliases remain unchanged for prompt compatibility.
-  The separate reviewed community layer below still takes display priority.
+- Version 1.0.5 restores the Japanese labels and category navigation from 1.0.3.
+  The reviewed community layer below retains display priority.
 - The September 29 rebuilds prompt_library.json and prompt_library_extra.json
   currently contain 478 and 1,072 category items respectively. Project research
   notes identify [Mania AI](https://mania.romptn.com/article/image-generation/5218/)
@@ -31,8 +26,7 @@ Retain those records or replace the artwork before certifying rights.
   as historical references. The latter is also explicitly credited in
   prompt_modifiers.json for colors, patterns and materials. Subsequent edits,
   translations and category changes prevent one-to-one attribution. No blanket
-  redistribution grant was established for the original tables or translations. The new Japanese drafts do not
-  establish rights to the historical selection, aliases or modifier lists.
+  redistribution grant was established for the original tables or translations.
   Obtain permission or independently rebuild any unverified material before
   claiming full rights clearance.
 - library_community_labels.json records 95 individual references. 15 point

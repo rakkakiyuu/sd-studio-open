@@ -10,7 +10,7 @@ function indexedCategory(category) {
       en: item.en,
       jp: item.jp_display || item.jp,
       cat: category.zh,
-      search: `${item.en} ${item.jp} ${item.jp_display || ""} ${(item.aliases || []).join(" ")} ${category.zh} ${category.jp} ${category.section || ''}`.toLowerCase()
+      search: `${item.en} ${item.jp} ${item.jp_display || ""} ${(item.aliases || []).join(" ")} ${category.zh} ${category.jp}`.toLowerCase()
     })));
   }
   return categoryRows.get(category);
@@ -107,17 +107,8 @@ function renderLibraryNavigation(cats, sel) {
 
   const blocks = [];
   const page = LIB_PAGES[S.libPage] || LIB_PAGES[0];
-  // Sections are visual only. The original category and item order determines prompt order.
-  let section;
-  for (const key of page.categories) {
-    const category = byName.get(key);
-    if (!category) continue;
-    if (category.section && section !== category.section) {
-      section = category.section;
-      blocks.push(`<div class="lib-group lib-section">${escapeHtml(section)}</div>`);
-    }
-    blocks.push(chip(key, key, category.items.length));
-  }
+  page.categories.map((name) => byName.get(name)).filter(Boolean)
+    .forEach((c) => blocks.push(chip(c.zh, c.zh, c.items.length)));
   if (S.libPage === LIB_PAGES.length - 1) {
     const others = cats.filter((c) => !known.has(c.zh));
     if (others.length) {
@@ -146,6 +137,12 @@ function renderLibraryResults(cats, sel) {
   $("libTitle").textContent = sel === "__page" ? `提示词库（${pageName}）`
     : (sel || "提示词库（全部）");
   $("libCount").textContent = `${total} 条${q ? "（搜索结果）" : ""}`;
+  if ($("libJpHint")) {
+    const stats = S.libDuplicateStats;
+    $("libJpHint").textContent = stats && stats.duplicate_groups
+      ? `已采用社区标签 ${stats.community_labels || 0} 条；仍有 ${stats.duplicate_groups} 组同名待核实`
+      : (stats?.community_labels ? `已采用社区标签 ${stats.community_labels} 条` : "");
+  }
   const pickedSet = new Set(pickedTerms().map((p) => promptTermKey(p.text)));
   $("libList").innerHTML = rows.length
     ? rows.map((r) => `

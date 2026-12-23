@@ -6686,6 +6686,7 @@ function selectLibraryPage(nextPage) {
 }
 
 function renderCustomLibrary() {
+  $("libJpHint").textContent = "";
   const items = S.custom || [];
   const editing = items.find((item) => item.id === S.customEditId);
   $("libTitle").textContent = "自定义提示词";

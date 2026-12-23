@@ -1,8 +1,8 @@
 {
   "product": "sd-studio",
-  "public_version": "1.0.4",
-  "build_version": "1.8.178",
+  "public_version": "1.0.5",
+  "build_version": "1.8.179",
   "channel": "stable",
   "api": 1,
-  "android_version_code": 272
+  "android_version_code": 273
 }

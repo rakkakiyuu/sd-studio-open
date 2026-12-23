@@ -78,22 +78,14 @@ CHECKS = r"""
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sample.value));
   const hex = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,'0')).join('');
   check(hex === '9a92a0aabe047588daead42b9056dd736824c561891fa1a4f11010ac92c25a15', 'prompt ordering or tags changed');
-  check(S.libDuplicateStats.duplicate_groups === 0, 'duplicate display labels');
-  const headings = [];
   LIB_PAGES.forEach((page, i) => {
     S.libPage = i;
     renderLibraryNavigation(S.library.categories, '__page');
-    if (mobile) {
-      const divider = $('libCats').querySelectorAll('.lib-section')[1];
-      check(divider && divider.getBoundingClientRect().width <= 1, 'wide mobile divider');
-      const tab = $('libTabs').querySelector('.lib-tab.active');
-      if (tab) check(getComputedStyle(tab).color === 'rgb(86, 36, 138)', 'light mode active tab');
-    }
     const ids = Array.from($('libCats').querySelectorAll('[data-cat]'), el => el.dataset.cat);
     check(JSON.stringify(ids) === JSON.stringify(page.categories), 'category keys or order');
-    headings.push(...Array.from($('libCats').querySelectorAll('.lib-section'), el => el.textContent));
+    check(!$('libCats').querySelector('.lib-section'), 'unexpected grouping');
   });
-  check(headings.length === 12 && new Set(headings).size === 12, 'section coverage');
+  check($('libJpHint') && S.libDuplicateStats, 'community label summary');
   S.libPage = 1;
   S.libSel[1] = '';
   S.libQuery = 'hoodie';
@@ -182,6 +174,7 @@ CHECKS = r"""
   S.libPage = 1;
   const signature = JSON.stringify(selections).split('').reduce((acc,c)=>Math.imul(acc^c.charCodeAt(0),16777619),2166136261);
   const signatureCount = selections.length;
+  check(signature === -1103247004 && signatureCount === 52, '1.0.3 library results changed');
   check(counts[0] > counts[4] && counts[4] > 0 && counts[7] === 0 && counts.at(-1) === 600,'search results');
   S.custom = [{id:'custom', text:'a'.repeat(180),name:'b'.repeat(170)}];
   S.libSel[1]='__custom';

@@ -1,6 +1,6 @@
 // Compact Windows-native installer. Engine is streamed; downloads start only after consent.
 using Microsoft.Win32;using System;using System.Collections.Generic;using System.ComponentModel;using System.Diagnostics;using System.Drawing;using System.Drawing.Drawing2D;using System.IO;using System.Linq;using System.Net;using System.Reflection;using System.Runtime.InteropServices;using System.Security.Cryptography;using System.Text;using System.Threading;using System.Threading.Tasks;using System.Web.Script.Serialization;using System.Windows.Forms;
-[assembly:AssemblyTitle("SD Studio Setup")][assembly:AssemblyProduct("SD Studio")][assembly:AssemblyVersion("1.0.4.0")][assembly:AssemblyFileVersion("1.0.4.0")]
+[assembly:AssemblyTitle("SD Studio Setup")][assembly:AssemblyProduct("SD Studio")][assembly:AssemblyVersion("1.0.5.0")][assembly:AssemblyFileVersion("1.0.5.0")]
 namespace SDStudioSetup {
 sealed class DataModule {public string id{get;set;}public Dictionary<string,string> titles{get;set;}public string[] paths{get;set;}}
 sealed class ModuleCatalog {public DataModule[] modules{get;set;}}
@@ -647,7 +647,7 @@ void RequestClose(){
         Word("directory","Select destination location","选择安装位置","インストール先の指定");
         Word("directorySub","Where should SD Studio be installed?","你想将 SD Studio 安装在哪里？","SD Studio のインストール先を指定してください。");
         Word("path","Click Install to continue, or Browse to choose a different folder.","选择 SD Studio 的安装位置，然后点击安装。需要更换文件夹时，请点击“浏览”。","インストール先を確認してください。変更するには「参照」をクリックします。");
-        Word("setupTitle","Setup - SD Studio 1.0.4","安装 - SD Studio 1.0.4","セットアップ - SD Studio 1.0.4");
+        Word("setupTitle","Setup - SD Studio 1.0.5","安装 - SD Studio 1.0.5","セットアップ - SD Studio 1.0.5");
         Word("notice","Release notice and third-party licenses","许可与发布声明","公開に関する説明と第三者ライセンス");
         Word("noticeSub","Please read the following information before continuing.","继续前请阅读以下说明。","続ける前に以下の説明をお読みください。");
         Word("readNotice","I have read this notice","我已阅读此声明","この説明を読みました");Word("notReadNotice","I have not read this notice","我尚未阅读此声明","まだ読んでいません");

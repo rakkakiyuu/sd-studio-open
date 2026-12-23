@@ -1281,11 +1281,6 @@ html.mobile .lib-side {
 html.mobile .lib-quick { flex-direction: row; gap: 6px; }
 html.mobile .lib-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.mobile .lib-quick button { flex: 1 1 0; min-height: 36px; }
-html.mobile .lib-cats .lib-section {
-  flex: 0 0 1px; height: 18px; align-self: center; overflow: hidden;
-  background: var(--line); font-size: 0; margin: 0 2px; padding: 0; border: 0;
-}
-html.mobile .lib-cats .lib-section:first-child { display: none; }
 html.mobile .lib-cats {
   flex-direction: row; flex-wrap: nowrap;
   gap: 6px; overflow-x: auto; overflow-y: hidden;

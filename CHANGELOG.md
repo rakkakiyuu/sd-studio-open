@@ -5,6 +5,13 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.5 (2026-12-23)
+
+- Restore the 1.0.3 Japanese vocabulary, category navigation and search on Windows and Android.
+- Keep all 1,550 English tags, aliases and prompt order unchanged.
+- Retain the favorites filter, submission guards and other fixes from 1.0.4.
+- Desktop build 1.8.179, Android version code 273.
+
 ## 1.0.4 (2026-12-23)
 
 - Filter reference images by favorites, reuse gallery thumbnails and avoid redrawing unchanged queues.

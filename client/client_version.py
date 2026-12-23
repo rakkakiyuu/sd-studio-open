@@ -28,10 +28,11 @@
 # 1.8.176: Keep tag actions stable and reuse library search indexes.
 # 1.8.177: Optimize gallery and model browsing, download history and Android paging.
 # 1.8.178: Refine navigation, tag labels and packaging.
-CLIENT_VERSION = "1.8.178"
+# 1.8.179: Restore the previous vocabulary and navigation on both clients.
+CLIENT_VERSION = "1.8.179"
 
 # Public-facing version shown only for display and excluded from upgrade comparison, which uses CLIENT_VERSION alone.
-PUBLIC_VERSION = "1.0.4"
+PUBLIC_VERSION = "1.0.5"
 
 # Release channel: stable means official release.
 RELEASE_CHANNEL = "stable"
