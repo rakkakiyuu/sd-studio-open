@@ -1,5 +1,5 @@
-SD Studio 1.0.5 - Important notes
-Restores the 1.0.3 vocabulary and navigation on both clients. English tags and prompt order are unchanged.
+SD Studio 1.0.6 - Important notes
+Hardens online search against rate limiting and improves generic recall across word order, spelling variants, direct links and tag fallback on both clients. English tags and prompt order are unchanged.
 
 Extract the ZIP before running Setup. For an upgrade, select your existing installation folder. On Android, install the APK over the existing app to retain pairing and offline data.
 

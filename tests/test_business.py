@@ -20,6 +20,162 @@ import server
 import jobs
 
 
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        gates = {h: server.online_catalog.CatalogGate() for h in server.CIVITAI_HOSTS}
+        self.enterContext(patch.object(server, "_catalog_gates", gates))
+
+    def test_model_links_and_filters(self):
+        catalog = server.online_catalog
+        get = Mock(return_value={"id": 1134659, "type": "LORA", "modelVersions": [{"id": 1275710}]})
+        items, _ = catalog.search("https://civitai.red/models/1134659/example", "LORA", "", "", "civitai.com", get, str)
+        self.assertEqual(items[0]["version_id"], 1275710)
+        get.assert_called_once_with("https://civitai.red/api/v1/models/1134659")
+        self.assertEqual(catalog.title_query("Mihari_Oyama.safetensors"), "Mihari_Oyama")
+        self.assertEqual(catalog.title_query("#oyama_mihari"), "#oyama_mihari")
+        self.assertEqual(catalog.title_query("@oyama_mihari"), "@oyama_mihari")
+
+    def test_tag_fallback_and_literal_paging(self):
+        from urllib.parse import parse_qs, urlsplit
+        def search(query, cursor=""):
+            return server.online_catalog.search(query, "LORA", "", cursor, "civitai.red", get, str)
+        get = Mock(side_effect=[{"items":[]}, {"items":[{"id":10}],"metadata":{"nextCursor":"p"}},
+                                {"items":[{"id":11}]}])
+        items, more = search("custom character")
+        self.assertEqual(items[0]["id"], 10)
+        self.assertEqual(search("custom character", more)[0][0]["id"], 11)
+        args = parse_qs(urlsplit(get.call_args.args[0]).query)
+        self.assertEqual(args["tagname"], ["custom character"])
+        self.assertEqual(args["cursor"], ["p"])
+        get = Mock(return_value={"items":[{"id":15}]})
+        _, more = search("Ooyama Mihari")
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(search("Ooyama Mihari", more)[1], "")
+        self.assertIn("query=Ooyama+Mihari", get.call_args.args[0])
+
+    def test_aliases_and_page_reuse(self):
+        from urllib.parse import parse_qs, urlsplit
+        calls = []
+        class Reply:
+            def __enter__(self): return self
+            def __exit__(self, *exc): pass
+            def read(self): return b'{"items":[{"id":1}],"metadata":{"nextCursor":"page2"}}'
+        def fetch(req, **kwargs):
+            calls.append(parse_qs(urlsplit(req.full_url).query))
+            return Reply()
+        with patch.object(server, "load_settings", return_value={}), patch.object(server, "_net_opener") as opener:
+            opener.return_value.open.side_effect = fetch
+            def search(q, cursor=""):
+                return server._civitai_items(q, "LORA", "Illustrious", cursor, "civitai.red")
+            with ThreadPoolExecutor(4) as pool:
+                pages = list(pool.map(search, ["Ooyama Mihari", "Oyama Mihari", "Oyama Mihari", "Oyama Mihari"]))
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0]["query"], ["Oyama Mihari"])
+            search("Ooyama Mihari", pages[0][1])
+            self.assertEqual(calls[-1]["cursor"], ["page2"])
+            self.assertEqual(calls[-1]["baseModels"], ["Illustrious"])
+            self.assertEqual(calls[-1]["query"], ["Oyama Mihari"])
+            with patch.object(server, "load_settings", return_value={"civitai_token":"fixture"}):
+                search("Oyama Mihari")
+            self.assertEqual(len(calls), 3)
+
+    def test_partial_title_is_not_a_full_match(self):
+        from urllib.parse import parse_qs, urlsplit
+        for kind in ("LORA", "Checkpoint"):
+            calls = []
+            def fetch(url):
+                args = parse_qs(urlsplit(url).query)
+                calls.append(args)
+                self.assertEqual(args["baseModels"], ["Pony"])
+                if args.get("cursor"):
+                    return {"items":[{"id":7, "name":"Extra"}]}
+                if args.get("query") == ["Aurora Crane"]:
+                    return {"items":[{"id":1, "name":"Aurora Sky"}],"metadata":{"nextCursor":"first"}}
+                return {"items":[{"id":2, "name":"Crane - Aurora"}, {"id":1, "name":"Aurora Sky"}],
+                        "metadata":{"nextCursor":"second"}}
+            def search(cursor=""):
+                return server.online_catalog.search("Aurora Crane",kind,"Pony",cursor,"civitai.com",fetch,str)
+            items, page = search()
+            self.assertEqual([i["id"] for i in items], [2,1])
+            self.assertEqual(len(calls),2)
+            for _ in range(3):
+                if not page: break
+                _,page=search(page)
+            self.assertFalse(page)
+            self.assertEqual({(c["query"][0],c["cursor"][0]) for c in calls if "cursor" in c},
+                             {("Aurora Crane","first"),("Crane Aurora","second")})
+
+    def test_secondary_failure_keeps_primary(self):
+        get=Mock(side_effect=[{"items":[{"id":1,"name":"North"}]},server.online_catalog.CatalogLimited(20)])
+        items,more=server.online_catalog.search("North Lantern","LORA","","","civitai.red",get,str)
+        self.assertEqual([i["id"] for i in items],[1])
+        self.assertEqual(get.call_count,2)
+        self.assertTrue(more)
+
+    def test_title_variants(self):
+        for name in ["Oosaki Rei", "Ōsaki Rei", "oosaki_rei", "OOSAKI-REI"]:
+            self.assertEqual(server.online_catalog.title_query(name).casefold(), "osaki rei")
+        self.assertEqual(server.online_catalog.title_query("Cool Moon"),"Cool Moon")
+        self.assertEqual(server.online_catalog.title_query("禿頭"), "bald")
+
+    def test_folded_spelling_rotates_on_partial_match(self):
+        from urllib.parse import parse_qs, urlsplit
+        calls = []
+        def fetch(url):
+            args = parse_qs(urlsplit(url).query)
+            calls.append(args["query"][0])
+            if args["query"] == ["Osaki Rei"]:
+                return {"items": [{"id": 1, "name": "Osaki Sky"}]}
+            if args["query"] == ["Rei Osaki"]:
+                return {"items": [{"id": 2, "name": "Rei Osaki Style"}]}
+            return {"items": [{"id": 3, "name": "Oosaki Rei Literal"}]}
+        items, more = server.online_catalog.search("Oosaki Rei", "LORA", "", "", "civitai.red", fetch, str)
+        self.assertEqual([i["id"] for i in items], [2, 1])
+        self.assertEqual(calls, ["Osaki Rei", "Rei Osaki"])
+        self.assertTrue(more)
+        items2, more2 = server.online_catalog.search("Oosaki Rei", "LORA", "", more, "civitai.red", fetch, str)
+        self.assertEqual([i["id"] for i in items2], [3])
+        self.assertEqual(calls[-1], "Oosaki Rei")
+        self.assertEqual(more2, "")
+
+    def test_strong_title_and_trigger_do_not_fan_out(self):
+        for item in [{"id":1,"name":"Crane / Aurora"},
+                     {"id":2,"name":"Sky","modelVersions":[{"id":9,"trainedWords":["aurora_crane"]}]}]:
+            get=Mock(return_value={"items":[item]})
+            items,_=server.online_catalog.search("Aurora Crane","LORA","","","civitai.red",get,str)
+            self.assertEqual(len(items),1)
+            self.assertEqual(get.call_count,1)
+
+    def test_cover_limit_stops_retries_across_cards(self):
+        from urllib.error import HTTPError
+        mod=server.online_catalog
+        with patch.object(mod, "_read_disk_cache", return_value=None), patch.object(mod, "_fetch_cover_bytes") as fetch, \
+             patch.object(mod, "_cover_failures", mod.OrderedDict()), patch.object(mod, "_cover_blocked", {}, create=True):
+            fetch.side_effect=HTTPError("",429,"",{"Retry-After":"67"},None)
+            for n in (1,2):
+                with self.assertRaises(mod.CatalogLimited) as limited:
+                    mod.cover(f"https://image.civitai.red/test/width=400/{n}.jpg",Mock(),retry=True)
+                self.assertGreaterEqual(limited.exception.seconds,66)
+            self.assertEqual(fetch.call_count,1)
+
+    def test_cursor_cannot_switch_base_or_type(self):
+        get=Mock(return_value={"items":[{"id":3,"name":"Autumn Rain"}],"metadata":{"nextCursor":"p"}})
+        _,cursor=server.online_catalog.search("Autumn Rain","LORA","Pony","","civitai.red",get,str)
+        with self.assertRaises(ValueError):
+            server.online_catalog.search("Autumn Rain","LORA","Illustrious",cursor,"civitai.red",get,str)
+        self.assertEqual(get.call_count,1)
+
+    def test_rate_limit_honors_retry_after(self):
+        from urllib.error import HTTPError
+        with patch.object(server, "load_settings", return_value={}), patch.object(server, "_net_opener") as opener:
+            opener.return_value.open.side_effect = HTTPError("", 429, "", {"Retry-After":"70"}, None)
+            for query in ("a", "b"):
+                result = server._handle_online_models({"query":[query]})
+                self.assertFalse(result["ok"])
+                self.assertGreaterEqual(result["retry_after"], 69)
+            self.assertEqual(opener.return_value.open.call_count, 1)
+
+
 class BusinessTests(unittest.TestCase):
     def test_download_history_limits_and_redaction(self):
         tasks = {i: {"id": i, "created_at": i // 2, "finished_at": 1, "status": "failed",

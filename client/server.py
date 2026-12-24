@@ -1079,6 +1079,14 @@ class Handler(BaseHTTPRequestHandler):
                     data, mime = online_catalog.cover(
                         query.get("url", [""])[0], _net_opener, retry=retry)
                     return self._image(data, mime, ONLINE_IMAGE_CACHE)
+                except online_catalog.CatalogLimited as exc:
+                    body = json.dumps(
+                        {"ok": False, "retry_after": exc.seconds,
+                         "error": f"请求过于频繁，请在 {exc.seconds} 秒后重试"},
+                        ensure_ascii=False,
+                    ).encode("utf-8")
+                    return self._send(429, body, "application/json; charset=utf-8",
+                                      extra={"Retry-After": str(exc.seconds)})
                 except ValueError as exc:
                     return self._error(str(exc), 400)
                 except Exception:
@@ -1424,21 +1432,28 @@ def _civitai_host(value: str | None) -> str:
     raise ValueError("在线搜索来源只能是 civitai.com 或 civitai.red")
 
 
+_catalog_gates = {host: online_catalog.CatalogGate() for host in CIVITAI_HOSTS}
+
+
 def _civitai_items(query: str, kind: str, base_filter: str = "",
                    cursor: str = "", source_host: str = "civitai.com") -> tuple[list[dict], str]:
     """Provides directory queries and full version adaptation while preserving the existing download metadata contract."""
     host = _civitai_host(source_host)
+    token = str(load_settings().get("civitai_token") or "").strip()
+    scope = hashlib.sha256(token.encode()).digest()
+
     def get_json(url):
-        headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
-        token = str(load_settings().get("civitai_token") or "").strip()
-        if token:
-            headers["Authorization"] = "Bearer " + token
-        request = urllib.request.Request(url, headers=headers)
-        with _net_opener().open(request, timeout=25) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        if not isinstance(data, dict):
-            raise ValueError("目录未返回有效结果")
-        return data
+        def fetch():
+            headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+            if token:
+                headers["Authorization"] = "Bearer " + token
+            request = urllib.request.Request(url, headers=headers)
+            with _net_opener().open(request, timeout=25) as response:
+                return response.read()
+
+        gate = _catalog_gates[urllib.parse.urlsplit(url).hostname]
+        return gate.load((scope, url), fetch, _retry_after_seconds)
+
     return online_catalog.search(query, kind, base_filter, cursor, host, get_json, _family_from_base)
 
 
@@ -1541,6 +1556,8 @@ def _handle_online_models(params: dict) -> dict:
         items.extend(civitai_items)
         if not cursor:
             online_catalog.prefetch(items, _net_opener)
+    except online_catalog.CatalogLimited as exc:
+        return {"ok": False, "retry_after": exc.seconds, "error": f"请求过于频繁，请在 {exc.seconds} 秒后重试"}
     except Exception as exc:                      # noqa: BLE001
         errors.append(f"目录请求失败（HTTP {exc.code}）" if isinstance(exc, urllib.error.HTTPError) else str(exc) if isinstance(exc, ValueError) else f"目录暂时不可用（{type(exc).__name__}）")
     if not items and errors:
@@ -1657,6 +1674,7 @@ _online_header_lock = threading.Lock()
 _online_header_cache: dict[str, dict] = {}
 _online_header_cache_loaded = False
 _online_header_next_probe: dict[str, float] = {}
+_legacy_probe_after: dict[str, float] = {}
 _ONLINE_HEADER_CACHE_PATH = Path(online_catalog.COVER_CACHE_DIR) / "file-info-cache.json"
 
 
@@ -1732,6 +1750,11 @@ def _handle_online_file_info(params: dict) -> dict:
     try:
         with _online_header_lock:
             now = time.monotonic()
+            # Older Android shells probe every visible card automatically.
+            if params.get("inspect", [""])[0] != "1":
+                if _legacy_probe_after.get(source_host, 0.0) > now:
+                    return {"ok": False, "error": "训练组件 · 暂时无法读取"}
+                _legacy_probe_after[source_host] = now + 30
             wait = _online_header_next_probe.get(source_host, 0.0) - now
             if wait > 0:
                 _online_header_next_probe[source_host] = now + wait + 1.5

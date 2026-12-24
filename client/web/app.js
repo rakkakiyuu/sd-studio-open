@@ -61,7 +61,7 @@ const S = {
   onlineRequest: null,
   onlineLoadingMore: false,
   onlineAutoFillFrame: 0,
-  onlineTargetObserver: null,
+  onlineAutoPaused: false,
   onlinePicked: new Set(), // Version IDs checked in online results.
   downloads: [],           // Online download tasks.
   coverTarget: null,       // Index of the LoRA currently being assigned a cover.
@@ -165,10 +165,14 @@ async function fetchOnlineCatalog(filters, signal) {
   try {
     if (!onlineCatalogAvailable()) throw new Error("在线目录未连接");
     const response = await api(`/api/online/models?${new URLSearchParams(filters)}`, {signal});
+    if (!response.ok && response.retry_after) {
+      throw Object.assign(new Error(uiText("请求过于频繁，请在 {seconds} 秒后重试", {seconds: response.retry_after})), {retryAfter: response.retry_after});
+    }
     if (!response.ok || !Array.isArray(response.items)) throw new Error(response.error);
     return response;
   } catch (error) {
     if (error.name === "AbortError") throw error;
+    if (error.retryAfter) throw error;
     const message = error.message || "";
     if (!filters.query && message.includes("搜索词不能空")) {
       throw new Error("请更新电脑版以加载推荐");
@@ -3244,11 +3248,11 @@ function onlineAtLoadThreshold() {
   return !!grid && grid.scrollHeight - grid.scrollTop - grid.clientHeight <= 180;
 }
 
-function catalogRetry(node, retry) {
+function catalogRetry(node, retry, label = "重试") {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "ghost small";
-  button.textContent = uiText("重试");
+  button.textContent = uiText(label);
   button.style.gridColumn = "1 / -1";
   button.dataset.catalogRetry = "";
   button.onclick = () => { button.remove(); retry(); };
@@ -3260,7 +3264,7 @@ function scheduleOnlineAutoFill() {
   cancelAnimationFrame(S.onlineAutoFillFrame);
   S.onlineAutoFillFrame = requestAnimationFrame(() => {
     const grid = $("loraGrid");
-    if (!S.loraMode || S.onlineRetry || !S.onlineCursor || S.onlineLoadingMore || !grid
+    if (!S.loraMode || S.onlineRetry || S.onlineAutoPaused || !S.onlineCursor || S.onlineLoadingMore || !grid
         || $("loraModal").hidden || grid.offsetParent === null) return;
     // Keep loading when results fill less than one screen and load the next page automatically when the user scrolls near the bottom.
     if (grid.scrollHeight <= grid.clientHeight + 180 || onlineAtLoadThreshold()) {
@@ -3275,12 +3279,14 @@ async function searchOnline() {
     return;
   }
   const filters = onlineFilters();
+  if (S.onlineRequest && !S.onlineLoadingMore && JSON.stringify(filters) === JSON.stringify(S.onlineFilters)) return;
   S.onlineRequest?.abort();
   const controller = new AbortController();
   S.onlineRequest = controller;
   const token = ++S.onlineToken;
   S.onlineFilters = filters;
   S.onlineRetry = false;
+  S.onlineAutoPaused = false;
   S.onlineSeen = new Set();
   onlineTargetQueue.length = 0;
   S.onlineLoadingMore = false;
@@ -3288,7 +3294,6 @@ async function searchOnline() {
   S.onlineItems = [];
   const grid = $("loraGrid");
   window.SDOnlineCovers?.clear(grid);
-  S.onlineTargetObserver?.disconnect();
   grid.replaceChildren();
   grid.scrollTop = 0;
   const btn = $("btnOnlineGo");
@@ -3323,8 +3328,12 @@ async function loadMoreOnline() {
   try {
     const res = await fetchOnlineCatalog({...filters, cursor}, controller.signal);
     if (token !== S.onlineToken || !S.loraMode) return;
-    renderOnlineResults(mergeCatalogItems(S.onlineItems || [], res.items), filters.query,
-      nextCatalogCursor(S.onlineSeen, cursor, res.next_cursor), filters.source, {reset:false});
+    const previous = S.onlineItems || [];
+    const merged = mergeCatalogItems(previous, res.items);
+    const next = nextCatalogCursor(S.onlineSeen, cursor, res.next_cursor);
+    S.onlineAutoPaused = merged.length === previous.length && Boolean(next);
+    renderOnlineResults(merged, filters.query, next, filters.source, {reset:false});
+    if (S.onlineAutoPaused) catalogRetry($("loraGrid"), loadMoreOnline, "加载更多");
   } catch (err) {
     if (token === S.onlineToken && err.name !== "AbortError") {
       S.onlineRetry = true;
@@ -3401,7 +3410,7 @@ function onlineTargetLabel(info, item = null) {
   const targetKey = anima ? ({"unet": "dit", "both": "dit_both"}[raw] || raw) : raw;
   const target = ONLINE_TARGET_TEXT[targetKey];
   if (target) return uiText(target);
-  if (info?.inspected) return uiText("训练组件 · 未能识别");
+  if (info?.inspected || info?.header_inspected) return uiText("训练组件 · 未能识别");
   if (info?.ok === false) return uiText("训练组件 · 暂时无法读取");
   return uiText("训练组件 · 检查中");
 }
@@ -3426,7 +3435,7 @@ function pumpOnlineTargetQueue() {
     if (onlineTargetCache.has(key) || onlineTargetPending.has(key)) continue;
     onlineTargetRunning += 1;
     const params = new URLSearchParams({
-      version: item.version_id,
+      version: item.version_id, inspect: "1",
       source: item.source_host || S.onlineSource || "civitai.com",
     });
     const request = api(`/api/online/file-info?${params}`)
@@ -3434,7 +3443,8 @@ function pumpOnlineTargetQueue() {
         : {ok: false, target: "", inspected: false, file_size: 0})
       .catch(() => ({ok: false, target: "", inspected: false, file_size: 0}))
       .then((info) => {
-        if (info.ok === false) {
+        if (info.ok === false || info.error) {
+          info.ok = false;
           onlineTargetCache.delete(key);
         } else {
           onlineTargetCache.set(key, info);
@@ -3456,51 +3466,6 @@ function ensureOnlineTarget(item) {
   if (onlineTargetQueue.some((job) => job.key === key)) return;
   onlineTargetQueue.push({key, item});
   pumpOnlineTargetQueue();
-}
-
-function mountOnlineTargetChecks(grid, options = {}) {
-  const append = options.append === true;
-  if (!append) {
-    S.onlineTargetObserver?.disconnect();
-    S.onlineTargetObserver = null;
-  }
-  const cards = options.cards || [...grid.querySelectorAll(".online-card")];
-  for (const card of cards) {
-    const label = card.querySelector("[data-online-target-key]");
-    if (!label) continue;
-    const item = S.onlineItems[Number(card.dataset.i)];
-    if (!item) continue;
-    const known = cachedOnlineTarget(item);
-    if (known) {
-      label.textContent = onlineTargetLabel(known, item);
-      continue;
-    }
-    label.textContent = uiText("训练组件 · 检查中");
-  }
-  // Queue the first two visible cards directly to avoid some WebViews delaying IntersectionObserver in nested scrollers until touch.
-  cards.slice(0, append ? 2 : 4).forEach((card) => {
-    const item = S.onlineItems[Number(card.dataset.i)];
-    if (item && card.querySelector("[data-online-target-key]")) ensureOnlineTarget(item);
-  });
-  if (!("IntersectionObserver" in window)) {
-    cards.forEach((card) => {
-      const item = S.onlineItems[Number(card.dataset.i)];
-      if (item && card.querySelector("[data-online-target-key]")) ensureOnlineTarget(item);
-    });
-    return;
-  }
-  S.onlineTargetObserver ||= new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      S.onlineTargetObserver?.unobserve(entry.target);
-      const item = S.onlineItems[Number(entry.target.dataset.i)];
-      if (item) ensureOnlineTarget(item);
-    }
-  }, {root: grid, rootMargin: "180px 0px"});
-  cards.forEach((card) => {
-    if (card.querySelector("[data-online-target-key]") && !cachedOnlineTarget(
-      S.onlineItems[Number(card.dataset.i)])) S.onlineTargetObserver.observe(card);
-  });
 }
 
 function renderOnlineResults(items, query, nextCursor, source, options = {}) {
@@ -3529,7 +3494,8 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
       : '<span aria-hidden="true"></span>';
     const words = (m.trained_words || []).join(", ");
     const targetKey = m.type !== "Checkpoint" ? onlineTargetKey(m) : "";
-    const target = targetKey ? `<span class="oc-target" data-online-target-key="${escapeHtml(targetKey)}">${escapeHtml(onlineTargetLabel(cachedOnlineTarget(m) || {ok:true, target:"", inspected:false}, m))}</span>` : "";
+    const info = cachedOnlineTarget(m);
+    const target = targetKey ? `<span class="oc-target" data-online-target-key="${escapeHtml(targetKey)}">${escapeHtml(info ? onlineTargetLabel(info, m) : uiText("展开详情查看训练组件"))}</span>` : "";
     return `<div class="lora-card online-card ${S.onlinePicked.has(i) ? "picked" : ""}" data-i="${i}" data-vid="${escapeHtml(String(m.version_id || ""))}">
       <div class="thumb"><span class="cover-fallback">${escapeHtml((m.name || "?").slice(0,1))}</span>${cover}<span class="pick" aria-hidden="true"></span></div>
       <div class="lc-body"><div class="lc-name" title="${name}">${name}</div>
@@ -3573,15 +3539,21 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
       img.src = img.dataset.onlineCover;
     }));
   }
-  // Delay header probing slightly so first-screen covers get priority for browser HTTP/1.1 connection slots.
-  clearTimeout(S.onlineTargetTimer);
-  S.onlineTargetTimer = setTimeout(() => {
-    if (grid.dataset.mode === "online") mountOnlineTargetChecks(grid, {append: !reset, cards: cardNodes});
-  }, reset ? 350 : 120);
   const eachNew = (selector, callback) => cardNodes.forEach((card) => {
     if (card.matches(selector)) callback(card);
     card.querySelectorAll(selector).forEach(callback);
   });
+  // Header reads consume download quota. Only inspect an explicitly opened card.
+  eachNew(".oc-details", (details) => details.addEventListener("toggle", () => {
+    if (!details.open || !details.isConnected) return;
+    const card = details.closest(".online-card");
+    const label = card.querySelector("[data-online-target-key]");
+    const item = S.onlineItems[Number(card.dataset.i)];
+    if (!label || !item || label.dataset.onlineTargetKey !== onlineTargetKey(item)) return;
+    const known = cachedOnlineTarget(item);
+    label.textContent = onlineTargetLabel(known, item);
+    if (!known) ensureOnlineTarget(item);
+  }));
   eachNew("[data-dl]", (btn) => btn.addEventListener("click", () => startDownload(Number(btn.dataset.dl), btn)));
   eachNew("[data-online-version]", (select) => select.addEventListener("change", () => {
     const i = Number(select.dataset.onlineVersion);
@@ -7568,7 +7540,10 @@ function bindEvents() {
     if (S.loraMode && !S.onlineRequest && !S.onlineItems.length) searchOnline();
   });
   $("onlineQuery").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") searchOnline();
+    if (e.key === "Enter" && !e.isComposing && !e.repeat) {
+      e.preventDefault();
+      searchOnline();
+    }
   });
   document.querySelectorAll("[data-open-downloads]").forEach(button => {
     button.addEventListener("click", openDownloadCenter);

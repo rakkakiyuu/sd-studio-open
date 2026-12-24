@@ -7,6 +7,7 @@
   const memoryMaxItems = 300;
   let memorySize = 0;
   let cacheBucketPromise = null;
+  let blockedUntil = 0;
 
   function isLocalShell() {
     return document.documentElement.classList.contains("local-shell");
@@ -129,7 +130,7 @@
         const { image, button } = item;
         image.hidden = true;
         if (button) button.hidden = true;
-        const finish = success => {
+        const finish = (success, opts = {}) => {
           if (state.stopped || !item.loading) return;
           item.loading = false; state.active--;
           image.onload = image.onerror = null;
@@ -144,6 +145,11 @@
               writePersistent(cacheKey, blob, contentType);
             }
             item.done = true; image.hidden = false;
+          } else if (opts.rateLimited) {
+            item.pendingPersist = null;
+            image.removeAttribute("src");
+            image.hidden = true;
+            if (button) button.hidden = false;
           } else if (++item.index < item.urls.length || item.round < 2) {
             item.pendingPersist = null;
             image.removeAttribute("src");
@@ -177,6 +183,10 @@
           image.src = inMemory.objectUrl;
           continue;
         }
+        if (Date.now() < blockedUntil) {
+          finish(false, { rateLimited: true });
+          continue;
+        }
 
         // 2. Load and persist cache through fetch uniformly: on web prefer browser Cache Storage then request and store server data; on Android use the native async gateway and OfflineClient to persist on local disk.
         item.controller = new AbortController();
@@ -194,6 +204,14 @@
             }
           }
           const response = await fetch(url, { signal });
+          if (response.status === 429) {
+            const retryAfter = Math.max(15, Number(response.headers.get("Retry-After")) || 15);
+            blockedUntil = Math.max(blockedUntil, Date.now() + retryAfter * 1000);
+            state.timers.forEach(clearTimeout);
+            state.timers.clear();
+            finish(false, { rateLimited: true });
+            return;
+          }
           if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/")) {
             throw new Error();
           }

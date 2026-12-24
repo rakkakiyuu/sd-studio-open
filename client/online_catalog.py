@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import base64
 import hashlib
+from functools import lru_cache
 import json
 import os
 import tempfile
@@ -15,6 +16,7 @@ from urllib.error import HTTPError
 import io
 import math
 from datetime import datetime, timezone
+import email.utils
 from pathlib import Path
 from PIL import Image
 from collections import OrderedDict
@@ -38,6 +40,7 @@ _cover_flights = {}
 _cover_prefetch_slots = threading.BoundedSemaphore(8)
 _cover_prefetch_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="cover-prefetch")
 _cover_failures = OrderedDict()
+_cover_blocked = {}
 _session_lock = threading.Lock()
 _cover_session = None
 _cover_session_proxies: tuple[tuple[str, str], ...] | None = None
@@ -50,7 +53,9 @@ MAX_DISK_BYTES = 256 * 1024 * 1024
 MAX_DISK_FILES = 4096
 _disk_writes = 0
 # Common ways authors title the same concept; see tools/fixtures/online_school_swimsuit.json for sources and examples.
-QUERY_NAMES = ("school swimsuit", "sukumizu", "スク水")
+QUERY_NAMES = (
+    ("school swimsuit", "sukumizu", "スク水"),
+)
 
 
 class _CoverFlight:
@@ -214,7 +219,7 @@ def _load_recommendations(host, kind, load):
     except Exception as exc:
         if cached is not None:
             return cached
-        transient = (exc.code in {429, 500, 502, 503, 504} if isinstance(exc, HTTPError)
+        transient = (exc.code in {500, 502, 503, 504} if isinstance(exc, HTTPError)
                      else isinstance(exc, OSError))
         if not transient:
             raise
@@ -236,6 +241,31 @@ def _load_recommendations(host, kind, load):
     return items, cursor
 
 
+def _retry_after_seconds(exc: BaseException | None) -> float:
+    if not isinstance(exc, HTTPError):
+        return 0.0
+    raw = str((exc.headers or {}).get("Retry-After") or "").strip()
+    if not raw:
+        return 0.0
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        try:
+            target = email.utils.parsedate_to_datetime(raw)
+            return max(0.0, target.timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+
+def _cover_block_remaining(url: str) -> float:
+    host = (urlsplit(url).hostname or "").lower()
+    if not host:
+        return 0.0
+    with _cover_lock:
+        until = _cover_blocked.get(host, 0.0)
+    return max(0.0, until - time.monotonic())
+
+
 def prefetch(items, make_opener):
     """Start the first cards during catalog delivery without queuing later screens."""
     def fetch(url):
@@ -246,9 +276,9 @@ def prefetch(items, make_opener):
         finally:
             _cover_prefetch_slots.release()
 
-    for item in items[:16]:
+    for item in items[:4]:
         url = thumbnail(item.get("thumb") or "")
-        if not url:
+        if not url or _cover_block_remaining(url) > 0:
             continue
         with _cover_lock:
             if url in _covers or url in _cover_flights:
@@ -357,6 +387,8 @@ def cover(url, make_opener, retry=False):
         if not flight.done.wait(timeout=28):
             raise RuntimeError("封面请求等待超时")
         if flight.error is not None:
+            if isinstance(flight.error, CatalogLimited):
+                raise flight.error
             raise RuntimeError(str(flight.error))
         return flight.data, flight.mime
 
@@ -369,6 +401,19 @@ def cover(url, make_opener, retry=False):
         with _cover_lock:
             _cover_flights.pop(url, None)
         return fresh
+    remaining = _cover_block_remaining(url)
+    if remaining > 0:
+        if stale:
+            _remember(url, stale[0], stale[1])
+            flight.finish(*stale)
+            with _cover_lock:
+                _cover_flights.pop(url, None)
+            return stale
+        limited = CatalogLimited(remaining)
+        flight.finish(error=limited)
+        with _cover_lock:
+            _cover_flights.pop(url, None)
+        raise limited
     data = mime = None
     if not _cover_slots.acquire(timeout=12):
         error = RuntimeError("封面请求较多，请稍后重试")
@@ -393,8 +438,16 @@ def cover(url, make_opener, retry=False):
                     data, mime = output.getvalue(), "image/jpeg"
                 break
             except (OSError, ValueError) as error:
+                if isinstance(error, HTTPError) and error.code == 429:
+                    seconds = _retry_after_seconds(error)
+                    delay = max(15, seconds) if math.isfinite(seconds) else 60
+                    host = (urlsplit(url).hostname or "").lower()
+                    if host:
+                        with _cover_lock:
+                            _cover_blocked[host] = max(_cover_blocked.get(host, 0.0), time.monotonic() + delay)
+                    raise CatalogLimited(delay) from error
                 if attempt >= 2 or isinstance(error, ValueError) or (
-                        isinstance(error, HTTPError) and 400 <= error.code < 500 and error.code != 429):
+                        isinstance(error, HTTPError) and 400 <= error.code < 500):
                     raise
                 time.sleep(0.4 * (attempt + 1))
     except Exception as exc:
@@ -540,46 +593,144 @@ def next_cursor(payload, host):
     return ""
 
 
-def search(query, kind, base, cursor, host, get_json, family, expand=True):
-    query = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", query)).strip()
-    # Cursors must be used with the exact keywords that started the search, including child cursors from multi-name expansion.
-    alternate = re.sub(r"[_-]+", " ", query).strip()
-    def fallback(page):
-        items, more = search(alternate, kind, base, page, host, get_json, family, expand=expand)
-        return items, "alternate:" + more if more else ""
+class CatalogLimited(Exception):
+    def __init__(self, seconds):
+        self.seconds = max(1, math.ceil(seconds))
+        super().__init__(self.seconds)
 
-    if cursor and cursor.startswith("alternate:") and alternate and alternate != query:
-        return fallback(cursor[len("alternate:"):])
-    if expand and query.lower() in QUERY_NAMES:
-        forms = [query] + [name for name in QUERY_NAMES if name != query.lower()]
-        cursors = [""] * len(forms)
-        if cursor:
+
+class CatalogGate:
+    """Bound memory and serialize misses per API host, including concurrent mobile requests."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.entries = OrderedDict()
+        self.size = 0
+        self.next_start = self.blocked_until = 0.0
+
+    def load(self, key, fetch, retry_after):
+        if not self.lock.acquire(timeout=28):
+            raise TimeoutError("Catalog queue timeout")
+        try:
+            now = time.monotonic()
+            cached = self.entries.get(key)
+            if cached and cached[0] > now:
+                self.entries.move_to_end(key)
+                return json.loads(cached[1])
+            if self.blocked_until > now:
+                raise CatalogLimited(self.blocked_until - now)
+            if self.next_start > now:
+                time.sleep(self.next_start - now)
+            self.next_start = time.monotonic() + 0.8
             try:
-                saved = json.loads(base64.urlsafe_b64decode(cursor.removeprefix("names:").encode()))
-                if (not cursor.startswith("names:") or not isinstance(saved, dict) or saved.get("query") != query
-                        or len(saved["cursors"]) != len(forms)
-                        or any(v is not None and not isinstance(v, str) for v in saved["cursors"])):
-                    raise ValueError()
-                cursors = saved["cursors"]
-            except (ValueError, KeyError, TypeError):
-                raise ValueError("翻页条件已变化，请重新搜索") from None
-        pending = [(i, form) for i, form in enumerate(forms) if cursors[i] is not None]
-        def fetch(entry):
-            i, form = entry
-            return i, search(form, kind, base, cursors[i], host, get_json, family, expand=False)
-        merged, seen = [], set()
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            for i, (items, next_page) in pool.map(fetch, pending):
-                cursors[i] = next_page or None
-                for item in items:
-                    key = (item["source_host"], item["id"])
-                    if key not in seen:
-                        seen.add(key); merged.append(item)
-        next_page = ""
-        if any(v is not None for v in cursors):
-            next_page = "names:" + base64.urlsafe_b64encode(json.dumps(
-                {"query":query, "cursors":cursors}, ensure_ascii=False).encode()).decode()
-        return merged, next_page
+                raw = fetch()
+            except HTTPError as exc:
+                if exc.code != 429:
+                    raise
+                seconds = retry_after(exc)
+                delay = max(15, seconds) if math.isfinite(seconds) else 60
+                self.blocked_until = time.monotonic() + delay
+                raise CatalogLimited(delay) from exc
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise ValueError("Invalid catalog response")
+            if cached:
+                self.size -= len(self.entries.pop(key)[1])
+            if len(raw) <= 8 * 1024 * 1024:
+                ttl = 30 if data.get("items") == [] else 180
+                self.entries[key] = time.monotonic() + ttl, raw
+                self.size += len(raw)
+                while len(self.entries) > 64 or self.size > 16 * 1024 * 1024:
+                    self.size -= len(self.entries.popitem(last=False)[1][1])
+            return data
+        finally:
+            self.lock.release()
+
+
+def _key(text):
+    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", text).casefold()))
+
+
+@lru_cache(maxsize=1)
+def _translations():
+    """Use only unambiguous labels from the bundled vocabulary, never private prompts."""
+    root = Path(__file__).parent / "web"
+    labels = {}
+    for file in ("prompt_library.json", "prompt_library_extra.json"):
+        try:
+            data = json.loads((root / file).read_bytes())
+        except (OSError, ValueError):
+            continue
+        for category in data["categories"]:
+            for item in category["items"]:
+                for raw in (item.get("jp", ""), *(item.get("aliases") or [])):
+                    if not isinstance(raw, str):
+                        continue
+                    label = _key(raw)
+                    if label and not label.isascii():
+                        labels.setdefault(label, set()).add(item["en"])
+    return {k: next(iter(v)) for k, v in labels.items() if len(v) == 1}
+
+
+def title_query(query):
+    if query.startswith(("@", "#", "http://", "https://")):
+        return query
+    if query.lower().endswith((".safetensors", ".ckpt")):
+        return query.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0] or query
+    key = _key(query)
+    for names in QUERY_NAMES:
+        if any(key.replace(" ", "") == _key(n).replace(" ", "") for n in names[1:]):
+            return names[0]
+    if key and not key.isascii() and key in _translations():
+        return _translations()[key]
+    # Fold long vowels in a name, retaining the exact user spelling as another search.
+    words = re.split(r"[ _-]+", query)
+    if 2 <= len(words) <= 4 and all(w.isalpha() for w in words):
+        folded = [re.sub(r"^([Oo])[Oo](?=[a-zA-Z])", r"\1", w.translate(
+            str.maketrans("āīūēōĀĪŪĒŌ", "aiueoAIUEO"))) for w in words]
+        if words != folded:
+            return " ".join(folded)
+    return query
+
+
+def _matches(model, terms):
+    fields = [model.get("name"), *(model.get("tags") or [])]
+    for v in model.get("modelVersions") or []:
+        if isinstance(v, dict):
+            fields.extend([v.get("name"), *(v.get("trainedWords") or [])])
+    words = _key(" ".join(x for x in fields if isinstance(x, str))).split()
+    return bool(terms) and terms.issubset(words)
+
+
+def _cursor_key(query, kind, base, host):
+    return hashlib.sha256(json.dumps([query, kind, base, host]).encode()).hexdigest()[:16]
+
+
+def _save_pages(key, pages):
+    if not pages:
+        return ""
+    payload = json.dumps([key, pages], separators=(",", ":")).encode()
+    return "catalog:" + base64.urlsafe_b64encode(payload).decode()
+
+
+def _pages(cursor, key, forms):
+    if not cursor.startswith("catalog:"):
+        return [(0, cursor)]
+    try:
+        match, pages = json.loads(base64.urlsafe_b64decode(cursor[8:]))
+        if match != key or not isinstance(pages, list) or not 1 <= len(pages) <= len(forms):
+            raise ValueError()
+        if any(type(i) is not int or not 0 <= i < len(forms) or not isinstance(c, str)
+               for i, c in pages) or len({i for i, _ in pages}) != len(pages):
+            raise ValueError()
+        return pages
+    except (TypeError, ValueError):
+        raise ValueError("翻页条件已变化，请重新搜索") from None
+
+
+def search(query, kind, base, cursor, host, get_json, family):
+    query = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", query)).strip()
+    if re.match(r"^(?:www\.)?civitai\.(?:red|com)/models/\d+", query, re.I):
+        query = "https://" + query
     preferred = ""
     params = {"limit": 40}
     if kind == "LORA":
@@ -590,8 +741,6 @@ def search(query, kind, base, cursor, host, get_json, family, expand=True):
         raise ValueError("不支持的模型类型")
     if base:
         params["baseModels"] = base
-    if cursor:
-        params["cursor"] = cursor
     if host == "civitai.red":
         params["nsfw"] = "true"
     if query.startswith(("https://", "http://")):
@@ -614,20 +763,90 @@ def search(query, kind, base, cursor, host, get_json, family, expand=True):
         return [normalize(model, host, family, preferred)], ""
     if query.isdecimal():
         return [normalize(get_json(f"https://{host}/api/v1/models/{int(query)}"), host, family)], ""
-    if query.startswith("#"):
-        params["tagname"] = query[1:].strip()
-    elif query.startswith("@"):
-        params["username"] = query[1:].strip()
-    elif query:
-        params["query"] = query
-    else:
-        params.update(sort="Most Downloaded", period="Week")
-    if query and not any(params.get(key) for key in ("tagname", "username", "query")):
-        raise ValueError("请输入名称、标签或作者")
-    url = f"https://{host}/api/v1/models?" + urlencode(params, doseq=True)
-    data = get_json(url)
-    items = [normalize(model, host, family) for model in data.get("items") or [] if isinstance(model, dict)]
-    if (not items and not cursor and params.get("query") and alternate
-            and alternate != query and not next_cursor(data, host)):
-        return fallback("")
-    return items, next_cursor(data, host)
+    def fetch(field, value, page):
+        args = dict(params)
+        if field:
+            args[field] = value
+        else:
+            args.update(sort="Most Downloaded", period="Week")
+        if page:
+            args["cursor"] = page
+        data = get_json(f"https://{host}/api/v1/models?" + urlencode(args, doseq=True))
+        rows = [m for m in data.get("items") or [] if isinstance(m, dict) and m.get("id")]
+        more = next_cursor(data, host)
+        return rows, more if more != page else ""
+
+    if not query or query.startswith(("#", "@")):
+        field = {"#":"tagname", "@":"username"}.get(query[:1])
+        value = query[1:].strip()
+        if field and not value:
+            raise ValueError("请输入名称、标签或作者")
+        rows, more = fetch(field, value, cursor)
+        return [normalize(m, host, family) for m in rows], more
+
+    title = title_query(query)
+    terms = set(_key(title).split())
+    forms = [("query", title)]
+    # These alternatives are retained even when the primary spelling matches.
+    for group in QUERY_NAMES:
+        if _key(title) == _key(group[0]) and any(n.isascii() for n in group[1:]):
+            forms.extend(("query", n) for n in group[1:])
+    if title != query and not query.lower().endswith((".safetensors", ".ckpt")):
+        forms.append(("query", query))
+    forms = list(dict.fromkeys(forms))
+    retained = len(forms)
+    spaced = re.sub(r"[_-]+", " ", title).strip()
+    parts = spaced.split()
+    if spaced and spaced != title:
+        forms.append(("query", spaced))
+    if 2 <= len(parts) <= 8:
+        forms.append(("query", " ".join(parts[1:] + parts[:1])))
+    if 2 <= len(title) <= 80:
+        forms.append(("tagname", title))
+    forms = list(dict.fromkeys(forms))
+    key = _cursor_key(query, kind, base, host)
+    pages = _pages(cursor, key, forms)
+    index, page = pages.pop(0)
+    rows, more = fetch(*forms[index], page)
+    if more:
+        pages.append((index, more))
+
+    if not cursor and len(forms) > 1:
+        strong = any(_matches(m, terms) for m in rows)
+        # ID-only records have insufficient evidence to infer a bad keyword match.
+        incomplete = not rows or (not strong and any(m.get("name") for m in rows))
+        queued = {i for i, _ in pages}
+        if retained > 1:
+            for i in range(1, retained):
+                if i not in queued:
+                    pages.append((i, ""))
+                    queued.add(i)
+        if incomplete:
+            # A zero-result title uses the tag index. Partial titles rotate the leading term.
+            if not rows and spaced == title and forms[-1][0] == "tagname":
+                other = len(forms) - 1
+            elif retained < len(forms):
+                other = retained
+            else:
+                other = 1
+            if other not in queued:
+                pages.insert(0, (other, ""))
+                queued.add(other)
+        if incomplete and any(not c for _, c in pages):
+            other = next(i for i, c in pages if not c)
+            try:
+                extra, more = fetch(*forms[other], "")
+            except (CatalogLimited, OSError):
+                if not rows:
+                    raise
+                # Keep successful results and leave the failed page available for retry.
+            else:
+                pages.remove((other, ""))
+                if more:
+                    pages.append((other, more))
+                rows.extend(extra)
+    unique = {}
+    for row in rows:
+        unique.setdefault(str(row["id"]), row)
+    ordered = sorted(unique.values(), key=lambda row: not _matches(row, terms))
+    return [normalize(m, host, family) for m in ordered], _save_pages(key, pages)

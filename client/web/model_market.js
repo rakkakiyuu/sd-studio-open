@@ -208,6 +208,7 @@
       ? `${state.items.length} ${ui("个结果")}${state.cursor ? ` · ${ui("还有更多")}` : ""}`
       : (reset && state.active ? ui("没有结果") : "");
     if (state.retry && state.cursor) catalogRetry(grid, () => search(false));
+    else if (state.autoPaused && state.cursor) catalogRetry(grid, () => search(false), "加载更多");
     scheduleAutoFill();
   }
 
@@ -221,7 +222,7 @@
     cancelAnimationFrame(autoFillFrame);
     autoFillFrame = requestAnimationFrame(() => {
       const grid = $("modelMarketGrid");
-      if (!state.active || state.retry || !state.cursor || state.loading || !grid || grid.offsetParent === null) return;
+      if (!state.active || state.retry || state.autoPaused || !state.cursor || state.loading || !grid || grid.offsetParent === null) return;
       // Keep filling when the first screen is not full and when scrolling near the bottom.
       if (grid.scrollHeight <= grid.clientHeight + 180 || atLoadThreshold()) search(false);
     });
@@ -233,16 +234,20 @@
       return;
     }
     if (!reset && (!state.filters || !state.cursor || state.loading)) return;
-    if (reset) state.filters = {query: $("modelMarketQuery").value.trim(), type: "Checkpoint",
-      hide_paid: !!$("modelMarketHidePaid")?.checked, source: $("modelMarketSource").value || "civitai.com", base: $("modelMarketBase").value || ""};
+    const filters = reset ? {query: $("modelMarketQuery").value.trim(), type: "Checkpoint",
+      hide_paid: !!$("modelMarketHidePaid")?.checked, source: $("modelMarketSource").value || "civitai.com", base: $("modelMarketBase").value || ""} : state.filters;
+    if (reset && state.loading && !state.cursor && JSON.stringify(filters) === JSON.stringify(state.filters)) return;
+    state.filters = filters;
     state.request?.abort();
     const controller = new AbortController();
     state.request = controller;
     const token = ++state.token;
     state.loading = true;
     state.retry = false;
-    if (reset) state.seen = new Set();
-    else $("modelMarketHint").textContent = ui("加载中…");
+    if (reset) {
+      state.seen = new Set();
+      state.autoPaused = false;
+    } else $("modelMarketHint").textContent = ui("加载中…");
     if (reset) {
       state.items = [];
       state.cursor = "";
@@ -259,14 +264,16 @@
       if (token !== state.token) return;
       const incoming = result.items.filter((item) => item.type === "Checkpoint")
         .map((item) => applyVersion(item, item.version_id));
+      const previousCount = state.items.length;
       state.items = mergeCatalogItems(state.items, incoming);
       state.cursor = nextCatalogCursor(state.seen, state.cursor, result.next_cursor);
+      state.autoPaused = !reset && state.items.length === previousCount && Boolean(state.cursor);
       renderResults(reset);
     } catch (error) {
       if (error.name === "AbortError") return;
       if (token === state.token) {
         if (reset) renderResults(true);
-        $("modelMarketHint").textContent = ui("搜索未完成");
+        $("modelMarketHint").textContent = error.retryAfter ? error.message : ui("搜索未完成");
         if (!reset) {
           state.retry = true;
           catalogRetry($("modelMarketGrid"), () => search(false));
@@ -323,7 +330,7 @@
     if (!$("modelsPage")) return;
     $("btnModelMarketSearch").addEventListener("click", () => search(true));
     $("modelMarketQuery").addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.isComposing && !event.repeat) {
         event.preventDefault();
         search(true);
       }

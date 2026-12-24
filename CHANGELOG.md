@@ -5,6 +5,13 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.6 (2026-12-24)
+
+- Harden Civitai online search against rate limiting with per-host catalog throttling, short credential-scoped caching, on-demand safetensors header probing, and cover 429 cooldown that stops cross-card retry storms.
+- Stop automatic consecutive pagination when filtered or duplicate pages add zero new items, showing a manual Load more button instead.
+- Improve generic online search recall across word order, long-vowel romanization variants, direct model links, filenames, tag fallback, and unambiguous built-in vocabulary aliases while keeping full matches first and preserving partial results on secondary failures.
+- Desktop build 1.8.180, Android version code 274.
+
 ## 1.0.5 (2026-12-23)
 
 - Restore the 1.0.3 Japanese vocabulary, category navigation and search on Windows and Android.

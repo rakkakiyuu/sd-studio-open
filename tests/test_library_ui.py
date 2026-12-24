@@ -226,6 +226,61 @@ CHECKS = r"""
   S.nextGenerationAt=0;
   await generate();
   check(posts===2,"later generation blocked");
+  for (const id of ["loraGrid","loraGridCount","btnDownloadPicked"]) if (!$(id)) {
+    const el=document.createElement("div"); el.id=id; document.body.append(el);
+  }
+  pollDownloads=()=>{};
+  let probes=0;
+  api=async path=>{
+    check(path.startsWith("/api/online/file-info?") && path.includes("inspect=1"),"unexpected probe");
+    probes++;
+    return {ok:true,train_target:"unet",header_inspected:true};
+  };
+  const cards=Array.from({length:10},(_,i)=>({id:i+1,version_id:i+101,type:"LORA",name:"Model "+i}));
+  renderOnlineResults(cards,"Model","","civitai.red");
+  const details=$("loraGrid").querySelector("details");
+  check(probes===0 && details,"unexpected automatic header download");
+  details.open=true;
+  details.dispatchEvent(new Event("toggle"));
+  await Promise.all([...onlineTargetPending.values()]);
+  check(probes===1 && $("loraGrid").querySelector(".oc-target").textContent.includes("UNet"),"on-demand probe");
+  details.dispatchEvent(new Event("toggle"));
+  check(probes===1,"repeated probe");
+  api=async()=>({ok:false,retry_after:68});
+  try { await fetchOnlineCatalog({query:"model"}); check(false,"rate limit not reported"); }
+  catch(error) { check(error.message.includes("68"),"rate limit wait lost"); }
+  // Empty or duplicate page stops automatic consecutive paging and exposes manual load-more.
+  S.loraMode=true; S.onlineFilters={query:"demo",type:"LORA",source:"civitai.red"};
+  S.onlineSeen=new Set(); S.onlineAutoPaused=false; S.onlineRetry=false;
+  renderOnlineResults([{id:1,version_id:101,type:"LORA",name:"Demo 1"}],"demo","c1","civitai.red");
+  let pageCalls=0;
+  api=async()=>{ pageCalls++; return {ok:true,items:[{id:1,version_id:101,type:"LORA",name:"Demo 1"}],next_cursor:"c2"}; };
+  await loadMoreOnline();
+  check(pageCalls===1 && S.onlineAutoPaused && $("loraGrid").querySelector("[data-catalog-retry]"),"duplicate page did not pause auto-paging");
+  scheduleOnlineAutoFill();
+  await new Promise(r=>setTimeout(r,0));
+  check(pageCalls===1,"auto-paging kept firing after duplicate page");
+  // Cover 429 stops preview fallback and cross-card retries.
+  const coverBox=document.createElement("div");
+  coverBox.innerHTML=`<div class="c1"><img data-online-cover="/api/online/cover?url=a" data-online-previews='["/api/online/cover?url=a","/api/online/cover?url=b"]' hidden><button class="cover-retry" hidden></button></div>`;
+  document.body.append(coverBox);
+  const origFetch=window.fetch, origIO=window.IntersectionObserver;
+  let coverFetches=0, fetchDone;
+  const firstFetch=new Promise(r=>{ fetchDone=r; });
+  window.IntersectionObserver=undefined;
+  window.fetch=async()=>{ coverFetches++; fetchDone(); return new Response("{}",{status:429,headers:{"Retry-After":"30"}}); };
+  window.SDOnlineCovers.mount(coverBox);
+  await firstFetch;
+  await new Promise(r=>setTimeout(r,20));
+  const secondCard=document.createElement("div");
+  secondCard.innerHTML=`<img data-online-cover="/api/online/cover?url=c" data-online-previews='["/api/online/cover?url=c"]' hidden><button class="cover-retry" hidden></button>`;
+  coverBox.append(secondCard);
+  window.SDOnlineCovers.mount(coverBox,{append:true,elements:[secondCard]});
+  await new Promise(r=>setTimeout(r,20));
+  window.fetch=origFetch; window.IntersectionObserver=origIO;
+  check(coverFetches===1 && [...coverBox.querySelectorAll(".cover-retry")].every(b=>!b.hidden),"cover 429 did not stop retries");
+  window.SDOnlineCovers.clear(coverBox);
+  coverBox.remove();
   parent.postMessage({width:innerWidth,lang,ms,counts,signature,signatureCount,ok:!errors.length,errors:[...new Set(errors)],value},'*');
 })().catch(e=>parent.postMessage({error:String(e),trace:e.stack.slice(0,240)},'*'));
 """

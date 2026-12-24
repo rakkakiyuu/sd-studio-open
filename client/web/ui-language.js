@@ -1038,6 +1038,8 @@ LoRA 触发词 → 自定义词条 → 词库词；手写的词不动|LoRA → �
 复制触发词|トリガーワードをコピー|Copy trigger words
 打开网页|ウェブページを開く|Open web page
 训练组件 · 待检查|学習対象 · 未確認|Training target · unchecked
+展开详情查看训练组件|詳細で学習対象を確認|Open details for training target
+请求过于频繁，请在 {seconds} 秒后重试|アクセス制限中です。{seconds} 秒後に再試行してください|Rate limited. Retry in {seconds} seconds.
 训练组件 · 检查中|学習対象 · 確認中|Training target · checking
 训练组件 · UNet|学習対象 · UNet|Training target · UNet
 训练组件 · DiT|学習対象 · DiT|Training target · DiT
