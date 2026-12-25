@@ -226,7 +226,7 @@ CHECKS = r"""
   S.nextGenerationAt=0;
   await generate();
   check(posts===2,"later generation blocked");
-  for (const id of ["loraGrid","loraGridCount","btnDownloadPicked"]) if (!$(id)) {
+  for (const id of ["loraGrid","loraGridCount"]) if (!$(id)) {
     const el=document.createElement("div"); el.id=id; document.body.append(el);
   }
   pollDownloads=()=>{};
@@ -238,6 +238,10 @@ CHECKS = r"""
   };
   const cards=Array.from({length:10},(_,i)=>({id:i+1,version_id:i+101,type:"LORA",name:"Model "+i}));
   renderOnlineResults(cards,"Model","","civitai.red");
+  const firstOnline=$("loraGrid").querySelector(".online-card");
+  check(firstOnline && !firstOnline.querySelector(".pick"),"online multi-select checkbox remained");
+  firstOnline.click();
+  check(!firstOnline.classList.contains("picked"),"online card click should not multi-select");
   const details=$("loraGrid").querySelector("details");
   check(probes===0 && details,"unexpected automatic header download");
   details.open=true;

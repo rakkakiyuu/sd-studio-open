@@ -49,21 +49,24 @@ const modelNegativeDrafts = new Map();
 let negativeModel = "";
 let appliedModelNegative = "";
 
-const TEXT_ARTIFACTS = "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles";
+const TEXT_ARTIFACTS = "watermark, signature, text";
+const LEGACY_TEXT_ARTIFACTS = "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles";
 const NEGATIVE_DEFAULTS = {
-  sdxl: TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts",
-  pony: TEXT_ARTIFACTS + ", worst quality, low quality, blurry",
-  anima: "comic, manga, " + TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, blurry",
-  moss: TEXT_ARTIFACTS + ", worst quality, bad anatomy, jpeg artifacts",
-  sd15: TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts",
-  generic: TEXT_ARTIFACTS + ", worst quality, low quality, blurry",
+  sdxl: "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text",
+  pony: "worst quality, low quality, blurry, watermark, text",
+  anima: "worst quality, low quality, lowres, bad anatomy, blurry, watermark, text",
+  moss: "worst quality, bad anatomy, watermark, jpeg artifacts, text",
+  sd15: "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts, watermark, signature, text",
+  generic: "worst quality, low quality, blurry, watermark, text",
 };
 const STOCK_NEGATIVE_UPGRADES = new Map([
-  ["worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text", NEGATIVE_DEFAULTS.sdxl],
-  ["worst quality, low quality, blurry, watermark, text", NEGATIVE_DEFAULTS.pony],
+  [LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts", NEGATIVE_DEFAULTS.sdxl],
+  [LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, blurry", NEGATIVE_DEFAULTS.pony],
+  ["comic, manga, " + LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, blurry", NEGATIVE_DEFAULTS.anima],
+  [LEGACY_TEXT_ARTIFACTS + ", worst quality, bad anatomy, jpeg artifacts", NEGATIVE_DEFAULTS.moss],
+  [LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts", NEGATIVE_DEFAULTS.sd15],
   ["worst quality, low quality, lowres, bad anatomy, blurry, watermark", NEGATIVE_DEFAULTS.anima],
   ["worst quality, bad anatomy, watermark, jpeg artifacts", NEGATIVE_DEFAULTS.moss],
-  ["worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts, watermark, signature, text", NEGATIVE_DEFAULTS.sd15],
   ["worst quality, low quality, blurry, watermark", NEGATIVE_DEFAULTS.generic],
 ]);
 function upgradeStockNegative(value) {

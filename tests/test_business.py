@@ -280,6 +280,19 @@ console.log(JSON.stringify([NEGATIVE_DEFAULTS, Object.fromEntries(STOCK_NEGATIVE
         for key, model in [("sdxl", "sdxl"), ("pony", "pony"), ("anima", "anima"),
                            ("moss", "moss_image"), ("sd15", "sd15"), ("generic", "generic")]:
             self.assertEqual(presets[key], negative_prompts.default_negative_for_model(model, family=model))
+            self.assertNotIn("speech bubble", presets[key])
+            self.assertNotIn("(text:", presets[key])
+        # Old bloated text-suppression presets migrate cleanly to concise defaults, while custom negatives stay untouched.
+        old_bloated = next(iter(negative_prompts.STOCK_NEGATIVE_UPGRADES))
+        self.assertEqual(
+            negative_prompts.upgrade_negative(old_bloated, "NoobAI-XL-v1.1.safetensors"),
+            negative_prompts.NEGATIVE_SDXL_ANIME,
+        )
+        custom_neg, custom_cfg = negative_prompts.generation_conditioning(
+            "1girl, solo", "lowres, blurry", "NoobAI-XL-v1.1.safetensors", 5.0
+        )
+        self.assertEqual(custom_neg, "lowres, blurry")
+        self.assertEqual(custom_cfg, 5.0)
 
 
 if __name__ == "__main__":

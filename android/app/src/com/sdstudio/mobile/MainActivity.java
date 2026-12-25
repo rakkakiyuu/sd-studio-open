@@ -59,10 +59,10 @@ import javax.net.ssl.SSLSocketFactory;
 public class MainActivity extends Activity {
 
     /* Shell integer version number compared with version in desktop /app/latest.json. */
-    static final int SHELL_VERSION = 274;
-    static final String CLIENT_BUILD = "1.8.180";
+    static final int SHELL_VERSION = 275;
+    static final String CLIENT_BUILD = "1.8.181";
     /* User-visible version name also synced into the APK manifest by the build script. */
-    static final String SHELL_VERSION_NAME = "1.0.6";
+    static final String SHELL_VERSION_NAME = "1.0.7";
     static final int WORKSPACE_BACKGROUND = 0xff151515;
     private volatile String uiLocale;
     private volatile String uiLanguagePreference = "system";

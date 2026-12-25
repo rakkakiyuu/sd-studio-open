@@ -30,10 +30,11 @@
 # 1.8.178: Refine navigation, tag labels and packaging.
 # 1.8.179: Restore the previous vocabulary and navigation on both clients.
 # 1.8.180: Harden online search rate-limit handling, cover cooldown, auto-paging bounds and generic recall.
-CLIENT_VERSION = "1.8.180"
+# 1.8.181: Remove online search multi-select, keep LoRA filter scrolling in flow, fix touch scrolling/swiping over options, and simplify default negative prompts.
+CLIENT_VERSION = "1.8.181"
 
 # Public-facing version shown only for display and excluded from upgrade comparison, which uses CLIENT_VERSION alone.
-PUBLIC_VERSION = "1.0.6"
+PUBLIC_VERSION = "1.0.7"
 
 # Release channel: stable means official release.
 RELEASE_CHANNEL = "stable"

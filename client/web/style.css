@@ -369,6 +369,7 @@ body.gallery-select .card .badge { left: 34px; }
 .lora-body {
   position: relative; display: flex; flex-direction: column;
   width: var(--catalog-width, min(1000px, 95vw)); height: var(--catalog-height, min(780px, 90vh));
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 14px; padding: 14px;
 }
@@ -385,19 +386,17 @@ body.gallery-select .card .badge { left: 34px; }
 .online-search-row { display: flex; gap: 7px; }
 .online-search-row input { flex: 1; min-width: 0; width: 0; height: 36px; min-height: 36px; padding: 6px 10px; }
 .online-search-row button { flex: none; height: 36px; padding: 0 16px; }
-.online-tools { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.online-filters { margin: 0; padding: 0; border: 0; }
+.online-tools { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; min-height: 36px; position: relative; margin: 7px 0; }
+.online-filters { flex: 1 1 100%; margin: 0; padding: 0; border: 0; }
 .online-tools .online-filters summary { margin: 0; padding: 5px 8px; min-height: 32px; line-height: 20px; }
-.online-tools { position: relative; margin: 7px 0; }
 .online-tools .hint { min-width: 0; overflow-wrap: anywhere; }
 .online-tools #onlineHint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; margin: 0; }
-.online-tools #btnDownloadPicked:disabled { display: none; }
 .online-filters summary, .lora-filter-details summary, .lc-details summary, .oc-details summary {
   cursor: pointer; color: var(--muted); font-size: 12px; padding: 5px 0;
 }
-.online-filter-fields { position: absolute; left: 0; right: 0; top: 100%; z-index: 5;
+.online-filter-fields { position: static; margin-top: 6px;
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px #24123815; }
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .online-filter-fields label { display: flex; flex-direction: column; min-width: 0; font-size: 12px; gap: 4px; }
 .online-filter-fields select { width: 100%; min-width: 0; }
 .online-filter-fields label.check { grid-column: 1/-1; flex-direction: row; align-items: center; }
@@ -450,20 +449,13 @@ body.gallery-select .card .badge { left: 34px; }
 .online-card .oc-actions button,
 .online-card .oc-actions a { white-space: nowrap; flex: none; padding: 3px 8px; font-size: 11px; }
 .online-card .oc-dl { font-size: 10px; color: var(--muted); margin-top: 4px; word-break: break-all; }
-/* Online result cards are also selectable with the same interaction as the local row. */
-.online-card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,92,255,.35) inset; }
-.online-card .thumb .pick {
-  position: absolute; right: 6px; top: 6px; width: 22px; height: 22px;
-  border-radius: 2px; display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.55); border: 1px solid var(--line); color: transparent;
-}
 .online-card a { color: var(--accent-2); text-decoration: none; font-size: 11px; }
 .online-card .thumb .cover-retry {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   z-index: 2; background: var(--panel); white-space: nowrap;
 }
 .lora-grid { 
-  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  flex: none; overflow: visible;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   /* Use max-content so row height strictly follows card content because auto lets container height squeeze rows and fixed 152px thumbnails cover the text below. */
   grid-auto-rows: max-content;
@@ -553,12 +545,12 @@ html:not(.mobile) #loraGrid .lora-card:not(.online-card) select { min-height: 0;
   border-radius: 2px; display: flex; align-items: center; justify-content: center;
   background: rgba(0,0,0,.55); border: 1px solid var(--line); color: transparent;
 }
-.card.picked .pick, .online-card.picked .thumb .pick, .lora-card.sel .pick {
+.card.picked .pick, .lora-card.sel .pick {
   background: #f6f4fa;
   border-color: #f6f4fa;
   color: #211c28;
 }
-:is(.card.picked, .online-card.picked, .lora-card.sel) .pick::after {
+:is(.card.picked, .lora-card.sel) .pick::after {
   content: "";
   width: 11px;
   height: 6px;

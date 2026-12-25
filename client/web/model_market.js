@@ -212,19 +212,25 @@
     scheduleAutoFill();
   }
 
+  function scrollHost() {
+    const page = $("modelsPage"), grid = $("modelMarketGrid");
+    if (page && page.scrollHeight > page.clientHeight + 2) return page;
+    return grid || page;
+  }
+
   function atLoadThreshold() {
-    const grid = $("modelMarketGrid");
-    if (!grid) return false;
-    return grid.scrollHeight - grid.scrollTop - grid.clientHeight <= 180;
+    const host = scrollHost();
+    if (!host) return false;
+    return host.scrollHeight - host.scrollTop - host.clientHeight <= 180;
   }
 
   function scheduleAutoFill() {
     cancelAnimationFrame(autoFillFrame);
     autoFillFrame = requestAnimationFrame(() => {
-      const grid = $("modelMarketGrid");
-      if (!state.active || state.retry || state.autoPaused || !state.cursor || state.loading || !grid || grid.offsetParent === null) return;
+      const grid = $("modelMarketGrid"), host = scrollHost();
+      if (!state.active || state.retry || state.autoPaused || !state.cursor || state.loading || !grid || !host || grid.offsetParent === null) return;
       // Keep filling when the first screen is not full and when scrolling near the bottom.
-      if (grid.scrollHeight <= grid.clientHeight + 180 || atLoadThreshold()) search(false);
+      if (host.scrollHeight <= host.clientHeight + 180 || atLoadThreshold()) search(false);
     });
   }
 
@@ -255,6 +261,7 @@
       window.SDOnlineCovers?.clear(grid);
       grid.replaceChildren();
       grid.scrollTop = 0;
+      if ($("modelsPage")) $("modelsPage").scrollTop = 0;
       $("btnModelMarketSearch").disabled = true;
       $("modelMarketSourceLabel").textContent = state.filters.source;
       $("modelMarketHint").textContent = ui(state.filters.query ? "搜索中…" : "正在加载推荐…");
@@ -335,9 +342,11 @@
         search(true);
       }
     });
-    $("modelMarketGrid").addEventListener("scroll", () => {
+    const onScroll = () => {
       if (atLoadThreshold()) scheduleAutoFill();
-    }, {passive: true});
+    };
+    $("modelMarketGrid").addEventListener("scroll", onScroll, {passive: true});
+    $("modelsPage").addEventListener("scroll", onScroll, {passive: true});
     $("modelMarketBase").addEventListener("change", () => {
       search(true);
     });
@@ -388,6 +397,7 @@
       state.cursor = "";
       $("modelMarketGrid").replaceChildren();
       $("modelMarketGrid").scrollTop = 0;
+      if ($("modelsPage")) $("modelsPage").scrollTop = 0;
       $("btnModelMarketSearch").disabled = false;
       window.SDOnlineCovers?.clear($("modelMarketGrid"));
     },

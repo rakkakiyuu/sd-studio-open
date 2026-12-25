@@ -7,17 +7,17 @@
 #endif
 
 #ifndef InternalBuild
-  #define InternalBuild "1.8.180"
+  #define InternalBuild "1.8.181"
 #endif
 
 [Setup]
 AppId={{5683ED87-247A-41C4-A810-4E40FC576DB9}
 AppName=SD Studio
-AppVersion=1.0.6
-AppVerName=SD Studio 1.0.6
+AppVersion=1.0.7
+AppVerName=SD Studio 1.0.7
 AppPublisher=SD Studio
-VersionInfoVersion=1.0.6.42
-VersionInfoDescription=SD Studio 1.0.6 - internal build {#InternalBuild}
+VersionInfoVersion=1.0.7.43
+VersionInfoDescription=SD Studio 1.0.7 - internal build {#InternalBuild}
 DefaultDirName={code:DefaultDirectory}
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
@@ -28,7 +28,7 @@ CreateUninstallRegKey=no
 UninstallFilesDir={app}\installer
 UninstallDisplayIcon={app}\client\assets\tray.ico
 OutputDir={#OutputDir}
-OutputBaseFilename=SD-Studio-1.0.6-Core
+OutputBaseFilename=SD-Studio-1.0.7-Core
 SetupIconFile={#StageDir}\client\assets\tray.ico
 WizardStyle=modern
 WizardSizePercent=110

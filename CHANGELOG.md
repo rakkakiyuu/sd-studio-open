@@ -5,6 +5,14 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.7 (2026-12-26)
+
+- Remove online search multi-select so online cards use single-click Download directly.
+- Move LoRA and online filter panels into normal document flow so expanded filters scroll smoothly with the page instead of pinning over cards.
+- Fix touch scrolling and horizontal page swiping when gestures start on interactive options, filter chips, or buttons across mobile workspaces and drawers.
+- Simplify default negative prompts across model families by removing overly complex text-suppression weights while migrating older bloated stock presets automatically and preserving custom user negatives.
+- Desktop build 1.8.181, Android version code 275.
+
 ## 1.0.6 (2026-12-24)
 
 - Harden Civitai online search against rate limiting with per-host catalog throttling, short credential-scoped caching, on-demand safetensors header probing, and cover 429 cooldown that stops cross-card retry storms.

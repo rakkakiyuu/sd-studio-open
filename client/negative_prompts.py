@@ -3,22 +3,25 @@
 import re
 
 # Only exact factory presets migrate. Empty and customized negatives remain editable.
-TEXT_ARTIFACTS = (
+TEXT_ARTIFACTS = "watermark, signature, text"
+_LEGACY_TEXT_ARTIFACTS = (
     "(text:1.3), (speech bubble:1.35), dialogue, sound effects, thought bubble, comic panel, "
     "english text, japanese text, (watermark:1.25), signature, artist name, username, logo, subtitles"
 )
-NEGATIVE_SDXL_ANIME = TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts"
-NEGATIVE_PONY = TEXT_ARTIFACTS + ", worst quality, low quality, blurry"
-NEGATIVE_ANIMA = "comic, manga, " + TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, blurry"
-NEGATIVE_MOSS = TEXT_ARTIFACTS + ", worst quality, bad anatomy, jpeg artifacts"
-NEGATIVE_SD15 = TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts"
-NEGATIVE_GENERIC = TEXT_ARTIFACTS + ", worst quality, low quality, blurry"
+NEGATIVE_SDXL_ANIME = "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text"
+NEGATIVE_PONY = "worst quality, low quality, blurry, watermark, text"
+NEGATIVE_ANIMA = "worst quality, low quality, lowres, bad anatomy, blurry, watermark, text"
+NEGATIVE_MOSS = "worst quality, bad anatomy, watermark, jpeg artifacts, text"
+NEGATIVE_SD15 = "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts, watermark, signature, text"
+NEGATIVE_GENERIC = "worst quality, low quality, blurry, watermark, text"
 STOCK_NEGATIVE_UPGRADES = {
-    "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text": NEGATIVE_SDXL_ANIME,
-    "worst quality, low quality, blurry, watermark, text": NEGATIVE_PONY,
+    _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts": NEGATIVE_SDXL_ANIME,
+    _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, blurry": NEGATIVE_PONY,
+    "comic, manga, " + _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, blurry": NEGATIVE_ANIMA,
+    _LEGACY_TEXT_ARTIFACTS + ", worst quality, bad anatomy, jpeg artifacts": NEGATIVE_MOSS,
+    _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts": NEGATIVE_SD15,
     "worst quality, low quality, lowres, bad anatomy, blurry, watermark": NEGATIVE_ANIMA,
     "worst quality, bad anatomy, watermark, jpeg artifacts": NEGATIVE_MOSS,
-    "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts, watermark, signature, text": NEGATIVE_SD15,
     "worst quality, low quality, blurry, watermark": NEGATIVE_GENERIC,
 }
 NOOBAI_NEGATIVE = NEGATIVE_SDXL_ANIME
@@ -72,12 +75,10 @@ def upgrade_negative(value, model=""):
     return STOCK_NEGATIVE_UPGRADES.get(key, value)
 
 
-_NOOBAI_SIGNS = "(sign:1.3), storefront, banner, typography, letters, numbers"
 _TEXT_INTENT = re.compile(
     r"\b(?:text|lettering|speech bubbles?|subtitles?|watermarks?|logos?|signatures?|typography)\b"
     r"|文字|对白框|对话框|字幕|水印|签名", re.I,
 )
-_EXTRA_NEGATIVES = ("text", "speech bubble", "watermark", "signature", "logo")
 
 
 def requests_text(prompt):
@@ -93,18 +94,9 @@ def generation_conditioning(prompt, negative, model, cfg, *, family=""):
     """Return effective negative and CFG, without editing the saved preset."""
     negative = str(negative or "").strip()
     negative = upgrade_negative(negative, model)
-    if not requests_text(prompt):
-        if not negative:
-            negative = MODEL_DEFAULTS.get(model) or default_negative_for_model(
-                model, family=family)
-        elif TEXT_ARTIFACTS not in negative:
-            terms = re.sub(r"[\[\]()]", "", negative.lower().replace("_", " "))
-            present = {term.split(":", 1)[0].strip() for term in terms.split(",")}
-            missing = [term for term in _EXTRA_NEGATIVES if term not in present]
-            negative = ", ".join([negative, *missing])
-        # NoobAI can turn storefronts into pseudo-lettering even with text suppressed.
-        if "noobai" in str(model).casefold() and _NOOBAI_SIGNS not in negative.casefold():
-            negative += ", " + _NOOBAI_SIGNS
+    if not negative and not requests_text(prompt):
+        negative = MODEL_DEFAULTS.get(model) or default_negative_for_model(
+            model, family=family)
     # At 1 the unconditional branch is skipped. Below 1 it has positive weight.
     cfg = float(cfg)
     if negative and 0 <= cfg <= 1.000001:

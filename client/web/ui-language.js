@@ -79,7 +79,7 @@ kohya 训练正在占显卡，现在出图会明显变慢|kohya 学習が GPU �
 · 未导入|· 未取り込み|· Not imported
 切换作者分块会先清掉上一块，只写基础固定输入 + 当前分块|作者ブロックを切り替えると前のブロックを消し、ベース固定入力と選択ブロックのみを適用します|Switching author blocks clears the previous block and applies only base + current block
 切换分块会先清掉上一块，只写基础固定输入 + 当前分块|ブロックを切り替えると前のブロックを消し、ベース固定入力と選択ブロックのみを適用します|Switching blocks clears the previous block and applies only base + current block
-点卡片 = 勾选；点「下载选中」批量下载，或点单张卡上的「下载」。|カードをタップして選択し、「選択をダウンロード」または各カードの「ダウンロード」を押します。|Select cards to batch download, or click Download on an individual card.
+点单张卡上的「下载」加入任务列表。|各カードの「ダウンロード」を押してタスク一覧に追加します。|Click Download on any card to queue it.
 选择 LoRA 后自动装载，可在详情调整权重和衣装。|LoRA を選ぶと自動で適用されます。詳細画面で重みや衣装を調整できます。|Selected LoRAs are applied automatically. Adjust weights and outfits in Details.
 点卡片勾选，选好后点「确认使用」。可在详情调整权重和衣装。|カードを選択して「使用」を押してください。詳細画面で重みや衣装を調整できます。|Select cards and click Use. Adjust weights and outfits in Details.
 · 当前为缩略图，原图未保存或尚未缓存|· 現在はサムネイル表示です（原画像は未保存または未キャッシュ）|· Showing thumbnail; original image is not saved or cached yet
@@ -873,7 +873,6 @@ Anima 的 DiT 和文本编码器都训了|Anima の DiT とテキストエンコ
 类型|種類|Type
 不限底模|ベースモデル指定なし|Any base model
 仅显示当前底模系列|現在のモデル系列のみ|Current model family only
-下载选中|選択項目をダウンロード|Download selected
 LoRA 信息|LoRA 情報|LoRA info
 主生成模型与 TE 分别调节；只训练主生成模型的 LoRA 使用单个总权重。点击封面可放大原图。|主生成モデルと TE は個別調整。主生成モデルのみの場合は単一の重み。|Adjust the main model and TE separately. Main-model-only LoRAs use one weight.
 选择此 LoRA|この LoRA を選択|Select this LoRA
@@ -1666,8 +1665,6 @@ SD Studio · 手机配对|SD Studio · スマホペアリング|SD Studio · Pai
         : `⚠ ${clashGen[1]} LoRA(s) mismatch the current base model generation`;
       const expandAll = !value && key.match(/^展开全部（(\d+) 个）$/);
       if (expandAll) value = current === "ja" ? `すべて表示（${expandAll[1]} 件）` : `Show all (${expandAll[1]})`;
-      const dlSelected = !value && key.match(/^下载选中 (\d+) 个$/);
-      if (dlSelected) value = current === "ja" ? `選択した ${dlSelected[1]} 件をダウンロード` : `Download ${dlSelected[1]} selected`;
       const groupProg = !value && key.match(/^(\d+)\/(\d+) 张$/);
       if (groupProg) value = current === "ja" ? `${groupProg[1]}/${groupProg[2]} 枚` : `${groupProg[1]}/${groupProg[2]} images`;
       const resUpscale = !value && key.match(/^(\d+) 张 · 点开可一键高清$/);

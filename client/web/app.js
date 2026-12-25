@@ -62,7 +62,6 @@ const S = {
   onlineLoadingMore: false,
   onlineAutoFillFrame: 0,
   onlineAutoPaused: false,
-  onlinePicked: new Set(), // Version IDs checked in online results.
   downloads: [],           // Online download tasks.
   coverTarget: null,       // Index of the LoRA currently being assigned a cover.
   delTarget: null,         // LoRA group name being deleted.
@@ -2293,7 +2292,6 @@ function resetOnlineSearch() {
   S.onlineQuery = "";
   S.onlineCursor = "";
   S.onlineLoadingMore = false;
-  S.onlinePicked.clear();
   cancelAnimationFrame(S.onlineAutoFillFrame);
   $("onlineQuery").value = "";
   $("btnOnlineGo").disabled = false;
@@ -2366,7 +2364,6 @@ function setLoraMode(online) {
   const changed = S.loraMode !== !!online;
   S.loraMode = !!online;
   $("btnLoraApply").hidden = online;
-  $("btnDownloadPicked").hidden = !online;
   $("btnOnlineToggle").textContent = online ? "返回本地" : "在线搜索";
   $("loraModal").classList.toggle("online-mode", online);
   $("loraSearch").hidden = online;
@@ -2376,7 +2373,7 @@ function setLoraMode(online) {
   if (changed) resetLoraScroll();
   $("loraGridCount").textContent = "";
   $("loraFootHint").textContent = online
-    ? "点卡片 = 勾选；点「下载选中」批量下载，或点单张卡上的「下载」。"
+    ? "点单张卡上的「下载」加入任务列表。"
     : document.documentElement.classList.contains("mobile")
       ? "选择 LoRA 后自动装载，可在详情调整权重和衣装。"
       : "点卡片勾选，选好后点「确认使用」。可在详情调整权重和衣装。";
@@ -2605,7 +2602,8 @@ function searchEmptyHtml() {
 function renderLoraGrid(resetScroll = false) {
   // Resource scans and completed downloads also trigger a redraw, while the online grid is owned only by online search.
   if (S.loraMode) return;
-  const scroll = resetScroll ? 0 : $("loraGrid").scrollTop;
+  const host = loraScrollHost();
+  const scroll = resetScroll ? 0 : (host?.scrollTop || 0);
   // Category button counts and highlights follow the list after deletions and trigger redraws so they never show stale numbers.
   renderLoraFilters();
   const q = $("loraSearch").value.trim().toLowerCase();
@@ -2626,7 +2624,7 @@ function renderLoraGrid(resetScroll = false) {
 
   bindLocalLoraCards($("loraGrid"));
   if (resetScroll) resetLoraScroll();
-  else $("loraGrid").scrollTop = scroll;
+  else if (host) host.scrollTop = scroll;
   if (!$("loraInfoModal").hidden && $("loraInfoModal").dataset.key) {
     openLoraInfo(S.loras.findIndex((lora) => (lora.base || lora.name) === $("loraInfoModal").dataset.key));
   }
@@ -3219,14 +3217,12 @@ function toggleOnlineBar() {
   setLoraMode(online);
   if (online) {
     S.onlineItems = [];
-    S.onlinePicked.clear();
     updateOnlineHint();
     $("loraGrid").replaceChildren();
     searchOnline();
   } else {
     S.onlineItems = [];
     S.onlineCursor = "";
-    S.onlinePicked.clear();
     renderLoraGrid(true);
   }
 }
@@ -3243,9 +3239,19 @@ function onlineFilters() {
     hide_paid: !!$("onlineHidePaid")?.checked, base: $("onlineBase").value, source: $("onlineSource")?.value || "civitai.com"};
 }
 
+function loraScrollHost() {
+  const modal = $("loraModal"), grid = $("loraGrid");
+  if (modal?.classList.contains("lora-create-tab-mode") && $("createDrawerContent")) {
+    return $("createDrawerContent");
+  }
+  const body = modal?.querySelector(".lora-body");
+  if (body && body.scrollHeight > body.clientHeight + 2) return body;
+  return grid || body;
+}
+
 function onlineAtLoadThreshold() {
-  const grid = $("loraGrid");
-  return !!grid && grid.scrollHeight - grid.scrollTop - grid.clientHeight <= 180;
+  const host = loraScrollHost();
+  return !!host && host.scrollHeight - host.scrollTop - host.clientHeight <= 180;
 }
 
 function catalogRetry(node, retry, label = "重试") {
@@ -3263,11 +3269,11 @@ function catalogRetry(node, retry, label = "重试") {
 function scheduleOnlineAutoFill() {
   cancelAnimationFrame(S.onlineAutoFillFrame);
   S.onlineAutoFillFrame = requestAnimationFrame(() => {
-    const grid = $("loraGrid");
-    if (!S.loraMode || S.onlineRetry || S.onlineAutoPaused || !S.onlineCursor || S.onlineLoadingMore || !grid
+    const grid = $("loraGrid"), host = loraScrollHost();
+    if (!S.loraMode || S.onlineRetry || S.onlineAutoPaused || !S.onlineCursor || S.onlineLoadingMore || !grid || !host
         || $("loraModal").hidden || grid.offsetParent === null) return;
     // Keep loading when results fill less than one screen and load the next page automatically when the user scrolls near the bottom.
-    if (grid.scrollHeight <= grid.clientHeight + 180 || onlineAtLoadThreshold()) {
+    if (host.scrollHeight <= host.clientHeight + 180 || onlineAtLoadThreshold()) {
       loadMoreOnline();
     }
   });
@@ -3295,7 +3301,7 @@ async function searchOnline() {
   const grid = $("loraGrid");
   window.SDOnlineCovers?.clear(grid);
   grid.replaceChildren();
-  grid.scrollTop = 0;
+  resetLoraScroll();
   const btn = $("btnOnlineGo");
   btn.disabled = true; btn.textContent = "搜索中…";
   $("loraGridCount").textContent = filters.query ? "搜索中…" : "正在加载推荐…";
@@ -3469,14 +3475,13 @@ function ensureOnlineTarget(item) {
 }
 
 function renderOnlineResults(items, query, nextCursor, source, options = {}) {
-  const grid = $("loraGrid"), reset = options.reset !== false;
-  const scroll = grid.scrollTop;
+  const grid = $("loraGrid"), host = loraScrollHost(), reset = options.reset !== false;
+  const scroll = host?.scrollTop || 0;
   S.onlineItems = items.map((item) => onlineVersion(item));
   S.onlineQuery = query || "";
   S.onlineCursor = String(nextCursor ?? "");
   S.onlineSource = source || S.onlineSource || $("onlineSource")?.value || "civitai.com";
   grid.dataset.mode = "online";
-  if (reset) S.onlinePicked.clear();
   const cur = $("model").value ? lineageOf($("model").value) : "";
   const pairs = S.onlineItems.map((m,i) => ({m,i}));
   $("loraGridCount").textContent = `已加载 ${items.length} 个${S.onlineCursor ? " · 还有更多" : ""}`;
@@ -3496,8 +3501,8 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
     const targetKey = m.type !== "Checkpoint" ? onlineTargetKey(m) : "";
     const info = cachedOnlineTarget(m);
     const target = targetKey ? `<span class="oc-target" data-online-target-key="${escapeHtml(targetKey)}">${escapeHtml(info ? onlineTargetLabel(info, m) : uiText("展开详情查看训练组件"))}</span>` : "";
-    return `<div class="lora-card online-card ${S.onlinePicked.has(i) ? "picked" : ""}" data-i="${i}" data-vid="${escapeHtml(String(m.version_id || ""))}">
-      <div class="thumb"><span class="cover-fallback">${escapeHtml((m.name || "?").slice(0,1))}</span>${cover}<span class="pick" aria-hidden="true"></span></div>
+    return `<div class="lora-card online-card" data-i="${i}" data-vid="${escapeHtml(String(m.version_id || ""))}">
+      <div class="thumb"><span class="cover-fallback">${escapeHtml((m.name || "?").slice(0,1))}</span>${cover}</div>
       <div class="lc-body"><div class="lc-name" title="${name}">${name}</div>
         <div class="oc-meta">${badge}${m.paid ? `<span class="paid-badge">${uiText("付费")}</span>` : ""}<span>${m.type === "Checkpoint" ? "底模" : m.type === "LoCon" ? "LoCon" : "LoRA"}</span><span data-online-size>${onlineSize(m.file_size)}</span>${target}</div>${picker}
         <button class="accent small oc-download" data-dl="${i}" ${m.version_id ? "" : "disabled"}>下载</button>
@@ -3530,7 +3535,8 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
       grid.append(template.content);
     }
   }
-  grid.scrollTop = reset ? 0 : scroll;
+  if (reset) resetLoraScroll();
+  else if (host) host.scrollTop = scroll;
   if (window.SDOnlineCovers) {
     window.SDOnlineCovers.mount(grid, {append: !reset, elements: cardNodes});
   } else {
@@ -3561,65 +3567,12 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
     renderOnlineResults(S.onlineItems, S.onlineQuery, S.onlineCursor, S.onlineSource,
       {reset:false, replaceIndex:i});
   }));
-  cardNodes.forEach((card) => card.addEventListener("click", (e) => {
-    if (e.target.closest("button, a, select, details")) return;
-    const i = Number(card.dataset.i);
-    if (S.onlinePicked.has(i)) S.onlinePicked.delete(i); else S.onlinePicked.add(i);
-    card.classList.toggle("picked",S.onlinePicked.has(i)); updateOnlinePicked();
-  }));
   eachNew("[data-copy]", (btn) => btn.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(btn.dataset.copy); toast("触发词已复制","ok"); }
     catch { toast("复制失败","err"); }
   }));
-  updateOnlineHint(); pollDownloads(); updateOnlinePicked();
+  updateOnlineHint(); pollDownloads();
   scheduleOnlineAutoFill();
-}
-
-function updateOnlinePicked() {
-  const n = S.onlinePicked.size;
-  const btn = $("btnDownloadPicked");
-  if (!btn) return;
-  btn.disabled = n === 0;
-  btn.hidden = !S.loraMode || n === 0;
-  btn.textContent = n ? `下载选中 ${n} 个` : "下载选中";
-}
-
-async function downloadPicked() {
-  const picked = [...S.onlinePicked].map((i) => (S.onlineItems || [])[i]).filter(Boolean);
-  if (!picked.length) return toast("先点卡片勾选", "err");
-  if (picked.length > 5 && !await uiConfirm(
-    "下载 {n} 个文件？可能占用数百 MB。", "确认操作", {n: picked.length},
-  )) return;
-  let ok = 0;
-  for (const item of picked) {
-    try {
-      const res = await api("/api/online/download", {
-        method: "POST",
-        body: JSON.stringify({
-          version_id: item.version_id,
-          kind: item.type, name: item.name, base: item.base,
-          trained_words: item.trained_words, page: item.page, query: S.onlineQuery,
-          // Preview lists do not truncate trained_words since 2026-10-17, but the persistent source is the full version metadata fetched by version_id, with description included as fallback.
-          description: item.version_description || "",
-          model_description: item.model_description || "",
-          model_id: item.model_id, version_name: item.version_name,
-          source_host: item.source_host || S.onlineSource,
-          thumb: item.thumb, preview_urls: item.preview_urls,
-        }),
-      });
-      if (res.ok) ok += 1;
-      else toast(uiText("失败") + " · " + item.name + " · " + uiError(res), "err");
-    } catch (err) {
-      toast(uiText("失败") + " · " + item.name + " · " + uiError(err), "err");
-    }
-    await new Promise((r) => setTimeout(r, 400));
-  }
-  // Stop saying queued when nothing succeeded because it looked like success.
-  if (ok) toast(`已开始下载 ${ok} 个`, "ok");
-  S.onlinePicked.clear();
-  $("loraGrid").querySelectorAll(".online-card.picked").forEach((c) => c.classList.remove("picked"));
-  updateOnlinePicked();
-  startDownloadPolling();
 }
 
 async function startDownload(index, btn) {
@@ -7512,10 +7465,11 @@ function bindEvents() {
     if (S.loraMode) searchOnline();
   }));
   $("btnOnlineGo").addEventListener("click", searchOnline);
-  $("loraGrid").addEventListener("scroll", () => {
+  const onOnlineScroll = () => {
     if (onlineAtLoadThreshold()) scheduleOnlineAutoFill();
-  }, {passive: true});
-  $("btnDownloadPicked").addEventListener("click", downloadPicked);
+  };
+  $("loraGrid").addEventListener("scroll", onOnlineScroll, {passive: true});
+  $("loraModal")?.querySelector(".lora-body")?.addEventListener("scroll", onOnlineScroll, {passive: true});
   window.addEventListener("offline", () => {
     if (window.SDLocal?.active) {
       ++S.jobsRevision;
@@ -7528,7 +7482,6 @@ function bindEvents() {
     S.onlineRequest = null;
     S.onlineToken++;
     S.onlineItems = [];
-    S.onlinePicked.clear();
     S.onlineCursor = "";
     window.SDOnlineCovers?.clear($("loraGrid"));
     $("loraGrid").replaceChildren();

@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: SD Studio Version
-      placeholder: e.g. 1.0.6 (desktop 1.8.180 or Android 274)
+      placeholder: e.g. 1.0.7 (desktop 1.8.181 or Android 275)
     validations:
       required: true
   - type: input

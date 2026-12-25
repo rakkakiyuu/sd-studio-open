@@ -314,7 +314,7 @@ html:not(.mobile) .generation-history:has(> .promptbar) {
 .card, .lora-card, .online-card { border-radius: 10px; border: 1px solid #eeeeF3; background: #fff; box-shadow: none; }
 .card:hover, .lora-card:hover { border-color: #d5c1f2; }
 .lora-card .thumb { background: #f5f4f8; }
-.lora-card.sel, .online-card.picked { border-color: #b794eb; box-shadow: 0 0 0 1px #b794eb inset; }
+.lora-card.sel { border-color: #b794eb; box-shadow: 0 0 0 1px #b794eb inset; }
 .gallery-sec .grid { background: transparent; }
 
 /* Image-to-image, inpaint, and pose pages share the same page skeleton. */
@@ -795,7 +795,8 @@ html.mobile[data-workspace="functions"][data-editor] main > .editor-breadcrumb {
   right: 0;
   max-height: min(240px, 45vh);
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
+  touch-action: pan-y;
 }
 :is(.online-filters, .lora-filter-details, .lc-details, .oc-details) > summary {
   display: flex;
@@ -922,7 +923,7 @@ html.mobile.local-shell :is(input:not([type="checkbox"]):not([type="range"]), te
   user-select: text;
 }
 html.mobile.local-shell :is(.lora-card .thumb, .model-info-cover) img { -webkit-user-drag: none; }
-html.mobile.local-shell :is(.lora-card.sel, .online-card.picked, .card.picked) {
+html.mobile.local-shell :is(.lora-card.sel, .card.picked) {
   border-color: var(--line);
   box-shadow: none;
 }
@@ -1174,6 +1175,9 @@ html.mobile :is(#modelsPage, #loraModal.lora-page-mode .lora-body) {
   height: 100%;
   min-height: 0;
   max-height: none; border: 0; border-radius: 0; padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 html.mobile #modelMarketGrid { padding-bottom: 22px; }
 .model-market-sentinel { grid-column: 1 / -1; min-height: 1px; }
@@ -1266,16 +1270,13 @@ html.mobile.local-shell #loraModal.lora-page-mode :is(.lora-body, .lora-head) {
   background: transparent; border: 0; box-shadow: none;
 }
 html.mobile[data-workspace="lora"] #loraModal.lora-page-mode .lora-head {
-  position: sticky;
-  top: 0;
-  z-index: 4;
+  position: static;
   padding-bottom: 8px;
   background: transparent;
 }
 html.mobile[data-workspace="lora"] #loraModal.lora-page-mode .lora-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
+  flex: none;
+  overflow: visible;
 }
 
 /* Plus page for history, input area, and drawer entry. */
@@ -2106,9 +2107,10 @@ html.mobile #btnPickMode[aria-pressed="true"] {
 }
 #trigModal .trig-group { background: var(--panel-2); border-color: var(--line); color: var(--text); }
 html.mobile #createDrawerContent:has(> :is(#createModelPage, #loraModal)) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 html.mobile #createDrawerContent > #createModelPage {
   display: flex;
@@ -2121,29 +2123,27 @@ html.mobile #createDrawerContent > #loraModal.lora-create-tab-mode {
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
+  flex: none;
+  overflow: visible;
 }
 html.mobile #createDrawerContent #loraModal.lora-create-tab-mode .lora-body {
   display: flex;
   flex-direction: column;
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
+  flex: none;
+  overflow: visible;
 }
 #createDrawerContent #loraModal.lora-create-tab-mode .lora-body > :not(#loraGrid) { flex: none; }
 #createDrawerContent #loraGrid {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: none;
+  overflow: visible;
   touch-action: pan-y;
 }
 #createDrawerContent #modelPickerGrid {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: none;
+  overflow: visible;
+  touch-action: pan-y;
+}
+html.mobile :is(.lora-filters, .lora-filters .chip, .lora-filter-details, .online-filters, .online-filter-fields, .select-picker-button, .language-picker-button, .settings-row, .installed-model, .lora-card, .lib-row, input[type="range"]) {
   touch-action: pan-y;
 }
 

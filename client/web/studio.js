@@ -886,14 +886,21 @@
     closePreferenceDropdown,
   };
   let swipeStart;
+  let suppressSwipeClickUntil = 0;
+  document.addEventListener("click", event => {
+    if (Date.now() < suppressSwipeClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   document.addEventListener("touchstart", event => {
     swipeStart = null;
     if (isCreateOpen() || event.touches.length !== 1 || !homePages.includes(root.dataset.workspace) || document.body.classList.contains("gallery-select")) return;
     const target = event.target;
-    if (target.closest("input, textarea, select, button, a, summary, .select-options, .lora-filters, #batchBar")
+    if (target.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, .select-options:not([hidden]), .preference-options:not([hidden]), .lora-filters, #selectedLoraStrip, .create-section-nav, .i2i-strip, #batchBar')
         || [...document.querySelectorAll('.modal:not([hidden]):not(.lora-page-mode), dialog[open]')].length) return;
     const touch = event.touches[0];
-    const grid = target.closest("#loraGrid, #modelMarketGrid");
+    const grid = target.closest("#loraGrid, #modelMarketGrid, #loraModal.lora-page-mode .lora-body, #modelsPage, .gallery-panel, #preferencesPage");
     swipeStart = {x: touch.clientX, y: touch.clientY, id: touch.identifier, time: Date.now(),
       page: root.dataset.workspace, grid, scroll: grid?.scrollTop};
   }, {passive: true});
@@ -918,7 +925,10 @@
         || (start.grid && Math.abs(start.grid.scrollTop - start.scroll) > 2)) return;
     if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - start.time > 700) return;
     const next = homePages[homePages.indexOf(root.dataset.workspace) + (dx < 0 ? 1 : -1)];
-    if (next) show(next);
+    if (next) {
+      suppressSwipeClickUntil = Date.now() + 350;
+      show(next);
+    }
   }, {passive: true});
   document.addEventListener("touchcancel", () => { swipeStart = null; }, {passive: true});
   S.showTab = show;
