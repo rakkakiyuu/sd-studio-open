@@ -1,5 +1,5 @@
-SD Studio 1.0.7 - Important notes
-Removes online search multi-select, keeps LoRA and online filter panels scrolling naturally with the page, fixes touch scrolling and swiping over options, and simplifies default negative prompts on both clients. English tags and prompt order are unchanged.
+SD Studio 1.0.8 - Important notes
+Updates the Windows Setup wizard to show clean versionless base model names and strictly fetch the latest online model releases on download (including Anima Turbo v1.2b with SHA-256 verification), tunes the default Anima Turbo preset to 12 steps / CFG 1.5 / Euler a / Simple, and matches Anima Turbo model filenames dynamically. English tags and prompt order are unchanged.
 
 Extract the ZIP before running Setup. For an upgrade, select your existing installation folder. On Android, install the APK over the existing app to retain pairing and offline data.
 

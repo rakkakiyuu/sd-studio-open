@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+import re
 
 from negative_prompts import generation_conditioning
 
 
-ANIMA_TURBO = "anima-turbo-v1.1.safetensors"
+ANIMA_TURBO = "anima-turbo-v1.2b.safetensors"
+_ANIMA_TURBO_RE = re.compile(r"(?:^|[^a-z])(?:turbo|distill(?:ed|ation)?)(?:[^a-z]|$)", re.I)
+
+
+def is_anima_turbo_model(name: str) -> bool:
+    stem = PurePosixPath(str(name or "").replace("\\", "/")).stem
+    return bool(stem and _ANIMA_TURBO_RE.search(stem))
 ANIMA_ENCODER = "qwen_3_06b_base.safetensors"
 ANIMA_VAE = "qwen_image_vae.safetensors"
 MOSS_ENCODERS = (

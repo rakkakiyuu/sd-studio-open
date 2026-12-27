@@ -24,8 +24,8 @@ RULE_PRESETS = {
         "sampler": "Euler", "scheduler": "SGM Uniform", "label": "MOSS-Image",
     },
     "anima-turbo": {
-        "steps": 10, "cfg": 1.5,
-        "sampler": "ER SDE", "scheduler": "Simple", "label": "Anima Turbo",
+        "steps": 12, "cfg": 1.5,
+        "sampler": "Euler a", "scheduler": "Simple", "label": "Anima Turbo",
     },
     "anima-2.9b": {
         "steps": 30, "cfg": 4.5,

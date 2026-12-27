@@ -31,10 +31,11 @@
 # 1.8.179: Restore the previous vocabulary and navigation on both clients.
 # 1.8.180: Harden online search rate-limit handling, cover cooldown, auto-paging bounds and generic recall.
 # 1.8.181: Remove online search multi-select, keep LoRA filter scrolling in flow, fix touch scrolling/swiping over options, and simplify default negative prompts.
-CLIENT_VERSION = "1.8.181"
+# 1.8.182: Upgrade Anima Turbo default to 12 steps / CFG 1.5 / Euler a / Simple, dynamically detect Anima Turbo filenames, show versionless base model names in Setup, and strictly resolve the latest online model releases on download.
+CLIENT_VERSION = "1.8.182"
 
 # Public-facing version shown only for display and excluded from upgrade comparison, which uses CLIENT_VERSION alone.
-PUBLIC_VERSION = "1.0.7"
+PUBLIC_VERSION = "1.0.8"
 
 # Release channel: stable means official release.
 RELEASE_CHANNEL = "stable"

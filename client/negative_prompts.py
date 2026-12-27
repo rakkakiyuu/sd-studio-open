@@ -61,6 +61,7 @@ MODEL_DEFAULTS = {
     "ponyDiffusionV6XL_v6StartWithThisOne.safetensors": NEGATIVE_PONY,
     "anima-base-v1.0.safetensors": NEGATIVE_ANIMA,
     "anima-turbo-v1.1.safetensors": NEGATIVE_ANIMA,
+    "anima-turbo-v1.2b.safetensors": NEGATIVE_ANIMA,
     "moss_image_sft_int8_convrot.safetensors": NEGATIVE_MOSS,
 }
 

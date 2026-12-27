@@ -294,6 +294,57 @@ console.log(JSON.stringify([NEGATIVE_DEFAULTS, Object.fromEntries(STOCK_NEGATIVE
         self.assertEqual(custom_neg, "lowres, blurry")
         self.assertEqual(custom_cfg, 5.0)
 
+    def test_installer_strict_latest_catalog(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("installer_support_test", ROOT / "installer/installer_support.py")
+        sup = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sup)
+        cat = json.loads((ROOT / "installer/model-catalog.json").read_text("utf-8"))
+        # Zero selected models must never touch the network.
+        class FailOpener:
+            def __init__(self):
+                self.calls = 0
+            def open(self, req, timeout=5):
+                self.calls += 1
+                raise OSError("offline")
+        fo = FailOpener()
+        sup.resolve_latest_catalog(cat, selected_ids=set(), strict=True, allow_network=True, opener=fo)
+        self.assertEqual(fo.calls, 0)
+        # Selected online models must fail closed when unreachable instead of downloading outdated entries.
+        with self.assertRaises(ValueError):
+            sup.resolve_latest_catalog(cat, selected_ids={"animatrobo"}, strict=True, allow_network=True, opener=FailOpener())
+        with self.assertRaises(ValueError):
+            sup.resolve_latest_catalog(cat, selected_ids={"ill"}, strict=True, allow_network=True, opener=FailOpener())
+        # Upstream HuggingFace resolver selects the highest semantic version and prefers suffix 'b'.
+        class FakeResp:
+            def __init__(self, obj):
+                self._b = json.dumps(obj).encode("utf-8")
+            def read(self, n=-1):
+                return self._b
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                pass
+        class FakeOpener:
+            def open(self, req, timeout=5):
+                if "huggingface.co/api/models/circlestone-labs/Anima" in req.full_url:
+                    return FakeResp({
+                        "sha": "abcdef1234567890abcdef1234567890abcdef12",
+                        "siblings": [
+                            {"rfilename": "split_files/diffusion_models/anima-turbo-v1.3.safetensors", "lfs": {"sha256": "a" * 64, "size": 4182230001}},
+                            {"rfilename": "split_files/diffusion_models/anima-turbo-v1.3b.safetensors", "lfs": {"sha256": "b" * 64, "size": 4182230002}},
+                        ],
+                    })
+                raise OSError("skip remote catalog")
+        resolved = sup.resolve_latest_catalog(cat, selected_ids={"animatrobo"}, strict=True, allow_network=True, opener=FakeOpener())
+        turbo = next(m for m in resolved["models"] if m["id"] == "animatrobo")
+        self.assertEqual(turbo["name"], "Anima Turbo v1.3b")
+        self.assertEqual(turbo["sha256"], "b" * 64)
+        self.assertEqual(turbo["size"], 4182230002)
+        import comfy_workflow
+        self.assertTrue(comfy_workflow.is_anima_turbo_model("anima-turbo-v1.3b.safetensors"))
+        self.assertFalse(comfy_workflow.is_anima_turbo_model("anima-base-v1.0.safetensors"))
+
 
 if __name__ == "__main__":
     unittest.main()

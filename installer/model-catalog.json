@@ -1,13 +1,17 @@
 {
   "schema": 1,
   "product": "sd-studio",
-  "public_version": "1.0.7",
-  "build_version": "1.8.181",
+  "public_version": "1.0.8",
+  "build_version": "1.8.182",
+  "catalog_urls": [
+    "https://raw.githubusercontent.com/rakkakiyuu/sd-studio-open/main/installer/model-catalog.json",
+    "https://cdn.jsdelivr.net/gh/rakkakiyuu/sd-studio-open@main/installer/model-catalog.json"
+  ],
   "negative_prompt": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text",
   "models": [
     {
       "id": "ill",
-      "name": "Illustrious XL v0.1",
+      "name": "Illustrious XL",
       "kind": "checkpoint",
       "negative_prompt": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text",
       "required": false,
@@ -21,7 +25,7 @@
     },
     {
       "id": "noob",
-      "name": "NoobAI XL Epsilon 1.1",
+      "name": "NoobAI XL",
       "kind": "checkpoint",
       "negative_prompt": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, watermark, signature, text",
       "required": false,
@@ -35,7 +39,7 @@
     },
     {
       "id": "pony-v6-xl",
-      "name": "Pony Diffusion V6 XL",
+      "name": "Pony Diffusion XL",
       "kind": "checkpoint",
       "negative_prompt": "worst quality, low quality, blurry, watermark, text",
       "required": false,
@@ -49,7 +53,7 @@
     },
     {
       "id": "animabase",
-      "name": "Anima Base v1.0",
+      "name": "Anima Base",
       "kind": "checkpoint",
       "negative_prompt": "worst quality, low quality, lowres, bad anatomy, blurry, watermark, text",
       "required": false,
@@ -58,22 +62,42 @@
       "size": 4182218328,
       "sha256": "bd43b7cffe1ed1153d9c41e7beb2f18cb1273eafbaa3af3edd6a173dc90a006e",
       "urls": [
-        "https://huggingface.co/circlestone-labs/Anima/resolve/6e0b2da2112573380abfb6a1435a60a994b254f2/split_files/diffusion_models/anima-base-v1.0.safetensors"
-      ]
+        "https://huggingface.co/circlestone-labs/Anima/resolve/1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101/split_files/diffusion_models/anima-base-v1.0.safetensors"
+      ],
+      "upstream_latest": {
+        "provider": "huggingface",
+        "repo": "circlestone-labs/Anima",
+        "prefix": "split_files/diffusion_models/",
+        "pattern": "^anima-base-v([0-9]+(?:\\.[0-9]+)*)([a-z]?)\\.safetensors$",
+        "prefer_suffix": "",
+        "name_prefix": "Anima Base v",
+        "target_dir": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models",
+        "cache_dir": "models/diffusion_models"
+      }
     },
     {
       "id": "animatrobo",
-      "name": "Anima Turbo v1.1",
+      "name": "Anima Turbo",
       "kind": "checkpoint",
       "negative_prompt": "worst quality, low quality, lowres, bad anatomy, blurry, watermark, text",
       "required": false,
-      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-turbo-v1.1.safetensors",
-      "cache_path": "models/diffusion_models/anima-turbo-v1.1.safetensors",
+      "path": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-turbo-v1.2b.safetensors",
+      "cache_path": "models/diffusion_models/anima-turbo-v1.2b.safetensors",
       "size": 4182230656,
-      "sha256": "fba11953276b57edf59d1dc4f1857ac05aa079c56f982b4d7c20298d57d3f7eb",
+      "sha256": "15e47432107d9786008f9f0e0825b84db65f5b1a83f9cb6bdae08bd612abc25e",
       "urls": [
-        "https://huggingface.co/circlestone-labs/Anima/resolve/6e0b2da2112573380abfb6a1435a60a994b254f2/split_files/diffusion_models/anima-turbo-v1.1.safetensors"
-      ]
+        "https://huggingface.co/circlestone-labs/Anima/resolve/1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101/split_files/diffusion_models/anima-turbo-v1.2b.safetensors"
+      ],
+      "upstream_latest": {
+        "provider": "huggingface",
+        "repo": "circlestone-labs/Anima",
+        "prefix": "split_files/diffusion_models/",
+        "pattern": "^anima-turbo-v([0-9]+(?:\\.[0-9]+)*)([a-z]?)\\.safetensors$",
+        "prefer_suffix": "b",
+        "name_prefix": "Anima Turbo v",
+        "target_dir": "comfyui/ComfyUI_windows_portable/ComfyUI/models/diffusion_models",
+        "cache_dir": "models/diffusion_models"
+      }
     },
     {
       "id": "anima-encoder",
@@ -111,7 +135,7 @@
     },
     {
       "id": "moss-image-sft",
-      "name": "MOSS-Image SFT INT8",
+      "name": "MOSS-Image SFT",
       "kind": "checkpoint",
       "negative_prompt": "worst quality, bad anatomy, watermark, jpeg artifacts, text",
       "required": false,

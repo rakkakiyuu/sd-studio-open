@@ -133,7 +133,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                 if offset == item['size']:
                     complete = True
                     break
-                headers = {'User-Agent': 'SD-Studio-Setup/1.0.7', 'Accept-Encoding': 'identity'}
+                headers = {'User-Agent': 'SD-Studio-Setup/1.0.8', 'Accept-Encoding': 'identity'}
                 end = min(offset + chunk, item['size']) if chunk else item['size']
                 if chunk:
                     headers['Range'] = f'bytes={offset}-{end - 1}'
@@ -324,10 +324,217 @@ def configure(root, language):
     (root / 'installed-build.txt').write_text(identity['build_version'] + '\n', encoding='ascii')
     emit('configured', language=language)
 
-def install(root, selection, cache=None, cancel_file=None, embedded_runtime=False):
+DEFAULT_CATALOG_URLS = (
+    'https://raw.githubusercontent.com/rakkakiyuu/sd-studio-open/main/installer/model-catalog.json',
+    'https://cdn.jsdelivr.net/gh/rakkakiyuu/sd-studio-open@main/installer/model-catalog.json',
+)
+_HEX64_RE = re.compile(r'^[0-9a-f]{64}$')
+_SAFE_REL_RE = re.compile(r'^[A-Za-z0-9._/\- ()]+$')
+
+
+def _is_valid_model_entry(item):
+    if not isinstance(item, dict):
+        return False
+    mid = item.get('id')
+    path = item.get('path')
+    sha = str(item.get('sha256') or '').lower()
+    size = item.get('size')
+    urls = item.get('urls')
+    if not isinstance(mid, str) or not mid.strip():
+        return False
+    if not isinstance(path, str) or '..' in path.split('/') or path.startswith('/') or not _SAFE_REL_RE.fullmatch(path):
+        return False
+    if not isinstance(size, int) or size <= 0 or not _HEX64_RE.fullmatch(sha):
+        return False
+    if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u.startswith('https://') for u in urls):
+        return False
+    return True
+
+
+def _fetch_json(url, timeout=5.0, opener=None):
+    if not str(url).startswith('https://'):
+        raise ValueError('Only HTTPS URLs are allowed')
+    opener = opener or urllib.request.build_opener(SafeRedirect())
+    req = urllib.request.Request(url, headers={'User-Agent': 'SD-Studio-Installer'})
+    with opener.open(req, timeout=timeout) as resp:
+        data = resp.read(2 * 1024 * 1024)
+    return json.loads(data.decode('utf-8-sig'))
+
+
+def _version_sort_key(ver_str, suffix, prefer_suffix=''):
+    nums = tuple(int(p) for p in ver_str.split('.') if p.isdigit())
+    suf = (suffix or '').lower()
+    pref = (prefer_suffix or '').lower()
+    if pref and suf == pref:
+        suf_rank = (2, suf)
+    elif suf:
+        suf_rank = (1, suf)
+    else:
+        suf_rank = (0, '')
+    return (nums, suf_rank)
+
+
+def _resolve_hf_latest(item, hf_cache, timeout=8.0, opener=None, strict=False):
+    spec = item.get('upstream_latest')
+    if not isinstance(spec, dict) or spec.get('provider') != 'huggingface':
+        return item
+    repo = str(spec.get('repo') or '').strip()
+    prefix = str(spec.get('prefix') or '')
+    pattern = str(spec.get('pattern') or '')
+    target_dir = str(spec.get('target_dir') or '').strip('/')
+    cache_dir = str(spec.get('cache_dir') or '').strip('/')
+    name_prefix = str(spec.get('name_prefix') or '')
+    prefer_suffix = str(spec.get('prefer_suffix') or '')
+    if not repo or not pattern or not target_dir:
+        return item
+    try:
+        rx = re.compile(pattern)
+    except re.error:
+        return item
+    if repo not in hf_cache:
+        try:
+            hf_cache[repo] = _fetch_json(f'https://huggingface.co/api/models/{repo}?blobs=true', timeout=timeout, opener=opener)
+        except Exception:
+            hf_cache[repo] = None
+    meta = hf_cache.get(repo)
+    if not isinstance(meta, dict):
+        if strict:
+            raise ValueError(f"Could not fetch the latest version for {item['name']} from HuggingFace. Check your network connection and retry.")
+        return item
+    commit = str(meta.get('sha') or '').strip()
+    if not re.fullmatch(r'[0-9a-f]{7,40}', commit):
+        if strict:
+            raise ValueError(f"Invalid upstream metadata for {item['name']}. Retry later.")
+        return item
+    best = None
+    for sib in meta.get('siblings') or ():
+        if not isinstance(sib, dict):
+            continue
+        rfn = str(sib.get('rfilename') or '')
+        if prefix and not rfn.startswith(prefix):
+            continue
+        fname = rfn[len(prefix):] if prefix else rfn.rsplit('/', 1)[-1]
+        if '/' in fname:
+            continue
+        m = rx.fullmatch(fname)
+        if not m:
+            continue
+        lfs = sib.get('lfs') if isinstance(sib.get('lfs'), dict) else {}
+        sha = str(lfs.get('sha256') or '').lower()
+        size = lfs.get('size') or sib.get('size')
+        if not isinstance(size, int) or size <= 0 or not _HEX64_RE.fullmatch(sha):
+            continue
+        ver_str = m.group(1)
+        suf = m.group(2) if m.lastindex and m.lastindex >= 2 else ''
+        key = _version_sort_key(ver_str, suf, prefer_suffix)
+        if best is None or key > best[0]:
+            best = (key, fname, rfn, ver_str + suf, size, sha)
+    if best is None:
+        if strict:
+            raise ValueError(f"Could not locate the latest release file for {item['name']}. Retry later.")
+        return item
+    _, fname, rfn, ver_label, size, sha = best
+    updated = dict(item)
+    if name_prefix:
+        updated['name'] = f'{name_prefix}{ver_label}'
+    updated['path'] = f'{target_dir}/{fname}'
+    if cache_dir:
+        updated['cache_path'] = f'{cache_dir}/{fname}'
+    updated['size'] = size
+    updated['sha256'] = sha
+    updated['urls'] = [f'https://huggingface.co/{repo}/resolve/{commit}/{rfn}']
+    if not _is_valid_model_entry(updated):
+        if strict:
+            raise ValueError(f"Invalid upstream release entry for {item['name']}. Retry later.")
+        return item
+    return updated
+
+
+def resolve_latest_catalog(catalog, *, selected_ids=None, strict=True, allow_network=True, timeout=8.0, opener=None):
+    """Fetch the latest catalog/upstream versions ONLY for selected online models.
+
+    When strict=True (default for online downloads without local cache), failing to reach
+    upstream/remote metadata raises ValueError instead of silently downloading an outdated file.
+    """
+    base = json.loads(json.dumps(catalog))
+    if not allow_network:
+        return base
+    active_ids = set(selected_ids) if selected_ids is not None else {m['id'] for m in base.get('models', [])}
+    if not active_ids:
+        return base
+    urls = base.get('catalog_urls') or list(DEFAULT_CATALOG_URLS)
+    remote = None
+    for url in urls:
+        try:
+            cand = _fetch_json(url, timeout=timeout, opener=opener)
+            if (isinstance(cand, dict) and cand.get('product') == 'sd-studio'
+                    and isinstance(cand.get('models'), list) and cand['models']
+                    and all(_is_valid_model_entry(m) for m in cand['models'])):
+                remote = cand
+                break
+        except Exception:
+            continue
+    if remote is not None:
+        remote_by_id = {m['id']: m for m in remote['models']}
+        merged = []
+        seen = set()
+        for m in base.get('models', []):
+            mid = m['id']
+            seen.add(mid)
+            if mid in remote_by_id:
+                rm = dict(remote_by_id[mid])
+                if 'upstream_latest' not in rm and 'upstream_latest' in m:
+                    rm['upstream_latest'] = m['upstream_latest']
+                merged.append(rm)
+            else:
+                merged.append(m)
+        for m in remote['models']:
+            if m['id'] not in seen:
+                merged.append(m)
+        base['models'] = merged
+        if isinstance(remote.get('negative_prompt'), str) and remote['negative_prompt'].strip():
+            base['negative_prompt'] = remote['negative_prompt']
+    hf_cache = {}
+    resolved = []
+    for m in base.get('models', []):
+        if m['id'] not in active_ids:
+            resolved.append(m)
+            continue
+        has_upstream = isinstance(m.get('upstream_latest'), dict) and m['upstream_latest'].get('provider') == 'huggingface'
+        if has_upstream:
+            resolved.append(_resolve_hf_latest(m, hf_cache, timeout=timeout, opener=opener, strict=strict))
+        else:
+            if strict and remote is None:
+                raise ValueError(f"Could not fetch the latest model catalog for {m['name']}. Check your network connection and retry.")
+            resolved.append(m)
+    base['models'] = resolved
+    return base
+
+
+def install(root, selection, cache=None, cancel_file=None, embedded_runtime=False, catalog_path=None, offline=False):
     selection = json.loads(Path(selection).read_text(encoding='utf-8-sig'))
-    catalog = json.loads((Path(root) / 'installer/model-catalog.json').read_text(encoding='utf-8'))
+    local_catalog_path = Path(root) / 'installer/model-catalog.json'
+    if catalog_path and Path(catalog_path).is_file():
+        catalog = json.loads(Path(catalog_path).read_text(encoding='utf-8-sig'))
+    else:
+        catalog = json.loads(local_catalog_path.read_text(encoding='utf-8'))
     chosen = set(selection.get('components', []))
+    selected_models = [
+        item for item in catalog['models']
+        if item.get('required') or item['id'] in chosen or chosen.intersection(item.get('selected_with', []))
+    ]
+    # Only touch the network when the user actually selected online model downloads (and not using offline cache).
+    if selected_models and not offline and not cache and not catalog_path:
+        catalog = resolve_latest_catalog(
+            catalog,
+            selected_ids={item['id'] for item in selected_models},
+            strict=True,
+            allow_network=True,
+        )
+        try:
+            local_catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        except OSError:
+            pass
     runtime_path=Path(root)/'installer/runtime-assets.json'
     runtime_packages=json.loads(runtime_path.read_text(encoding='utf-8'))['packages'] if runtime_path.exists() else []
     selected = [*runtime_packages, *[
@@ -435,10 +642,12 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('mode',choices=['install','configure','shortcut','record-pristine-runtime'])
     parser.add_argument('--root',required=True);parser.add_argument('--selection');parser.add_argument('--language',default='en');parser.add_argument('--cache');parser.add_argument('--cancel-file')
     parser.add_argument('--output')
+    parser.add_argument('--catalog')
+    parser.add_argument('--offline', action='store_true')
     parser.add_argument('--embedded-runtime', action='store_true')
     args=parser.parse_args()
     try:
-        if args.mode=='install':install(args.root,args.selection,args.cache,args.cancel_file,args.embedded_runtime)
+        if args.mode=='install':install(args.root,args.selection,args.cache,args.cancel_file,args.embedded_runtime,args.catalog,args.offline)
         elif args.mode=='configure':configure(args.root,args.language)
         elif args.mode=='record-pristine-runtime':record_pristine_runtime(args.root,args.output)
         else:return shortcut(args.root)

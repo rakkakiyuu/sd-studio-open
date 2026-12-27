@@ -749,7 +749,7 @@ def _diffusion(kind: str, p: dict, timeout: float, *, adaptive_inpaint: bool = T
             if p.get("inpaint_full_res"):
                 with Image.open(BytesIO(data)) as original, Image.open(BytesIO(raw_mask)) as original_mask:
                     box = _mask_crop(original_mask, int(p["inpaint_full_res_padding"]))
-                    adaptive = (adaptive_inpaint and anima and _model_stem(model) == _model_stem(workflow.ANIMA_TURBO)
+                    adaptive = (adaptive_inpaint and anima and workflow.is_anima_turbo_model(model)
                                 and fill == 1 and p["denoising_strength"] <= 0.5)
                     size = _inpaint_sampling_size(original.size, box, adaptive=adaptive, alignment=alignment)
                     if min(size) <= 0:

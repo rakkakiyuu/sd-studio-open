@@ -5,6 +5,13 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.8 (2026-12-28)
+
+- Show clean versionless model names in the Windows Setup wizard without network requests until online downloads are checked, and strictly resolve the latest online model catalog and HuggingFace LFS releases (e.g. `Anima Turbo v1.2b` with exact SHA-256) on download without silently falling back to outdated versions.
+- Update default Anima Turbo generation preset to `12 steps / CFG 1.5 / Euler a / Simple` tuned for `anima-turbo-v1.2b`.
+- Detect Anima Turbo checkpoints dynamically by filename pattern across workflow and inpaint paths instead of hardcoding a single version string.
+- Desktop build 1.8.182, Android version code 276.
+
 ## 1.0.7 (2026-12-26)
 
 - Remove online search multi-select so online cards use single-click Download directly.
