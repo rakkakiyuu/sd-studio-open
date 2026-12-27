@@ -109,7 +109,7 @@ const MODEL_VARIANT_LABELS = {
 // The new backend sends generation_preset directly, but keep the same-value fallback for older backends.
 const LOCAL_MODEL_RULE_PRESETS = {
   sdxl: {steps: 28, cfg: 5, sampler: "Euler a", scheduler: "Automatic"},
-  "anima-turbo": {steps: 10, cfg: 1.5, sampler: "ER SDE", scheduler: "Simple"},
+  "anima-turbo": {steps: 12, cfg: 1.5, sampler: "Euler a", scheduler: "Simple"},
   "anima-2.9b": {steps: 30, cfg: 4.5, sampler: "Euler a", scheduler: "SGM Uniform"},
   "anima-2b": {steps: 30, cfg: 4, sampler: "Euler a", scheduler: "Simple"},
   anima: {steps: 30, cfg: 4, sampler: "Euler a", scheduler: "Simple"},
@@ -2289,6 +2289,8 @@ function resetOnlineSearch() {
   S.onlineRequest = null;
   S.onlineFilters = null;
   S.onlineItems = [];
+  S.onlineLoaded = false;
+  S.onlineFailed = false;
   S.onlineQuery = "";
   S.onlineCursor = "";
   S.onlineLoadingMore = false;
@@ -2296,6 +2298,7 @@ function resetOnlineSearch() {
   $("onlineQuery").value = "";
   $("btnOnlineGo").disabled = false;
   $("btnOnlineGo").textContent = "搜索";
+  updateOnlineLoraWatermark();
 }
 
 const loraModalHome = document.createComment("loraModal");
@@ -2377,6 +2380,7 @@ function setLoraMode(online) {
     : document.documentElement.classList.contains("mobile")
       ? "选择 LoRA 后自动装载，可在详情调整权重和衣装。"
       : "点卡片勾选，选好后点「确认使用」。可在详情调整权重和衣装。";
+  updateOnlineLoraWatermark();
 }
 
 function afterOverlayExit(modal, cleanup) {
@@ -3279,9 +3283,22 @@ function scheduleOnlineAutoFill() {
   });
 }
 
+function updateOnlineLoraWatermark() {
+  const mark = $("loraOnlineWatermark");
+  if (!mark) return;
+  const show = Boolean(S.loraMode) && !(S.onlineItems || []).length
+    && (!onlineCatalogAvailable() || S.onlineFailed || (!S.onlineRequest && !S.onlineLoaded));
+  mark.hidden = !show;
+}
+
 async function searchOnline() {
   if (!onlineCatalogAvailable()) {
+    S.onlineLoaded = false;
+    S.onlineFailed = false;
+    S.onlineItems = [];
+    $("loraGrid").replaceChildren();
     $("loraGridCount").textContent = "在线目录未连接";
+    updateOnlineLoraWatermark();
     return;
   }
   const filters = onlineFilters();
@@ -3293,6 +3310,8 @@ async function searchOnline() {
   S.onlineFilters = filters;
   S.onlineRetry = false;
   S.onlineAutoPaused = false;
+  S.onlineLoaded = false;
+  S.onlineFailed = false;
   S.onlineSeen = new Set();
   onlineTargetQueue.length = 0;
   S.onlineLoadingMore = false;
@@ -3305,19 +3324,26 @@ async function searchOnline() {
   const btn = $("btnOnlineGo");
   btn.disabled = true; btn.textContent = "搜索中…";
   $("loraGridCount").textContent = filters.query ? "搜索中…" : "正在加载推荐…";
+  updateOnlineLoraWatermark();
   try {
     const res = await fetchOnlineCatalog(filters, controller.signal);
     if (token !== S.onlineToken || !S.loraMode) return;
+    S.onlineLoaded = true;
+    S.onlineFailed = false;
     renderOnlineResults(mergeCatalogItems([], res.items), filters.query, res.next_cursor, filters.source);
   } catch (err) {
     if (token === S.onlineToken && S.loraMode && err.name !== "AbortError") {
+      S.onlineLoaded = false;
+      S.onlineFailed = true;
       $("loraGrid").innerHTML = `<p class="hint online-empty">${escapeHtml(uiText(err.message))}</p>`;
       $("loraGridCount").textContent = "搜索未完成";
+      updateOnlineLoraWatermark();
     }
   } finally {
     if (token === S.onlineToken) {
       btn.disabled = false; btn.textContent = "搜索";
       S.onlineRequest = null;
+      updateOnlineLoraWatermark();
     }
   }
 }
@@ -3572,6 +3598,7 @@ function renderOnlineResults(items, query, nextCursor, source, options = {}) {
     catch { toast("复制失败","err"); }
   }));
   updateOnlineHint(); pollDownloads();
+  updateOnlineLoraWatermark();
   scheduleOnlineAutoFill();
 }
 
@@ -4771,14 +4798,70 @@ function setSelectMode(on) {
         {duration: 260, easing: "cubic-bezier(.22,.75,.22,1)"});
     }
   }
-  $("btnPickMode").textContent = on ? "多选中" : "多选";
+  $("btnPickMode").textContent = on ? "批量选择" : "多选";
   $("btnPickMode").setAttribute("aria-pressed", String(on));
+  if (on) $("btnPickMode").setAttribute("title", "每次选择 20 个图片或图组");
+  else $("btnPickMode").removeAttribute("title");
   if (!on) S.picked.clear();
   document.querySelectorAll("#galleryGrid .card, #galleryGroupGrid .card").forEach((card) => {
     const id = Number(card.dataset.id);
     card.classList.toggle("picked", cardIds(S.index.get(id)).every((member) => S.picked.has(member)));
   });
   updateBatchBar();
+}
+
+let galleryPickBatchBusy = false;
+async function pickNextGalleryBatch(batchSize = 20) {
+  if (!selectMode() || galleryBatchBusy || galleryDownloadBusy || galleryPickBatchBusy) return;
+  const target = Math.max(1, Number(batchSize) || 20);
+  galleryPickBatchBusy = true;
+  updateBatchBar();
+  try {
+    let pickedUnits = 0;
+    const groupModal = $("galleryGroupModal");
+    if (groupModal && !groupModal.hidden && S.group?.members?.length) {
+      for (const member of S.group.members) {
+        const id = Number(member.id);
+        if (!Number.isFinite(id) || S.picked.has(id)) continue;
+        S.picked.add(id);
+        pickedUnits += 1;
+        if (pickedUnits >= target) break;
+      }
+    } else {
+      const pickLoaded = () => {
+        for (const item of S.gallery.items) {
+          const ids = cardIds(item);
+          if (!ids.length || ids.every((member) => S.picked.has(member))) continue;
+          ids.forEach((member) => S.picked.add(member));
+          pickedUnits += 1;
+          if (pickedUnits >= target) break;
+        }
+      };
+      pickLoaded();
+      while (pickedUnits < target && S.gallery.offset < S.gallery.total
+          && selectMode() && !galleryBatchBusy && !galleryDownloadBusy) {
+        const prevOffset = S.gallery.offset;
+        if (galleryLoading && galleryLoadPromise) {
+          await galleryLoadPromise.catch(() => {});
+        } else {
+          await loadGallery(false).catch(() => {});
+        }
+        if (S.gallery.error || S.gallery.offset <= prevOffset) break;
+        pickLoaded();
+      }
+    }
+    document.querySelectorAll("#galleryGrid .card").forEach((card) => {
+      const id = Number(card.dataset.id);
+      card.classList.toggle("picked", cardIds(S.index.get(id) || {id}).every((member) => S.picked.has(member)));
+    });
+    document.querySelectorAll("#galleryGroupGrid .card").forEach((card) => {
+      const id = Number(card.dataset.id);
+      card.classList.toggle("picked", S.picked.has(id));
+    });
+  } finally {
+    galleryPickBatchBusy = false;
+    updateBatchBar();
+  }
 }
 
 window.SDGallerySelect = function (id) {
@@ -4796,6 +4879,7 @@ function updateBatchBar() {
   if (!galleryBatchBusy && !galleryDownloadBusy) $("gallerySelectionCount").textContent = `已选 ${S.picked.size} 张`;
   $("gallerySelectionCancel").textContent = uiText(galleryBatchBusy || galleryDownloadBusy ? "停止处理" : "取消");
   $("gallerySelectionCancel").disabled = (galleryBatchBusy || galleryDownloadBusy) && galleryCancelRequested;
+  if ($("btnPickMode")) $("btnPickMode").disabled = selectMode() && (galleryBatchBusy || galleryDownloadBusy || galleryPickBatchBusy);
   for (const id of ["gallerySelectionDownload", "gallerySelectionDelete"]) $(id).disabled = S.picked.size === 0 || galleryBatchBusy || galleryDownloadBusy;
   for (const id of ["btnBatchFav", "btnBatchExport", "btnBatchDelete"]) {
     $(id).disabled = S.picked.size === 0 || galleryBatchBusy || galleryDownloadBusy;
@@ -5061,6 +5145,7 @@ function bindCards(root) {
 let galleryLoadToken = 0;
 let galleryLoadController = null;
 let galleryLoading = false;
+let galleryLoadPromise = null;
 let galleryAutoFrame = 0;
 function queueGalleryAutoLoad() {
   if (galleryAutoFrame) return;
@@ -5099,81 +5184,86 @@ async function loadGallery(reset = false, preserve = false) {
   let scrollY = window.scrollY || 0;
   const panel = document.querySelector(".gallery-panel");
   let panelScroll = panel?.scrollTop || 0;
-  if (galleryLoading && !reset) return;
+  if (galleryLoading && !reset) return galleryLoadPromise;
   galleryLoadController?.abort();
   const token = ++galleryLoadToken;
   galleryLoadController = new AbortController();
   galleryLoading = true;
-  $("gallerySentinel").textContent = uiText("正在读取下一组图片…");
-  S.gallery.error = false;
-  const params = new URLSearchParams({
-    limit: S.gallery.limit,
-    offset: reset ? 0 : S.gallery.offset,
-    query: $("galleryQuery").value.trim(),
-    favorite: S.favOnly ? "1" : "0",
-    grouped: "1",
-  });
-  try {
-    const data = await api(`/api/gallery?${params}`, { signal: galleryLoadController.signal });
-    if (token !== galleryLoadToken) return;
-    if (preserve && reset) {
-      const target = Math.min(S.gallery.offset, data.total);
-      while (data.items.length < target) {
-        params.set("offset", data.items.length);
-        const page = await api(`/api/gallery?${params}`, { signal: galleryLoadController.signal });
-        if (token !== galleryLoadToken) return;
-        if (!page.items.length) break;
-        data.items.push(...page.items);
-        data.total = page.total;
+  const run = (async () => {
+    $("gallerySentinel").textContent = uiText("正在读取下一组图片…");
+    S.gallery.error = false;
+    const params = new URLSearchParams({
+      limit: S.gallery.limit,
+      offset: reset ? 0 : S.gallery.offset,
+      query: $("galleryQuery").value.trim(),
+      favorite: S.favOnly ? "1" : "0",
+      grouped: "1",
+    });
+    try {
+      const data = await api(`/api/gallery?${params}`, { signal: galleryLoadController.signal });
+      if (token !== galleryLoadToken) return;
+      if (preserve && reset) {
+        const target = Math.min(S.gallery.offset, data.total);
+        while (data.items.length < target) {
+          params.set("offset", data.items.length);
+          const page = await api(`/api/gallery?${params}`, { signal: galleryLoadController.signal });
+          if (token !== galleryLoadToken) return;
+          if (!page.items.length) break;
+          data.items.push(...page.items);
+          data.total = page.total;
+        }
+      }
+      // Users can still scroll during network requests; anchor to DOM position before modification rather than pulling back to the position at request start.
+      if (preserve) { scrollY = window.scrollY || 0; panelScroll = panel?.scrollTop || 0; }
+      S.gallery.total = data.total;
+      remember(data.items);
+      const known = new Set(reset ? [] : S.gallery.items.map((item) => item.id));
+      const incoming = data.items.map(item => item.members?.length
+        ? {...item, members: item.members.filter(member => !S.deletedImages?.has(Number(member.id)))} : item).filter((item) => {
+        if (S.deletedImages?.has(Number(item.id)) && !item.members?.length) return false;
+        if (item.members && !item.members.length) return false;
+        if (item.members?.length && S.deletedImages?.has(Number(item.id))) item.id = item.members[0].id;
+        if (known.has(item.id)) return false;
+        known.add(item.id); return true;
+      });
+      S.gallery.items = reset ? incoming : [...S.gallery.items, ...incoming];
+      S.gallery.offset = (reset ? 0 : S.gallery.offset) + data.items.length;
+      if (reset) {
+        if (preserve) renderGalleryRows(incoming);
+        else $("galleryGrid").innerHTML = incoming.map(cardHtml).join("");
+        detailView.cache.clear();
+      } else {
+        // Preserve displayed nodes, decoded results, and scroll position; loading more only appends new cards.
+        $("galleryGrid").insertAdjacentHTML("beforeend", incoming.map(cardHtml).join(""));
+      }
+      bindCards($("galleryGrid"));
+      if (S.group) {
+        const refreshed = S.gallery.items.find((item) => item.group_id === S.group.group_id);
+        if (refreshed?.members) openGalleryGroup(refreshed);
+      }
+      $("galleryCount").textContent = `(${S.gallery.total})`;
+      $("galleryCountMini").textContent = S.gallery.total ? `(${S.gallery.total})` : "";
+      updateBatchBar();
+      S.gallery.loaded = true;
+      $("gallerySentinel").textContent = "";
+      renderResults();   // Redraw the result area after gallery refresh so cards use the true aspect ratio of new images.
+      if (preserve) { if (panel) panel.scrollTop = panelScroll; window.scrollTo?.(0, scrollY); }
+      renderGalleryHint();
+    } catch (error) {
+      if (token !== galleryLoadToken || error.name === "AbortError") return;
+      S.gallery.error = true;
+      $("gallerySentinel").textContent = uiText("读取失败，滚动以重试");
+      throw error;
+    } finally {
+      if (token === galleryLoadToken) {
+        galleryLoading = false;
+        galleryLoadPromise = null;
+        queueGalleryAutoLoad();
       }
     }
-    // Users can still scroll during network requests; anchor to DOM position before modification rather than pulling back to the position at request start.
-    if (preserve) { scrollY = window.scrollY || 0; panelScroll = panel?.scrollTop || 0; }
-    S.gallery.total = data.total;
-    remember(data.items);
-    const known = new Set(reset ? [] : S.gallery.items.map((item) => item.id));
-    const incoming = data.items.map(item => item.members?.length
-      ? {...item, members: item.members.filter(member => !S.deletedImages?.has(Number(member.id)))} : item).filter((item) => {
-      if (S.deletedImages?.has(Number(item.id)) && !item.members?.length) return false;
-      if (item.members && !item.members.length) return false;
-      if (item.members?.length && S.deletedImages?.has(Number(item.id))) item.id = item.members[0].id;
-      if (known.has(item.id)) return false;
-      known.add(item.id); return true;
-    });
-    S.gallery.items = reset ? incoming : [...S.gallery.items, ...incoming];
-    S.gallery.offset = (reset ? 0 : S.gallery.offset) + data.items.length;
-    if (reset) {
-      if (preserve) renderGalleryRows(incoming);
-      else $("galleryGrid").innerHTML = incoming.map(cardHtml).join("");
-      detailView.cache.clear();
-    } else {
-      // Preserve displayed nodes, decoded results, and scroll position; loading more only appends new cards.
-      $("galleryGrid").insertAdjacentHTML("beforeend", incoming.map(cardHtml).join(""));
-    }
-    bindCards($("galleryGrid"));
-    if (S.group) {
-      const refreshed = S.gallery.items.find((item) => item.group_id === S.group.group_id);
-      if (refreshed?.members) openGalleryGroup(refreshed);
-    }
-    $("galleryCount").textContent = `(${S.gallery.total})`;
-    $("galleryCountMini").textContent = S.gallery.total ? `(${S.gallery.total})` : "";
-    updateBatchBar();
-    S.gallery.loaded = true;
-    $("gallerySentinel").textContent = "";
-    renderResults();   // Redraw the result area after gallery refresh so cards use the true aspect ratio of new images.
-    if (preserve) { if (panel) panel.scrollTop = panelScroll; window.scrollTo?.(0, scrollY); }
-    renderGalleryHint();
-  } catch (error) {
-    if (token !== galleryLoadToken || error.name === "AbortError") return;
-    S.gallery.error = true;
-    $("gallerySentinel").textContent = uiText("读取失败，滚动以重试");
-    throw error;
-  } finally {
-    if (token === galleryLoadToken) {
-      galleryLoading = false;
-      queueGalleryAutoLoad();
-    }
-  }
+  })();
+  galleryLoadPromise = run;
+  return run;
 }
 
 // When a batch of images finishes, refreshJobs asks to redraw the whole wall once per image and redecodes hundreds of thumbnails each time, making phones slower; merge requests within 1.2 seconds into one redraw.
@@ -7482,12 +7572,15 @@ function bindEvents() {
     S.onlineRequest = null;
     S.onlineToken++;
     S.onlineItems = [];
+    S.onlineLoaded = false;
+    S.onlineFailed = false;
     S.onlineCursor = "";
     window.SDOnlineCovers?.clear($("loraGrid"));
     $("loraGrid").replaceChildren();
     $("loraGridCount").textContent = "在线目录未连接";
     $("btnOnlineGo").disabled = false;
     $("btnOnlineGo").textContent = "搜索";
+    updateOnlineLoraWatermark();
   });
   window.addEventListener("online", () => {
     if (S.loraMode && !S.onlineRequest && !S.onlineItems.length) searchOnline();
@@ -7566,7 +7659,10 @@ function bindEvents() {
   $("btnGalleryToggle").addEventListener("click", () => {
     setGalleryCollapsed(!document.body.classList.contains("gallery-collapsed"));
   });
-  $("btnPickMode").addEventListener("click", () => setSelectMode(!selectMode()));
+  $("btnPickMode").addEventListener("click", () => {
+    if (!selectMode()) setSelectMode(true);
+    else pickNextGalleryBatch(20);
+  });
   $("btnPickExit").addEventListener("click", () => setSelectMode(false));
   $("gallerySelectionCancel").addEventListener("click", cancelGalleryOperation);
   $("gallerySelectionDownload").addEventListener("click", downloadGalleryPicked);

@@ -310,11 +310,16 @@ console.log(JSON.stringify([NEGATIVE_DEFAULTS, Object.fromEntries(STOCK_NEGATIVE
         fo = FailOpener()
         sup.resolve_latest_catalog(cat, selected_ids=set(), strict=True, allow_network=True, opener=fo)
         self.assertEqual(fo.calls, 0)
-        # Selected online models must fail closed when unreachable instead of downloading outdated entries.
-        with self.assertRaises(ValueError):
-            sup.resolve_latest_catalog(cat, selected_ids={"animatrobo"}, strict=True, allow_network=True, opener=FailOpener())
-        with self.assertRaises(ValueError):
-            sup.resolve_latest_catalog(cat, selected_ids={"ill"}, strict=True, allow_network=True, opener=FailOpener())
+        # Selected online models must fail closed when unreachable instead of downloading outdated entries, with localized messages.
+        with self.assertRaises(ValueError) as err_en:
+            sup.resolve_latest_catalog(cat, selected_ids={"animatrobo"}, strict=True, allow_network=True, opener=FailOpener(), language="en")
+        self.assertIn("HuggingFace", str(err_en.exception))
+        with self.assertRaises(ValueError) as err_zh:
+            sup.resolve_latest_catalog(cat, selected_ids={"animatrobo"}, strict=True, allow_network=True, opener=FailOpener(), language="zh")
+        self.assertIn("请检查网络连接后重试", str(err_zh.exception))
+        with self.assertRaises(ValueError) as err_ja:
+            sup.resolve_latest_catalog(cat, selected_ids={"ill"}, strict=True, allow_network=True, opener=FailOpener(), language="ja")
+        self.assertIn("ネットワーク接続を確認して再試行してください", str(err_ja.exception))
         # Upstream HuggingFace resolver selects the highest semantic version and prefers suffix 'b'.
         class FakeResp:
             def __init__(self, obj):

@@ -700,6 +700,7 @@ GPU 被其他客户端占用超过 300 秒，已停止本次请求|GPU が他の
 只看收藏|お気に入りのみ|Favorites only
 多选|複数選択|Select multiple
 多选中|複数選択中|Selecting multiple
+批量选择|一括選択|Batch select
 要选图片文件|画像ファイルを選んでください|Choose an image file
 这张是 HEIC 格式，先在相册里转成 JPG 再选|HEIC 画像は JPG に変換してから選んでください|Convert this HEIC image to JPG before selecting it
 参考图太大了（上限 12 MB）|参照画像が大きすぎます（上限 12 MB）|Reference image exceeds 12 MB
@@ -796,6 +797,7 @@ LoRA 库没加载出来（app.js 还没就绪）|LoRA ライブラリを読み�
 已保存修改|変更を保存しました|Changes saved
 已加入自定义|カスタムに追加しました|Added to custom tags
 全选|すべて選択|Select all
+每次选择 20 个图片或图组|1 回押すごとに 20 件の画像・グループを選択|Select 20 images or groups per tap
 收藏|お気に入り|Favorite
 取消收藏|お気に入りを解除|Unfavorite
 导出 ZIP|ZIP で書き出す|Export ZIP
@@ -1145,6 +1147,7 @@ LoRA 触发词 → 自定义词条 → 词库词；手写的词不动|LoRA → �
 正在检查更新…|更新を確認中…|Checking for updates…
 已是最新版本|最新バージョンです|Up to date
 已连接|接続済み|Connected
+未连接|未接続|Not connected
 未配对|未ペアリング|Not paired
 配对|ペアリング|Pair
 电脑连接|PC 接続|PC connection

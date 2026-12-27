@@ -5,6 +5,14 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.9 (2026-12-28)
+
+- Add a centered negative-space lightning-torn Wi-Fi disconnected watermark (`未连接` / `未接続` / `Not connected`) when Android online model and LoRA markets are offline or fail to load.
+- Scroll the Android gallery back to the top on repeat taps of the active Gallery navigation icon while preserving saved scroll position when switching from other tabs.
+- Upgrade gallery multi-select to a single-button batch-selection flow (`多选` → `批量选择`, `複数選択` → `一括選択`, `Select multiple` → `Batch select`): tapping once enters multi-select mode and each subsequent tap selects the next 20 images or image groups from the top with automatic pagination.
+- Complete Chinese, Japanese, and English localization across the new UI controls and the Setup wizard's strict online model catalog error messages.
+- Desktop build 1.8.183, Android version code 277.
+
 ## 1.0.8 (2026-12-28)
 
 - Show clean versionless model names in the Windows Setup wizard without network requests until online downloads are checked, and strictly resolve the latest online model catalog and HuggingFace LFS releases (e.g. `Anima Turbo v1.2b` with exact SHA-256) on download without silently falling back to outdated versions.

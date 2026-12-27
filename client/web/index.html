@@ -160,6 +160,23 @@
       </div>
     </div>
     <div class="lora-grid" data-mode="online" id="modelMarketGrid"></div>
+    <div class="online-disconnected-watermark" id="modelMarketWatermark" role="status" hidden>
+      <svg class="torn-wifi-icon" viewBox="0 0 64 52" fill="none" aria-hidden="true">
+        <defs>
+          <mask id="tornWifiMaskModels" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="52">
+            <rect width="64" height="52" fill="#fff"/>
+            <polygon fill="#000" points="31.8,6 36.0,6 31.0,26.4 38.0,26.4 33.0,49 29.8,49 31.8,30.8 25.6,30.8"/>
+          </mask>
+        </defs>
+        <g mask="url(#tornWifiMaskModels)">
+          <path class="wifi-arc" d="M10.8 21.8A30 30 0 0 1 53.2 21.8"/>
+          <path class="wifi-arc" d="M17.9 28.9A20 20 0 0 1 46.1 28.9"/>
+          <path class="wifi-arc" d="M24.6 35.6A10.5 10.5 0 0 1 39.4 35.6"/>
+          <circle class="wifi-dot" cx="32" cy="43" r="4.1"/>
+        </g>
+      </svg>
+      <span>未连接</span>
+    </div>
   </section>
   <section class="create-model-page" id="createModelPage" aria-label="选择模型">
     <div class="model-picker-summary" id="modelPickerSummary" aria-live="polite" hidden></div>
@@ -841,6 +858,23 @@
     </div>
     <div class="lora-grid" id="loraGrid"></div>
     <p class="hint" id="loraFootHint" hidden></p>
+    <div class="online-disconnected-watermark" id="loraOnlineWatermark" role="status" hidden>
+      <svg class="torn-wifi-icon" viewBox="0 0 64 52" fill="none" aria-hidden="true">
+        <defs>
+          <mask id="tornWifiMaskLora" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="52">
+            <rect width="64" height="52" fill="#fff"/>
+            <polygon fill="#000" points="31.8,6 36.0,6 31.0,26.4 38.0,26.4 33.0,49 29.8,49 31.8,30.8 25.6,30.8"/>
+          </mask>
+        </defs>
+        <g mask="url(#tornWifiMaskLora)">
+          <path class="wifi-arc" d="M10.8 21.8A30 30 0 0 1 53.2 21.8"/>
+          <path class="wifi-arc" d="M17.9 28.9A20 20 0 0 1 46.1 28.9"/>
+          <path class="wifi-arc" d="M24.6 35.6A10.5 10.5 0 0 1 39.4 35.6"/>
+          <circle class="wifi-dot" cx="32" cy="43" r="4.1"/>
+        </g>
+      </svg>
+      <span>未连接</span>
+    </div>
   </div>
 </div>
 

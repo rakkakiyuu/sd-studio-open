@@ -594,6 +594,7 @@
     if (!mobileNames[name]) name = mobile ? "models" : "gen";
     if (!mobile && name !== "gallery" && !document.body.classList.contains("gallery-collapsed")) setGalleryCollapsed(true);
     const previous = root.dataset.workspace;
+    const repeatGallery = mobile && previous === "gallery" && name === "gallery" && !isCreateOpen();
     if (previous === "gallery" && name !== "gallery" && typeof setSelectMode === "function") setSelectMode(false);
     const leavingLora = previous === "lora" && name !== "lora";
     if (!deferLeave && previous === "models" && name !== "models") window.SDModelMarket?.leave();
@@ -616,13 +617,30 @@
       setGalleryCollapsed(false);
     }
     if (name === "settings") { syncStackSetting(); refreshStackSetting(); }
-    if (name === "gallery") requestAnimationFrame(() => {
-      const panel = document.querySelector(".gallery-panel");
-      if (root.dataset.workspace !== "gallery") return;
-      if (panel) panel.scrollTop = galleryPosition.panelY;
-      window.scrollTo(0, galleryPosition.windowY);
-      queueGalleryAutoLoad();
-    });
+    if (name === "gallery") {
+      if (repeatGallery) {
+        galleryPosition.windowY = 0;
+        galleryPosition.panelY = 0;
+        const resetGalleryScroll = () => {
+          if (root.dataset.workspace !== "gallery") return;
+          window.scrollTo(0, 0);
+          const panel = document.querySelector(".gallery-panel");
+          if (panel) {
+            panel.scrollTop = 0;
+            panel.querySelectorAll(".gallery-sec, #galleryGrid").forEach((el) => { el.scrollTop = 0; });
+          }
+          queueGalleryAutoLoad();
+        };
+        resetGalleryScroll();
+        requestAnimationFrame(resetGalleryScroll);
+      } else requestAnimationFrame(() => {
+        const panel = document.querySelector(".gallery-panel");
+        if (root.dataset.workspace !== "gallery") return;
+        if (panel) panel.scrollTop = galleryPosition.panelY;
+        window.scrollTo(0, galleryPosition.windowY);
+        queueGalleryAutoLoad();
+      });
+    }
     else {
       const resetWorkspaceScroll = () => {
         if (root.dataset.workspace !== name) return;

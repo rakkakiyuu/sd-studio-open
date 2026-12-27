@@ -133,7 +133,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                 if offset == item['size']:
                     complete = True
                     break
-                headers = {'User-Agent': 'SD-Studio-Setup/1.0.8', 'Accept-Encoding': 'identity'}
+                headers = {'User-Agent': 'SD-Studio-Setup/1.0.9', 'Accept-Encoding': 'identity'}
                 end = min(offset + chunk, item['size']) if chunk else item['size']
                 if chunk:
                     headers['Range'] = f'bytes={offset}-{end - 1}'
@@ -374,7 +374,43 @@ def _version_sort_key(ver_str, suffix, prefer_suffix=''):
     return (nums, suf_rank)
 
 
-def _resolve_hf_latest(item, hf_cache, timeout=8.0, opener=None, strict=False):
+_CATALOG_MESSAGES = {
+    'hf_fetch_failed': {
+        'en': 'Could not fetch the latest version for {name} from HuggingFace. Check your network connection and retry.',
+        'zh': '无法从 HuggingFace 获取 {name} 的最新版本。请检查网络连接后重试。',
+        'ja': 'HuggingFace から {name} の最新版を取得できませんでした。ネットワーク接続を確認して再試行してください。',
+    },
+    'hf_invalid_meta': {
+        'en': 'Invalid upstream metadata for {name}. Retry later.',
+        'zh': '{name} 的上游元数据无效，请稍后重试。',
+        'ja': '{name} のアップストリームメタデータが無効です。しばらくしてから再試行してください。',
+    },
+    'hf_no_release': {
+        'en': 'Could not locate the latest release file for {name}. Retry later.',
+        'zh': '未找到 {name} 的最新发布文件，请稍后重试。',
+        'ja': '{name} の最新リリースファイルが見つかりませんでした。しばらくしてから再試行してください。',
+    },
+    'hf_invalid_entry': {
+        'en': 'Invalid upstream release entry for {name}. Retry later.',
+        'zh': '{name} 的上游发布条目无效，请稍后重试。',
+        'ja': '{name} のアップストリームリリース項目が無効です。しばらくしてから再試行してください。',
+    },
+    'catalog_fetch_failed': {
+        'en': 'Could not fetch the latest model catalog for {name}. Check your network connection and retry.',
+        'zh': '无法获取 {name} 的最新模型目录。请检查网络连接后重试。',
+        'ja': '{name} の最新モデルカタログを取得できませんでした。ネットワーク接続を確認して再試行してください。',
+    },
+}
+
+
+def _catalog_message(key, name, language='en'):
+    lang = str(language or 'en').split('-')[0].lower()
+    table = _CATALOG_MESSAGES[key]
+    template = table.get(lang) or table['en']
+    return template.format(name=name)
+
+
+def _resolve_hf_latest(item, hf_cache, timeout=8.0, opener=None, strict=False, language='en'):
     spec = item.get('upstream_latest')
     if not isinstance(spec, dict) or spec.get('provider') != 'huggingface':
         return item
@@ -399,12 +435,12 @@ def _resolve_hf_latest(item, hf_cache, timeout=8.0, opener=None, strict=False):
     meta = hf_cache.get(repo)
     if not isinstance(meta, dict):
         if strict:
-            raise ValueError(f"Could not fetch the latest version for {item['name']} from HuggingFace. Check your network connection and retry.")
+            raise ValueError(_catalog_message('hf_fetch_failed', item['name'], language))
         return item
     commit = str(meta.get('sha') or '').strip()
     if not re.fullmatch(r'[0-9a-f]{7,40}', commit):
         if strict:
-            raise ValueError(f"Invalid upstream metadata for {item['name']}. Retry later.")
+            raise ValueError(_catalog_message('hf_invalid_meta', item['name'], language))
         return item
     best = None
     for sib in meta.get('siblings') or ():
@@ -431,7 +467,7 @@ def _resolve_hf_latest(item, hf_cache, timeout=8.0, opener=None, strict=False):
             best = (key, fname, rfn, ver_str + suf, size, sha)
     if best is None:
         if strict:
-            raise ValueError(f"Could not locate the latest release file for {item['name']}. Retry later.")
+            raise ValueError(_catalog_message('hf_no_release', item['name'], language))
         return item
     _, fname, rfn, ver_label, size, sha = best
     updated = dict(item)
@@ -445,12 +481,12 @@ def _resolve_hf_latest(item, hf_cache, timeout=8.0, opener=None, strict=False):
     updated['urls'] = [f'https://huggingface.co/{repo}/resolve/{commit}/{rfn}']
     if not _is_valid_model_entry(updated):
         if strict:
-            raise ValueError(f"Invalid upstream release entry for {item['name']}. Retry later.")
+            raise ValueError(_catalog_message('hf_invalid_entry', item['name'], language))
         return item
     return updated
 
 
-def resolve_latest_catalog(catalog, *, selected_ids=None, strict=True, allow_network=True, timeout=8.0, opener=None):
+def resolve_latest_catalog(catalog, *, selected_ids=None, strict=True, allow_network=True, timeout=8.0, opener=None, language='en'):
     """Fetch the latest catalog/upstream versions ONLY for selected online models.
 
     When strict=True (default for online downloads without local cache), failing to reach
@@ -502,10 +538,10 @@ def resolve_latest_catalog(catalog, *, selected_ids=None, strict=True, allow_net
             continue
         has_upstream = isinstance(m.get('upstream_latest'), dict) and m['upstream_latest'].get('provider') == 'huggingface'
         if has_upstream:
-            resolved.append(_resolve_hf_latest(m, hf_cache, timeout=timeout, opener=opener, strict=strict))
+            resolved.append(_resolve_hf_latest(m, hf_cache, timeout=timeout, opener=opener, strict=strict, language=language))
         else:
             if strict and remote is None:
-                raise ValueError(f"Could not fetch the latest model catalog for {m['name']}. Check your network connection and retry.")
+                raise ValueError(_catalog_message('catalog_fetch_failed', m['name'], language))
             resolved.append(m)
     base['models'] = resolved
     return base
@@ -530,6 +566,7 @@ def install(root, selection, cache=None, cancel_file=None, embedded_runtime=Fals
             selected_ids={item['id'] for item in selected_models},
             strict=True,
             allow_network=True,
+            language=selection.get('language', 'en'),
         )
         try:
             local_catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

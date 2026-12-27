@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "product": "sd-studio",
-  "public_version": "1.0.8",
-  "build_version": "1.8.182",
+  "public_version": "1.0.9",
+  "build_version": "1.8.183",
   "catalog_urls": [
     "https://raw.githubusercontent.com/rakkakiyuu/sd-studio-open/main/installer/model-catalog.json",
     "https://cdn.jsdelivr.net/gh/rakkakiyuu/sd-studio-open@main/installer/model-catalog.json"

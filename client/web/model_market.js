@@ -20,9 +20,19 @@
     request: null,
     token: 0,
     loading: false,
+    loaded: false,
+    failed: false,
     active: false,
   };
   let autoFillFrame = 0;
+
+  function updateDisconnectedWatermark() {
+    const mark = $("modelMarketWatermark");
+    if (!mark) return;
+    const show = !state.items.length
+      && (!onlineCatalogAvailable() || state.failed || (!state.loading && !state.loaded));
+    mark.hidden = !show;
+  }
 
   function toastSafe(message, kind = "") {
     if (typeof toast === "function") toast(message, kind);
@@ -166,7 +176,8 @@
     const grid = $("modelMarketGrid");
     if (!grid) return;
     if (!state.items.length) {
-      grid.innerHTML = state.active && onlineCatalogAvailable() ? searchEmptyHtml() : "";
+      grid.innerHTML = state.active && state.loaded && !state.failed && onlineCatalogAvailable()
+        ? searchEmptyHtml() : "";
       window.SDOnlineCovers?.clear(grid);
     } else {
       const replaceIndex = Number.isInteger(options.replaceIndex) ? options.replaceIndex : -1;
@@ -209,6 +220,7 @@
       : (reset && state.active ? ui("没有结果") : "");
     if (state.retry && state.cursor) catalogRetry(grid, () => search(false));
     else if (state.autoPaused && state.cursor) catalogRetry(grid, () => search(false), "加载更多");
+    updateDisconnectedWatermark();
     scheduleAutoFill();
   }
 
@@ -236,7 +248,11 @@
 
   async function search(reset = true) {
     if (!onlineCatalogAvailable()) {
+      state.failed = false;
+      state.loaded = false;
       $("modelMarketHint").textContent = ui("在线目录未连接");
+      if (reset) renderResults(true);
+      else updateDisconnectedWatermark();
       return;
     }
     if (!reset && (!state.filters || !state.cursor || state.loading)) return;
@@ -251,6 +267,8 @@
     state.loading = true;
     state.retry = false;
     if (reset) {
+      state.loaded = false;
+      state.failed = false;
       state.seen = new Set();
       state.autoPaused = false;
     } else $("modelMarketHint").textContent = ui("加载中…");
@@ -265,6 +283,7 @@
       $("btnModelMarketSearch").disabled = true;
       $("modelMarketSourceLabel").textContent = state.filters.source;
       $("modelMarketHint").textContent = ui(state.filters.query ? "搜索中…" : "正在加载推荐…");
+      updateDisconnectedWatermark();
     }
     try {
       const result = await fetchOnlineCatalog({...state.filters, cursor: reset ? "" : state.cursor}, controller.signal);
@@ -275,23 +294,31 @@
       state.items = mergeCatalogItems(state.items, incoming);
       state.cursor = nextCatalogCursor(state.seen, state.cursor, result.next_cursor);
       state.autoPaused = !reset && state.items.length === previousCount && Boolean(state.cursor);
+      state.loaded = true;
+      state.failed = false;
       renderResults(reset);
     } catch (error) {
       if (error.name === "AbortError") return;
       if (token === state.token) {
-        if (reset) renderResults(true);
+        if (reset) {
+          state.loaded = false;
+          state.failed = true;
+          renderResults(true);
+        }
         $("modelMarketHint").textContent = error.retryAfter ? error.message : ui("搜索未完成");
         if (!reset) {
           state.retry = true;
           catalogRetry($("modelMarketGrid"), () => search(false));
         }
         if (reset) $("modelMarketGrid").innerHTML = `<p class="hint online-empty">${esc(ui(error.message))}</p>`;
+        updateDisconnectedWatermark();
       }
     } finally {
       if (token === state.token) {
         state.loading = false;
         state.request = null;
         $("btnModelMarketSearch").disabled = false;
+        updateDisconnectedWatermark();
       }
     }
   }
@@ -364,6 +391,8 @@
       state.token++;
       state.request = null;
       state.loading = false;
+      state.loaded = false;
+      state.failed = false;
       state.items = [];
       state.cursor = "";
       $("btnModelMarketSearch").disabled = false;
@@ -391,6 +420,8 @@
       state.request = null;
       state.token++;
       state.loading = false;
+      state.loaded = false;
+      state.failed = false;
       $("modelMarketQuery").value = "";
       state.filters = null;
       state.items = [];
@@ -400,6 +431,7 @@
       if ($("modelsPage")) $("modelsPage").scrollTop = 0;
       $("btnModelMarketSearch").disabled = false;
       window.SDOnlineCovers?.clear($("modelMarketGrid"));
+      updateDisconnectedWatermark();
     },
   };
 
