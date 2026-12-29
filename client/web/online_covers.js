@@ -203,12 +203,15 @@
               return;
             }
           }
+          if (Date.now() < blockedUntil) {
+            finish(false, { rateLimited: true });
+            return;
+          }
           const response = await fetch(url, { signal });
           if (response.status === 429) {
             const retryAfter = Math.max(15, Number(response.headers.get("Retry-After")) || 15);
             blockedUntil = Math.max(blockedUntil, Date.now() + retryAfter * 1000);
-            state.timers.forEach(clearTimeout);
-            state.timers.clear();
+            // Existing retry timers will hit the cooldown gate and restore their buttons.
             finish(false, { rateLimited: true });
             return;
           }

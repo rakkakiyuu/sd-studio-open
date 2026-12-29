@@ -915,7 +915,7 @@
     swipeStart = null;
     if (isCreateOpen() || event.touches.length !== 1 || !homePages.includes(root.dataset.workspace) || document.body.classList.contains("gallery-select")) return;
     const target = event.target;
-    if (target.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, .select-options:not([hidden]), .preference-options:not([hidden]), .lora-filters, #selectedLoraStrip, .create-section-nav, .i2i-strip, #batchBar')
+    if (target.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, .select-options:not([hidden]), .preference-options:not([hidden]), #selectedLoraStrip, .create-section-nav, .i2i-strip, #batchBar')
         || [...document.querySelectorAll('.modal:not([hidden]):not(.lora-page-mode), dialog[open]')].length) return;
     const touch = event.touches[0];
     const grid = target.closest("#loraGrid, #modelMarketGrid, #loraModal.lora-page-mode .lora-body, #modelsPage, .gallery-panel, #preferencesPage");

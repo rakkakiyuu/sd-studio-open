@@ -16,6 +16,7 @@ NEGATIVE_SD15 = "worst quality, low quality, lowres, bad anatomy, bad hands, blu
 NEGATIVE_GENERIC = "worst quality, low quality, blurry, watermark, text"
 STOCK_NEGATIVE_UPGRADES = {
     _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts": NEGATIVE_SDXL_ANIME,
+    _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, (sign:1.3), storefront, banner, typography, letters, numbers": NEGATIVE_SDXL_ANIME,
     _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, blurry": NEGATIVE_PONY,
     "comic, manga, " + _LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, blurry": NEGATIVE_ANIMA,
     _LEGACY_TEXT_ARTIFACTS + ", worst quality, bad anatomy, jpeg artifacts": NEGATIVE_MOSS,

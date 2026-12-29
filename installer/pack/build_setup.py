@@ -6,7 +6,7 @@ the official pinned ComfyUI Windows Portable archive online during install),
 and writes Setup.exe with the SDSTUD01 footer and SHA-256 checksum file.
 
 Usage:
-  python installer/pack/build_setup.py --sevenzip <sdk>/bin/x64/7zr.exe --out "<output>/SD-Studio-1.0.9-Setup.exe"
+  python installer/pack/build_setup.py --sevenzip <sdk>/bin/x64/7zr.exe --out "<output>/SD-Studio-1.0.10-Setup.exe"
 """
 from __future__ import annotations
 

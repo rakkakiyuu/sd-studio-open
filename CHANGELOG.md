@@ -5,6 +5,13 @@ All notable changes to **SD Studio** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.10 (2026-12-29)
+
+- Cancel pending gallery batch selections across pages and restore horizontal swipes on LoRA filters.
+- Preserve custom negative prompts during legacy preset migration and respect online catalog retry delays.
+- Resolve newer model revisions in Setup and report removed selections before downloading.
+- Desktop build 1.8.184, Android version code 278.
+
 ## 1.0.9 (2026-12-28)
 
 - Add a centered negative-space lightning-torn Wi-Fi disconnected watermark (`未连接` / `未接続` / `Not connected`) when Android online model and LoRA markets are offline or fail to load.

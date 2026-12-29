@@ -4783,6 +4783,7 @@ function selectMode() {
   return document.body.classList.contains("gallery-select");
 }
 
+let galleryPickGeneration = 0;
 let gallerySelectionMotion;
 function setSelectMode(on) {
   if (!on && S.picked.size && (galleryBatchBusy || galleryDownloadBusy)) { cancelGalleryOperation(); return; }
@@ -4802,7 +4803,7 @@ function setSelectMode(on) {
   $("btnPickMode").setAttribute("aria-pressed", String(on));
   if (on) $("btnPickMode").setAttribute("title", "每次选择 20 个图片或图组");
   else $("btnPickMode").removeAttribute("title");
-  if (!on) S.picked.clear();
+  if (!on) { galleryPickGeneration++; S.picked.clear(); }
   document.querySelectorAll("#galleryGrid .card, #galleryGroupGrid .card").forEach((card) => {
     const id = Number(card.dataset.id);
     card.classList.toggle("picked", cardIds(S.index.get(id)).every((member) => S.picked.has(member)));
@@ -4814,6 +4815,7 @@ let galleryPickBatchBusy = false;
 async function pickNextGalleryBatch(batchSize = 20) {
   if (!selectMode() || galleryBatchBusy || galleryDownloadBusy || galleryPickBatchBusy) return;
   const target = Math.max(1, Number(batchSize) || 20);
+  const generation = galleryPickGeneration;
   galleryPickBatchBusy = true;
   updateBatchBar();
   try {
@@ -4846,6 +4848,7 @@ async function pickNextGalleryBatch(batchSize = 20) {
         } else {
           await loadGallery(false).catch(() => {});
         }
+        if (generation !== galleryPickGeneration || !selectMode() || galleryBatchBusy || galleryDownloadBusy) return;
         if (S.gallery.error || S.gallery.offset <= prevOffset) break;
         pickLoaded();
       }
@@ -5180,6 +5183,7 @@ function galleryRowSignature(item) {
 }
 
 async function loadGallery(reset = false, preserve = false) {
+  if (reset) galleryPickGeneration++;
   if (galleryBatchBusy || galleryDownloadBusy) return;
   let scrollY = window.scrollY || 0;
   const panel = document.querySelector(".gallery-panel");
@@ -7673,6 +7677,7 @@ function bindEvents() {
     updateBatchBar();
   });
   $("btnPickNone").addEventListener("click", () => {
+    galleryPickGeneration++;
     S.picked.clear();
     document.querySelectorAll("#galleryGrid .card").forEach((card) => card.classList.remove("picked"));
     updateBatchBar();

@@ -33,10 +33,11 @@
 # 1.8.181: Remove online search multi-select, keep LoRA filter scrolling in flow, fix touch scrolling/swiping over options, and simplify default negative prompts.
 # 1.8.182: Upgrade Anima Turbo default to 12 steps / CFG 1.5 / Euler a / Simple, dynamically detect Anima Turbo filenames, show versionless base model names in Setup, and strictly resolve the latest online model releases on download.
 # 1.8.183: Add centered negative-space torn Wi-Fi disconnected watermark on Android online markets, scroll Android gallery back to top on repeat tab tap, upgrade gallery multi-select to single-button batch selection (20 items/groups per tap with auto-paging), and localize Setup strict-online catalog errors across zh/ja/en.
-CLIENT_VERSION = "1.8.183"
+# 1.8.184: Gallery cancellation, prompt migration and online retry handling.
+CLIENT_VERSION = "1.8.184"
 
 # Public-facing version shown only for display and excluded from upgrade comparison, which uses CLIENT_VERSION alone.
-PUBLIC_VERSION = "1.0.9"
+PUBLIC_VERSION = "1.0.10"
 
 # Release channel: stable means official release.
 RELEASE_CHANNEL = "stable"

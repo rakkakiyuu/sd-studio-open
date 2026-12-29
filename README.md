@@ -8,14 +8,14 @@
 
 ## Download and support
 
-Version 1.0.9 adds a centered lightning-torn Wi-Fi disconnected watermark for unloaded Android online markets, scrolls the Android gallery back to the top on repeat navigation taps, upgrades gallery multi-select to single-button 20-item batch selection (`Select multiple` → `Batch select`), and completes trilingual (`zh / ja / en`) localization including Setup online catalog errors. See the [changelog](CHANGELOG.md) for library and interface updates.
+Version 1.0.10 fixes gallery batch cancellation, LoRA filter swipes, negative prompt migration, online retry handling and model revision selection in Setup. See the [changelog](CHANGELOG.md).
 
 [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md) · [Third-party materials](Licenses/THIRD-PARTY.md) · [Release procedure](RELEASING.md)
 
 Windows Setup is unsigned. Download only from the official release page.
 The Android companion is signed. CI artifacts are for maintainers only.
 
-Download [SD-Studio-1.0.9.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.9/SD-Studio-1.0.9.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
+Download [SD-Studio-1.0.10.zip](https://github.com/rakkakiyuu/sd-studio-open/releases/download/v1.0.10/SD-Studio-1.0.10.zip) for Windows and Android, or browse [all releases](https://github.com/rakkakiyuu/sd-studio-open/releases).
 The GitHub-generated source archives do not contain the installer or APK.
 
 Setup restores optional detailer and upscaler downloads and uses the reduced LZMA SDK extractor. Extract the ZIP before running Setup. For an Android upgrade, install the APK over the existing app to keep pairing and offline data.
@@ -86,7 +86,7 @@ uses .NET Framework C# and [LZMA SDK 26.02](https://github.com/ip7z/7zip/release
 ```powershell
 pwsh -File android/tools/build.ps1 -SdkRoot <sdk-path> -BuildDir <new-build-dir> -KeyStore <keystore-path>
 python client/tools/build_release.py
-python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.9-Setup.exe" --zip-out "<output>/SD-Studio-1.0.9.zip"
+python installer/pack/build_setup.py --sevenzip "<sdk>/bin/x64/7zr.exe" --work "<scratch>" --out "<output>/SD-Studio-1.0.10-Setup.exe" --zip-out "<output>/SD-Studio-1.0.10.zip"
 ```
 
 Update client/runtime-files.json when adding runtime files. The old Inno Setup definition

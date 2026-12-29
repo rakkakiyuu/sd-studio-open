@@ -61,6 +61,7 @@ const NEGATIVE_DEFAULTS = {
 };
 const STOCK_NEGATIVE_UPGRADES = new Map([
   [LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts", NEGATIVE_DEFAULTS.sdxl],
+  [LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, jpeg artifacts, (sign:1.3), storefront, banner, typography, letters, numbers", NEGATIVE_DEFAULTS.sdxl],
   [LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, blurry", NEGATIVE_DEFAULTS.pony],
   ["comic, manga, " + LEGACY_TEXT_ARTIFACTS + ", worst quality, low quality, lowres, bad anatomy, blurry", NEGATIVE_DEFAULTS.anima],
   [LEGACY_TEXT_ARTIFACTS + ", worst quality, bad anatomy, jpeg artifacts", NEGATIVE_DEFAULTS.moss],

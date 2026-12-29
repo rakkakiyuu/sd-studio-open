@@ -272,7 +272,11 @@ CHECKS = r"""
   let coverFetches=0, fetchDone;
   const firstFetch=new Promise(r=>{ fetchDone=r; });
   window.IntersectionObserver=undefined;
-  window.fetch=async()=>{ coverFetches++; fetchDone(); return new Response("{}",{status:429,headers:{"Retry-After":"30"}}); };
+  const earlier=document.createElement("div");
+  earlier.innerHTML='<img data-online-cover="/api/online/cover?url=failed" hidden><button class="cover-retry" hidden></button>';
+  coverBox.append(earlier);
+  window.fetch=async(url)=>{ if(String(url).endsWith("failed")) return new Response("{}",{status:500});
+    await new Promise(r=>setTimeout(r,50)); coverFetches++; fetchDone(); return new Response("{}",{status:429,headers:{"Retry-After":"30"}}); };
   window.SDOnlineCovers.mount(coverBox);
   await firstFetch;
   await new Promise(r=>setTimeout(r,20));
@@ -281,6 +285,7 @@ CHECKS = r"""
   coverBox.append(secondCard);
   window.SDOnlineCovers.mount(coverBox,{append:true,elements:[secondCard]});
   await new Promise(r=>setTimeout(r,20));
+  await new Promise(r=>setTimeout(r,1300));
   window.fetch=origFetch; window.IntersectionObserver=origIO;
   check(coverFetches===1 && [...coverBox.querySelectorAll(".cover-retry")].every(b=>!b.hidden),"cover 429 did not stop retries");
   window.SDOnlineCovers.clear(coverBox);

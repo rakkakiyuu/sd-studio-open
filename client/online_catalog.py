@@ -425,6 +425,9 @@ def cover(url, make_opener, retry=False):
     try:
         for attempt in range(3):
             try:
+                remaining = _cover_block_remaining(url)
+                if remaining > 0:
+                    raise CatalogLimited(remaining)
                 data, mime = _fetch_cover_bytes(url, make_opener)
                 if not mime.startswith("image/") or not data or len(data) > 4 * 1024 * 1024:
                     raise ValueError("封面未返回可用图片")

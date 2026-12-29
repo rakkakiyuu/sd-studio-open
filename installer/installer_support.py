@@ -133,7 +133,7 @@ def download(root, item, token='', cache=None, opener=None, cancel_file=None, pr
                 if offset == item['size']:
                     complete = True
                     break
-                headers = {'User-Agent': 'SD-Studio-Setup/1.0.9', 'Accept-Encoding': 'identity'}
+                headers = {'User-Agent': 'SD-Studio-Setup/1.0.10', 'Accept-Encoding': 'identity'}
                 end = min(offset + chunk, item['size']) if chunk else item['size']
                 if chunk:
                     headers['Range'] = f'bytes={offset}-{end - 1}'
@@ -364,14 +364,8 @@ def _fetch_json(url, timeout=5.0, opener=None):
 def _version_sort_key(ver_str, suffix, prefer_suffix=''):
     nums = tuple(int(p) for p in ver_str.split('.') if p.isdigit())
     suf = (suffix or '').lower()
-    pref = (prefer_suffix or '').lower()
-    if pref and suf == pref:
-        suf_rank = (2, suf)
-    elif suf:
-        suf_rank = (1, suf)
-    else:
-        suf_rank = (0, '')
-    return (nums, suf_rank)
+    # A preferred variant must never outrank a later revision (e.g. c after b).
+    return (nums, suf, suf == (prefer_suffix or "").lower())
 
 
 _CATALOG_MESSAGES = {
@@ -394,6 +388,11 @@ _CATALOG_MESSAGES = {
         'en': 'Invalid upstream release entry for {name}. Retry later.',
         'zh': '{name} 的上游发布条目无效，请稍后重试。',
         'ja': '{name} のアップストリームリリース項目が無効です。しばらくしてから再試行してください。',
+    },
+    'catalog_missing': {
+        'en': 'The latest model catalog no longer lists {name}. Refresh the model selection.',
+        'zh': '最新模型目录中没有 {name}，请刷新后重新选择。',
+        'ja': '最新のモデル一覧に {name} がありません。更新して選択し直してください。',
     },
     'catalog_fetch_failed': {
         'en': 'Could not fetch the latest model catalog for {name}. Check your network connection and retry.',
@@ -512,6 +511,12 @@ def resolve_latest_catalog(catalog, *, selected_ids=None, strict=True, allow_net
             continue
     if remote is not None:
         remote_by_id = {m['id']: m for m in remote['models']}
+        if strict:
+            missing = active_ids - remote_by_id.keys()
+            if missing:
+                mid = sorted(missing)[0]
+                name = next((m["name"] for m in base["models"] if m["id"] == mid), mid)
+                raise ValueError(_catalog_message("catalog_missing", name, language))
         merged = []
         seen = set()
         for m in base.get('models', []):
